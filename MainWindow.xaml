@@ -312,6 +312,7 @@
                             <!-- ===== Hilfe ===== -->
                             <TextBlock Text="Hilfe bei Problemen" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
                             <WrapPanel>
+                                <Button Style="{StaticResource KnopfKlein}" Content="Anleitungen (ASUS, OpenRGB …)" Margin="0,0,6,6" Click="Help_Click"/>
                                 <Button Style="{StaticResource KnopfKlein}" Content="Testbild (16 s)" Margin="0,0,6,6" Click="TestPattern_Click"/>
                                 <Button Style="{StaticResource KnopfKlein}" Content="Fehlerbericht erstellen" Margin="0,0,6,6" Click="Report_Click"/>
                             </WrapPanel>

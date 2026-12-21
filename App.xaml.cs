@@ -28,6 +28,9 @@ public partial class App : Application
     {
         // Fenster (Einrichtung, Hauptfenster) sollen die App nicht von selbst beenden – das macht nur "Beenden"
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+#if UPDATETEST
+        if (e.Args.Length == 2 && e.Args[0] == "--hilfe-png") { HelpWindow.RenderPreview(e.Args[1]); Shutdown(); return; }
+#endif
         _mutex = new Mutex(true, MutexName, out bool first);
 
         if (e.Args.Contains(Installer.UninstallFlag))

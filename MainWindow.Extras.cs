@@ -117,6 +117,17 @@ public partial class MainWindow
         HelpStatus.Text = "Testbild läuft: 0–2 s rot, 2–4 s grün, 4–6 s blau, 6–10 s Balken links → rechts, 10–14 s Balken oben → unten, dann weiß.";
     }
 
+    private void Help_Click(object sender, RoutedEventArgs e) => OpenHelp(null);
+
+    /// <summary>Hilfe-Fenster mit Anleitungen öffnen, optional gleich bei einer Marke.</summary>
+    public void OpenHelp(string? brand)
+    {
+        var help = new HelpWindow(_engine.Statuses, brand);
+        if (IsVisible) help.Owner = this;
+        else help.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        help.Show();
+    }
+
     private void Report_Click(object sender, RoutedEventArgs e)
     {
         try

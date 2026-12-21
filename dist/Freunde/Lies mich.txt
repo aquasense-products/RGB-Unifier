@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.5.1
+﻿RGB Unifier 1.5.2
 =================
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
@@ -73,6 +73,8 @@ Extras (rechte Spalte, nach unten scrollen)
 Wenn etwas nicht richtig leuchtet
 ---------------------------------
 Ganz unten rechts unter "Hilfe bei Problemen":
+- "Anleitungen (ASUS, OpenRGB …)": Schritt-für-Schritt-Hilfe für jede Marke mit Download-Links.
+  Auch per Klick auf "Nicht gefunden" links unter "Geräte".
 - "Testbild (16 s)": erst rot, grün, blau, dann ein weißer Balken von links nach rechts
   und von oben nach unten. So sieht man, ob jede LED reagiert und an der richtigen Stelle sitzt.
 - "Fehlerbericht erstellen": legt "RGB Unifier Fehlerbericht.txt" auf den Desktop

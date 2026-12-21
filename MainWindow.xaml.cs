@@ -122,9 +122,28 @@ public partial class MainWindow : Window
         var missing = _engine.Statuses.Where(s => !s.Connected).ToList();
         if (missing.Count > 0)
         {
-            string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}"));
-            BrandList.Children.Add(StatusLine("Nicht gefunden: " + string.Join(", ", missing.Select(s => s.Brand)), false, tip));
+            string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + "\n\nKlicken: Anleitungen öffnen";
+            var line = StatusLine("Nicht gefunden: " + string.Join(", ", missing.Select(s => s.Brand)), false, tip);
+            line.Cursor = System.Windows.Input.Cursors.Hand;
+            line.MouseLeftButtonUp += (_, _) => OpenHelp(null);
+            BrandList.Children.Add(line);
+            BrandList.Children.Add(HelpLink());
         }
+    }
+
+    /// <summary>Kleiner Link unter der Markenliste: „Wie verbinde ich meine Marke?“</summary>
+    private FrameworkElement HelpLink()
+    {
+        var link = new TextBlock
+        {
+            Text = "Wie verbinde ich meine Marke? › Anleitung",
+            FontSize = 11, Margin = new Thickness(15, 2, 0, 0), Cursor = System.Windows.Input.Cursors.Hand,
+            Foreground = (Brush)FindResource("Accent"),
+        };
+        link.MouseEnter += (_, _) => link.TextDecorations = TextDecorations.Underline;
+        link.MouseLeave += (_, _) => link.TextDecorations = null;
+        link.MouseLeftButtonUp += (_, _) => OpenHelp(null);
+        return link;
     }
 
     private FrameworkElement StatusLine(string text, bool ok, string? tooltip)
