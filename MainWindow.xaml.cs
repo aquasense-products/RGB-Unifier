@@ -62,8 +62,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Backdrop.Current = BackdropLayer;   // muss vor dem ersten Zeichnen der Glas-Karten stehen
-        _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard };
+        _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard, SettingsViewCard };
 
+        MigrateUsageProfiles();
         BuildEffectTiles();
         ApplySettingsToEngine();
         ApplySettingsToUi();
@@ -71,6 +72,7 @@ public partial class MainWindow : Window
         SetupOrbs();
         SetupTray();
         InitExtras();
+        InitProfilesUi();
         PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
         _loading = false;
 
@@ -92,12 +94,16 @@ public partial class MainWindow : Window
             if (_startedByAutostart) HideToTray();   // beim Windows-Start nur im Infobereich
             ShowStatuses(connecting: true);
 
+#if UPDATETEST
+            if (UiPreview) return;   // Bilder der Oberfläche: kein Licht, keine Geräte
+#endif
             await Task.Run(_engine.Start);
             ApplyDeviceSettings();
             ShowStatuses(connecting: false);
             RefreshDevices();
         };
         TabPanel.SizeChanged += (_, _) => MoveDroplet(instant: true);
+        PreviewCanvas.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(null, e); };
         RebuildPreview();
     }
 
@@ -197,6 +203,9 @@ public partial class MainWindow : Window
         _engine.Speed = Math.Clamp(_settings.Speed, 0.1, 3);
         _engine.Brightness = Math.Clamp(_settings.Brightness, 0, 1);
         _engine.Reverse = _settings.Reverse;
+        _engine.RingDevice = _settings.RingDevice ?? "";
+        _engine.RingX = Math.Clamp(_settings.RingX, 0, 1);
+        _engine.RingY = Math.Clamp(_settings.RingY, 0, 1);
     }
 
     private void ApplySettingsToUi()
@@ -209,7 +218,9 @@ public partial class MainWindow : Window
         ShortcutCheck.IsChecked = _engine.ShortcutKeys;
         AutostartCheck.IsChecked = Autostart.IsEnabled;
         // Eintrag zeigt evtl. noch auf eine alte/andere Kopie der App – immer auf diese hier setzen
+#if !UPDATETEST
         if (Autostart.IsEnabled) { try { Autostart.Set(true); } catch { } }
+#endif
         UpdateDiscordWatcher();
         UpdateLabels();
         UpdateEffectUi();
@@ -256,6 +267,7 @@ public partial class MainWindow : Window
         foreach (var (id, p) in _layout)
             _settings.Layout[id] = new[] { p.X, p.Y };
         WriteExtrasToSettings();
+        StoreActiveProfile();
         _settings.Save();
     }
 
@@ -327,7 +339,6 @@ public partial class MainWindow : Window
             : null;
         foreach (var (mode, tile) in _tiles)
             tile.Visibility = cat == null || Effects.Info(mode).Category == cat ? Visibility.Visible : Visibility.Collapsed;
-        if (!_loading) MoveDroplet(instant: false);
     }
 
     /// <summary>Beschreibung, Farbfelder und Regler an den gewählten Effekt anpassen; Tasten-Erkennung nur bei Bedarf.</summary>
@@ -367,6 +378,10 @@ public partial class MainWindow : Window
         // Rendering kann mehrmals pro Bild feuern – nur einmal rechnen
         var now = ((RenderingEventArgs)e).RenderingTime;
         if (now == _lastFrame) return;
+        // Fenster wird gerade verschoben: nichts zeichnen, damit es flüssig mitgeht (das Licht läuft weiter)
+        if (_moving) return;
+        // höchstens ~60 Bilder pro Sekunde rechnen – auf 144-Hz-Bildschirmen sonst mehr als doppelt so viel Arbeit
+        if ((now - _lastFrame).TotalMilliseconds < 15) return;
         _lastFrame = now;
         double t = _clock.Elapsed.TotalSeconds;
 
@@ -381,10 +396,17 @@ public partial class MainWindow : Window
             DropletShift.Y = off.Y;
         }
 
+#if UPDATETEST
+        var frameWatch = System.Diagnostics.Stopwatch.StartNew();
+#endif
         var ctx = _engine.Context();
         UpdateSpotlight();
         UpdateOrbs(t, ctx);
         UpdatePreview(ctx);
+        UpdateRingMarker();
+#if UPDATETEST
+        FrameMs.Add(frameWatch.Elapsed.TotalMilliseconds);
+#endif
     }
 
     private void UpdateSpotlight()
@@ -568,6 +590,7 @@ public partial class MainWindow : Window
 
         if (!_devicesShownOnce) { Reveal(rows, 1); _devicesShownOnce = true; }
         RebuildPreview();
+        BuildRingOptions();
     }
 
     /// <summary>Gerät an/aus: ein wieder eingeschaltetes Gerät darf keins überdecken.</summary>
@@ -577,6 +600,7 @@ public partial class MainWindow : Window
         DeviceLayout.ResolveOverlaps(ids, _layout);
         _engine.SetLayout(_layout);
         RebuildPreview();
+        BuildRingOptions();
     }
 
     // ---------- Vorschau: verschiebbare Geräte-Blasen mit Fäden ----------
@@ -602,10 +626,12 @@ public partial class MainWindow : Window
     private void RebuildPreview()
     {
         EndDrag(apply: false);
+        if (_picking) SetPicking(false);
         PreviewCanvas.Children.Clear();
         _bubbles.Clear();
         _threadLines.Clear();
         _ghost = null;
+        _ringMarker = null;
 
         var active = _engine.Devices.Where(d => d.Enabled).ToList();
         if (active.Count == 0)
@@ -670,7 +696,7 @@ public partial class MainWindow : Window
 
         if (!demo)
         {
-            b.Body.MouseLeftButtonDown += (_, e) => BeginDrag(b, e);
+            b.Body.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(b, e); else BeginDrag(b, e); };
             b.Body.MouseMove += (_, e) => Drag(e);
             b.Body.MouseLeftButtonUp += (_, _) => EndDrag(apply: true);
             b.Body.LostMouseCapture += (_, _) => EndDrag(apply: true);
@@ -725,6 +751,7 @@ public partial class MainWindow : Window
             }
         }
         DrawThreads(places);
+        PlaceRingMarker();
     }
 
     private void PlaceBubble(Bubble b, DevicePlace p, bool animate)
@@ -946,7 +973,7 @@ public partial class MainWindow : Window
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add("RGB Unifier öffnen", null, (_, _) => ShowFromTray());
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Licht aus", null, (_, _) => TogglePower()) { Name = "power" });
-        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Szenen") { Name = "scenes" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Profile") { Name = "profiles" });
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Timer") { Name = "timer" });
         menu.Items.Add("Discord-Anruf testen", null, (_, _) => TestRing());
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
@@ -1006,6 +1033,9 @@ public partial class MainWindow : Window
     private void AutostartCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
+#if UPDATETEST
+        return;   // Testversion fasst den echten Autostart-Eintrag nie an
+#endif
         try { Autostart.Set(AutostartCheck.IsChecked == true); }
         catch { AutostartCheck.IsChecked = Autostart.IsEnabled; }
     }
@@ -1038,7 +1068,7 @@ public partial class MainWindow : Window
             _discord = null;
             _engine.SetRinging(false);
         }
-        DiscordStatus.Text = on ? "startet …" : "aus";
+        DiscordStatus.Text = on ? "startet …" : "aus – keine Wellen bei Anrufen";
     }
 
     private async void UpdateDiscordStatusLater()

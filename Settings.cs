@@ -34,11 +34,25 @@ public sealed class Settings
     public List<AppProfile> Profiles { get; set; } = new();
     public List<Scene> Scenes { get; set; } = new();
     public bool Hotkeys { get; set; } = true;
+
+    // Nutzungsprofile (seit 1.6): oben in der Leiste umschaltbar. Mode/Color1/… oben sind immer das aktive Profil.
+    public List<UsageProfile> UsageProfiles { get; set; } = new();
+    public int ActiveUsageProfile { get; set; }
+
+    // Discord-Anruf: hier starten die Wellen. Leer = Mitte aller Geräte, sonst Gerät + Stelle darin (0…1).
+    public string RingDevice { get; set; } = "";
+    public double RingX { get; set; } = 0.5;
+    public double RingY { get; set; } = 0.5;
     /// <summary>Freunde-Version: "Ohne Installation starten" gewählt – nicht jedes Mal wieder fragen.</summary>
     public bool SkipInstallOffer { get; set; }
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+#if UPDATETEST
+    // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt
+    private static string FilePath => Environment.GetEnvironmentVariable("UPDATETEST_SETTINGS") ?? Path.Combine(Path.GetTempPath(), "rgbu-test-settings.json");
+#else
     private static string FilePath => Path.Combine(AppData, "RGB Unifier", "settings.json");
+#endif
     private static string OldFilePath => Path.Combine(AppData, "RGB-Zentrale", "settings.json");   // Name bis Dezember 2026
 
     public static Settings Load()

@@ -30,6 +30,7 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 #if UPDATETEST
         if (e.Args.Length == 2 && e.Args[0] == "--hilfe-png") { HelpWindow.RenderPreview(e.Args[1]); Shutdown(); return; }
+        if (e.Args.Length == 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
 #endif
         _mutex = new Mutex(true, MutexName, out bool first);
 

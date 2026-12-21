@@ -12,7 +12,7 @@
     <AssemblyName>RGB Unifier</AssemblyName>
     <RootNamespace>RgbZentrale</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.5.2</Version>
+    <Version>1.6.0</Version>
     <Product>RGB Unifier</Product>
     <Description>RGB-Beleuchtung aller Marken in einer App</Description>
   </PropertyGroup>

@@ -30,6 +30,7 @@ public sealed class EffectContext
     public IReadOnlyList<KeyPress> Keys = Array.Empty<KeyPress>();
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
+    public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
     public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
 
     // Extras über jedem Effekt
@@ -341,24 +342,30 @@ public static class Effects
     };
 
     /// <summary>
-    /// Discord-Anruf: Wellen laufen wie beim Radar von der Mitte des Aufbaus nach außen ((( ● ))),
+    /// Discord-Anruf: Wellen laufen wie beim Radar vom Startpunkt (Standard: Mitte des Aufbaus) nach außen ((( ● ))),
     /// in der Mitte pulsiert ein Punkt. Farbe: Discord-Blurple. Der normale Effekt leuchtet schwach weiter.
     /// </summary>
     public static (double R, double G, double B) CallOverlay(in LedPoint p, EffectContext c, (double R, double G, double B) under)
     {
         double age = Math.Max(0, c.RealTime - c.RingStart);
         double fadeIn = Math.Min(1, age / 0.35);
-        double d = Dist(p, 0.5, 0.5);
+        double d = Dist(p, c.RingX, c.RingY);
 
-        // pulsierender Punkt in der Mitte
+        // pulsierender Punkt am Startpunkt
         double center = Math.Exp(-Math.Pow(d / 0.06, 2)) * (0.65 + 0.35 * Math.Sin(age * 7));
 
-        // drei Wellen gleichzeitig unterwegs, jede läuft in 1,1 s bis an den Rand
+        // so weit müssen die Wellen laufen, bis sie die entfernteste Ecke erreichen (aus der Mitte: 0,62)
+        double reach = 0.62;
+        foreach (var (cx, cy) in Corners)
+            reach = Math.Max(reach, Span(p, c.RingX, c.RingY, cx, cy) + 0.07);
+        double period = 1.1 * reach / 0.62;   // gleiches Tempo, egal wo sie starten
+
+        // drei Wellen gleichzeitig unterwegs
         double waves = 0;
         for (int j = 0; j < 3; j++)
         {
-            double r = Frac(age / 1.1 - j / 3.0) * 0.62;
-            double ring = Math.Exp(-Math.Pow((d - r) / 0.035, 2)) * (1 - r / 0.62);
+            double r = Frac(age / period - j / 3.0) * reach;
+            double ring = Math.Exp(-Math.Pow((d - r) / 0.035, 2)) * (1 - r / reach);
             waves = Math.Max(waves, ring);
         }
 
@@ -406,6 +413,16 @@ public static class Effects
     // ======================================================================
     // Hilfsfunktionen
     // ======================================================================
+
+    private static readonly (double X, double Y)[] Corners = { (0, 0), (1, 0), (0, 1), (1, 1) };
+
+    /// <summary>Abstand zweier Punkte im Aufbau, mit demselben Seitenverhältnis wie <see cref="Dist"/>.</summary>
+    private static double Span(in LedPoint p, double ax, double ay, double bx, double by)
+    {
+        double dx = bx - ax;
+        double dy = (by - ay) * (p.Aspect > 0 ? p.Aspect : 1.0 / (3.0 * Math.Max(1, p.DeviceCount)));
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
 
     private static double Dist(in LedPoint p, double x, double y)
     {

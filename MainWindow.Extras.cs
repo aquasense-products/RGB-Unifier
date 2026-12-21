@@ -31,7 +31,7 @@ public partial class MainWindow
 
     private void InitExtras()
     {
-        Tagline.Text += $"  ·  v{Installer.Version}";
+        Tagline.Text = $"v{Installer.Version}";
         InstallButton.Visibility = Installer.IsSingleFile && !Installer.RunningInstalled ? Visibility.Visible : Visibility.Collapsed;
         Closed += (_, _) => Application.Current.Shutdown();   // Fenster wirklich zu (z. B. Abmelden) → App ganz beenden
 
@@ -52,7 +52,6 @@ public partial class MainWindow
         UpdateNightLabels();
         BuildNotifyList();
         BuildProfileList();
-        BuildSceneList();
 
         _profileWatcher = new ProfileWatcher(() => _settings.Profiles.ToList());
         _profileWatcher.Changed += p => Dispatcher.BeginInvoke(() => ProfileChanged(p));
@@ -269,8 +268,10 @@ public partial class MainWindow
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int WM_POWERBROADCAST = 0x218, WM_HOTKEY = 0x312;
-        if (msg == WM_POWERBROADCAST)
+        const int WM_POWERBROADCAST = 0x218, WM_HOTKEY = 0x312, WM_ENTERSIZEMOVE = 0x231, WM_EXITSIZEMOVE = 0x232;
+        if (msg == WM_ENTERSIZEMOVE) _moving = true;          // Fenster wird gezogen: Oberfläche pausieren
+        else if (msg == WM_EXITSIZEMOVE) _moving = false;
+        else if (msg == WM_POWERBROADCAST)
         {
             int ev = wParam.ToInt32();
             if (ev == 0x4) { _suspended = true; SessionLog.Write("Energiesparen"); }
@@ -724,65 +725,7 @@ public partial class MainWindow
         var info = Effects.Info(_engine.Mode);
         ModeHint.Text = over == null
             ? $"{info.Name} · {info.Description}"
-            : $"Profil aktiv: {over.Name} → {Effects.Info(over.Mode).Name} (endet, wenn das Programm zu ist)";
-    }
-
-    // ======================================================================
-    // Szenen
-    // ======================================================================
-
-    private void BuildSceneList()
-    {
-        SceneList.Children.Clear();
-        foreach (var s in _settings.Scenes.ToList())
-        {
-            var apply = new Button { Style = (Style)FindResource("MenuEintrag"), Content = RowText($"{s.Name}  ·  {Effects.Info(s.Mode).Name}"), ToolTip = Tip("Szene anwenden") };
-            apply.Click += (_, _) => ApplyScene(s);
-            var info = Effects.Info(s.Mode);
-            var dots = new StackPanel { Orientation = Orientation.Horizontal };
-            if (info.UsesColor1) dots.Children.Add(Dot(s.Color1));
-            if (info.UsesColor2) dots.Children.Add(Dot(s.Color2));
-            SceneList.Children.Add(ListRow(dots, apply, () =>
-            {
-                _settings.Scenes.Remove(s);
-                SaveSettings();
-                BuildSceneList();
-            }));
-        }
-        RefreshTrayMenus();
-    }
-
-    private void SceneSave_Click(object sender, RoutedEventArgs e)
-    {
-        string name = SceneNameBox.Text.Trim();
-        if (name.Length == 0) name = $"Szene {_settings.Scenes.Count + 1}";
-        _settings.Scenes.RemoveAll(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));   // gleicher Name = überschreiben
-        _settings.Scenes.Add(new Scene
-        {
-            Name = name, Mode = _engine.Mode,
-            Color1 = Settings.ToHex(_engine.Color1), Color2 = Settings.ToHex(_engine.Color2),
-            Speed = _engine.Speed, Brightness = _engine.Brightness, Reverse = _engine.Reverse,
-        });
-        SceneNameBox.Text = "";
-        SaveSettings();
-        BuildSceneList();
-    }
-
-    private void ApplyScene(Scene s)
-    {
-        SaveSettings();   // alles andere (Geräte, Haken) aktuell halten
-        _settings.Mode = s.Mode;
-        _settings.Color1 = s.Color1;
-        _settings.Color2 = s.Color2;
-        _settings.Speed = s.Speed;
-        _settings.Brightness = s.Brightness;
-        _settings.Reverse = s.Reverse;
-        ApplySettingsToEngine();
-        _loading = true;
-        ApplySettingsToUi();
-        _loading = false;
-        if (_engine.Off) TogglePower();
-        SaveSettings();
+            : $"Programm-Profil: {over.Name} → {Effects.Info(over.Mode).Name} (solange das Programm vorne ist)";
     }
 
     // ======================================================================
@@ -855,8 +798,7 @@ public partial class MainWindow
         _timerSteps.Clear();
         _timerTick?.Stop();
         _engine.ClearTimer();
-        TimerStatus.Text = finished ? "Fertig! Die oberste Tastenreihe läuft beim nächsten Timer wieder als Balken leer."
-                                    : "Die oberste Tastenreihe läuft als Balken leer und blinkt am Ende.";
+        TimerStatus.Text = finished ? "Fertig! Nächster Timer?" : "Kein Timer aktiv.";
         if (_tray?.ContextMenuStrip?.Items["timer"] is System.Windows.Forms.ToolStripMenuItem menu) menu.Text = "Timer";
     }
 
@@ -869,16 +811,16 @@ public partial class MainWindow
         var items = _tray?.ContextMenuStrip?.Items;
         if (items == null) return;
 
-        if (items["scenes"] is System.Windows.Forms.ToolStripMenuItem scenes)
+        if (items["profiles"] is System.Windows.Forms.ToolStripMenuItem profiles)
         {
-            scenes.DropDownItems.Clear();
-            foreach (var s in _settings.Scenes)
+            profiles.DropDownItems.Clear();
+            for (int i = 0; i < _settings.UsageProfiles.Count; i++)
             {
-                var scene = s;
-                scenes.DropDownItems.Add(s.Name, null, (_, _) => Dispatcher.Invoke(() => ApplyScene(scene)));
+                int index = i;
+                var item = new System.Windows.Forms.ToolStripMenuItem(_settings.UsageProfiles[i].Name, null,
+                    (_, _) => Dispatcher.Invoke(() => SelectProfileTab(index))) { Checked = i == _settings.ActiveUsageProfile };
+                profiles.DropDownItems.Add(item);
             }
-            if (_settings.Scenes.Count == 0)
-                scenes.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("(noch keine – in der App speichern)") { Enabled = false });
         }
 
         if (items["timer"] is System.Windows.Forms.ToolStripMenuItem timer && timer.DropDownItems.Count == 0)

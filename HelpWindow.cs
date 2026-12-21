@@ -188,6 +188,7 @@ public sealed class HelpWindow : Window
 
         // Anleitung
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _page };
+        SmoothScroll.SetEnabled(_scroll, true);
         var pageCard = new GlassCard { Content = _scroll };
         Grid.SetColumn(pageCard, 2);
         grid.Children.Add(pageCard);

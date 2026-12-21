@@ -22,20 +22,6 @@
                     </Ellipse.Fill>
                 </Ellipse>
             </Canvas>
-            <!-- feines Raster, damit das Glas etwas zum Verzerren hat -->
-            <Rectangle Opacity="0.5">
-                <Rectangle.Fill>
-                    <DrawingBrush TileMode="Tile" Viewport="0,0,28,28" ViewportUnits="Absolute">
-                        <DrawingBrush.Drawing>
-                            <GeometryDrawing Brush="#0CFFFFFF">
-                                <GeometryDrawing.Geometry>
-                                    <EllipseGeometry Center="1,1" RadiusX="1" RadiusY="1"/>
-                                </GeometryDrawing.Geometry>
-                            </GeometryDrawing>
-                        </DrawingBrush.Drawing>
-                    </DrawingBrush>
-                </Rectangle.Fill>
-            </Rectangle>
         </Grid>
 
         <!-- ===== Inhalt ===== -->
@@ -46,7 +32,7 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Schwebende Glasleiste -->
+            <!-- Schwebende Glasleiste: Name · Nutzungsprofile · Einstellungen / Licht aus -->
             <local:GlassCard x:Name="TopBar" Grid.Row="0" CornerRadius="18" Padding="20,10,10,10" Margin="0,0,0,16">
                 <DockPanel LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
@@ -58,44 +44,47 @@
                                     <GradientStop Color="#50FF8C" Offset="1"/>
                                 </LinearGradientBrush>
                             </Ellipse.Fill>
-                            <Ellipse.Effect><DropShadowEffect Color="#3DA9FC" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/></Ellipse.Effect>
                         </Ellipse>
                         <TextBlock Text="RGB Unifier" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="Tagline" Text="alle Marken · eine App" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,2,0,0"/>
+                        <TextBlock x:Name="Tagline" Text="" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,3,0,0"/>
                     </StackPanel>
 
                     <Button x:Name="PowerButton" DockPanel.Dock="Right" Style="{StaticResource Knopf}" Content="Licht aus" Click="PowerButton_Click" VerticalAlignment="Center"/>
-
-                    <!-- Kategorien mit gleitendem Glastropfen -->
-                    <Grid x:Name="TabHost" DockPanel.Dock="Left" Margin="28,0,0,0" VerticalAlignment="Center">
-                        <Canvas x:Name="DropletCanvas" IsHitTestVisible="False">
-                            <Border x:Name="Droplet" CornerRadius="10" BorderThickness="1" Width="0" Height="0">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#3D3DA9FC" Offset="0"/>
-                                        <GradientStop Color="#173DA9FC" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#993DA9FC" Offset="0"/>
-                                        <GradientStop Color="#443DA9FC" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <Border.Effect>
-                                    <DropShadowEffect Color="#3DA9FC" BlurRadius="18" ShadowDepth="0" Opacity="0.45"/>
-                                </Border.Effect>
-                                <Border.RenderTransform><TranslateTransform x:Name="DropletShift"/></Border.RenderTransform>
-                                <Border CornerRadius="9,9,0,0" Height="1" VerticalAlignment="Top" Margin="6,0" Background="#40FFFFFF"/>
-                            </Border>
-                        </Canvas>
-                        <StackPanel x:Name="TabPanel" Orientation="Horizontal">
-                            <RadioButton x:Name="CatAll" Style="{StaticResource TabButton}" GroupName="Cat" Content="Alle" Checked="Category_Checked" IsChecked="True"/>
-                            <RadioButton x:Name="CatStatic" Style="{StaticResource TabButton}" GroupName="Cat" Content="Statisch" Checked="Category_Checked" Margin="4,0,0,0"/>
-                            <RadioButton x:Name="CatAnimated" Style="{StaticResource TabButton}" GroupName="Cat" Content="Animiert" Checked="Category_Checked" Margin="4,0,0,0"/>
-                            <RadioButton x:Name="CatReactive" Style="{StaticResource TabButton}" GroupName="Cat" Content="Reaktiv" Checked="Category_Checked" Margin="4,0,0,0"/>
+                    <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource KnopfLeise}" Margin="0,0,8,0" VerticalAlignment="Center" Click="SettingsButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="SettingsIcon" Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,1,8,0"/>
+                            <TextBlock x:Name="SettingsLabel" Text="Einstellungen" VerticalAlignment="Center"/>
                         </StackPanel>
-                    </Grid>
+                    </Button>
+
+                    <!-- Nutzungsprofile mit gleitendem Glastropfen; „+“ legt ein neues an -->
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="26,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Profil" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Grid x:Name="TabHost" VerticalAlignment="Center">
+                            <Canvas x:Name="DropletCanvas" IsHitTestVisible="False">
+                                <Border x:Name="Droplet" CornerRadius="10" BorderThickness="1" Width="0" Height="0">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#3D3DA9FC" Offset="0"/>
+                                            <GradientStop Color="#173DA9FC" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Border.BorderBrush>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#993DA9FC" Offset="0"/>
+                                            <GradientStop Color="#443DA9FC" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.BorderBrush>
+                                    <Border.RenderTransform><TranslateTransform x:Name="DropletShift"/></Border.RenderTransform>
+                                    <Border CornerRadius="9,9,0,0" Height="1" VerticalAlignment="Top" Margin="6,0" Background="#40FFFFFF"/>
+                                </Border>
+                            </Canvas>
+                            <StackPanel x:Name="TabPanel" Orientation="Horizontal"/>
+                        </Grid>
+                        <Button x:Name="AddProfileButton" Style="{StaticResource IconButton}" Margin="6,0,0,0" Click="AddProfile_Click">
+                            <TextBlock Text="+" FontSize="16" Margin="0,-3,0,0"/>
+                        </Button>
+                    </StackPanel>
                 </DockPanel>
             </local:GlassCard>
 
@@ -104,7 +93,7 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
                         <TextBlock Text="Vorschau" Style="{StaticResource SectionTitle}" Margin="0"/>
-                        <TextBlock Text="  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PreviewHint" Text="  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="ModeHint" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <Grid x:Name="PreviewArea" Height="168">
@@ -117,13 +106,14 @@
                 </StackPanel>
             </local:GlassCard>
 
-            <Grid Grid.Row="2">
+            <!-- ===================== Ansicht „Licht“: Geräte · Effekte · Farben ===================== -->
+            <Grid x:Name="LightView" Grid.Row="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="330"/>
+                    <ColumnDefinition Width="300"/>
                     <ColumnDefinition Width="16"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="16"/>
-                    <ColumnDefinition Width="350"/>
+                    <ColumnDefinition Width="330"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Geräte -->
@@ -133,9 +123,7 @@
                             <TextBlock Text="Geräte" Style="{StaticResource SectionTitle}"/>
                             <StackPanel x:Name="BrandList" Margin="0,0,0,12"/>
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,0"
-                                   Text="Anordnen geht oben in der Vorschau: Geräte so hinziehen, wie sie auf deinem Schreibtisch stehen – die Effekte laufen dann genauso darüber."/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer x:Name="DeviceScroll" VerticalScrollBarVisibility="Auto" local:SmoothScroll.Enabled="True">
                             <StackPanel x:Name="DeviceList"/>
                         </ScrollViewer>
                     </DockPanel>
@@ -144,184 +132,292 @@
                 <!-- Effekte -->
                 <local:GlassCard x:Name="EffectsCard" Grid.Column="2">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Effekte" Style="{StaticResource SectionTitle}"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,-4,0,8">
+                            <TextBlock Text="Effekte" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <RadioButton x:Name="CatAll" Style="{StaticResource SegButton}" GroupName="Cat" Content="Alle" Checked="Category_Checked" IsChecked="True"/>
+                                <RadioButton x:Name="CatStatic" Style="{StaticResource SegButton}" GroupName="Cat" Content="Statisch" Checked="Category_Checked" Margin="2,0,0,0"/>
+                                <RadioButton x:Name="CatAnimated" Style="{StaticResource SegButton}" GroupName="Cat" Content="Animiert" Checked="Category_Checked" Margin="2,0,0,0"/>
+                                <RadioButton x:Name="CatReactive" Style="{StaticResource SegButton}" GroupName="Cat" Content="Reaktiv" Checked="Category_Checked" Margin="2,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
                         <Border DockPanel.Dock="Bottom" CornerRadius="10" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" Padding="12,9" Margin="0,8,0,0">
                             <StackPanel>
                                 <TextBlock x:Name="EffectTitle" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="EffectDescription" Foreground="{StaticResource Text2}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Border>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer x:Name="EffectScroll" VerticalScrollBarVisibility="Auto" local:SmoothScroll.Enabled="True">
                             <WrapPanel x:Name="EffectGrid" Margin="0,2,0,0"/>
                         </ScrollViewer>
                     </DockPanel>
                 </local:GlassCard>
 
-                <!-- Farben & Einstellungen -->
+                <!-- Farben & Regler des Effekts -->
                 <local:GlassCard x:Name="SettingsCard" Grid.Column="4">
-                    <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="ProfileNote" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="11" Margin="8,1,0,0" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                             <TextBlock Text="Farben" Style="{StaticResource SectionTitle}"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="Color1Box" Style="{StaticResource ColorBox}" Click="Color1Box_Click">
-                                    <TextBlock Text="Farbe 1" FontSize="10" FontWeight="SemiBold"/>
-                                </Button>
-                                <Button x:Name="Color2Box" Style="{StaticResource ColorBox}" Click="Color2Box_Click" Margin="12,0,0,0">
-                                    <TextBlock Text="Farbe 2" FontSize="10" FontWeight="SemiBold"/>
-                                </Button>
-                            </StackPanel>
-                            <TextBlock x:Name="ColorHint" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                                       Text="Klick auf eine Farbe, dann unten aussuchen."/>
-                            <WrapPanel x:Name="Swatches" Margin="0,12,0,0"/>
-                            <TextBlock Text="Eigener Farbton" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,2"/>
-                            <Slider x:Name="HueSlider" Minimum="0" Maximum="359" ValueChanged="HueSlider_ValueChanged" Foreground="Transparent">
-                                <Slider.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#FF0000" Offset="0"/>
-                                        <GradientStop Color="#FFFF00" Offset="0.1667"/>
-                                        <GradientStop Color="#00FF00" Offset="0.3333"/>
-                                        <GradientStop Color="#00FFFF" Offset="0.5"/>
-                                        <GradientStop Color="#0000FF" Offset="0.6667"/>
-                                        <GradientStop Color="#FF00FF" Offset="0.8333"/>
-                                        <GradientStop Color="#FF0000" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Slider.Background>
-                            </Slider>
-
-                            <TextBlock Text="Einstellungen" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="118"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="50"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="38"/>
-                                    <RowDefinition Height="38"/>
-                                    <RowDefinition Height="42"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock x:Name="SpeedLabel" Text="Geschwindigkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}"/>
-                                <Slider x:Name="SpeedSlider" Grid.Column="1" Minimum="0.1" Maximum="3" VerticalAlignment="Center" ValueChanged="SpeedSlider_ValueChanged"/>
-                                <TextBlock x:Name="SpeedValue" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}"/>
-                                <TextBlock Grid.Row="1" Text="Helligkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}"/>
-                                <Slider x:Name="BrightnessSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="BrightnessSlider_ValueChanged"/>
-                                <TextBlock x:Name="BrightnessValue" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}"/>
-                                <CheckBox x:Name="ReverseCheck" Grid.Row="2" Grid.ColumnSpan="3" Content="Richtung umkehren" Checked="ReverseCheck_Changed" Unchecked="ReverseCheck_Changed"/>
-                            </Grid>
-
-                            <TextBlock Text="Discord &amp; Start" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
-                            <DockPanel>
-                                <Button x:Name="RingTestButton" DockPanel.Dock="Right" Style="{StaticResource KnopfLeise}" Padding="12,6" FontSize="12"
-                                        Content="Testen" Click="RingTestButton_Click" VerticalAlignment="Center"/>
-                                <CheckBox x:Name="DiscordCheck" Content="Wellen bei Discord-Anruf" Checked="DiscordCheck_Changed" Unchecked="DiscordCheck_Changed"/>
-                            </DockPanel>
-                            <TextBlock x:Name="DiscordStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"/>
-                            <CheckBox x:Name="ShortcutCheck" Content="60%-Keyboard" Checked="ShortcutCheck_Changed" Unchecked="ShortcutCheck_Changed"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"
-                                       Text="Shortcut-Tasten leuchten über jedem Effekt: H, J, U, K weiß, Komma, Punkt, Minus grün."/>
-                            <CheckBox x:Name="AutostartCheck" Content="Mit Windows starten" Checked="AutostartCheck_Changed" Unchecked="AutostartCheck_Changed"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,0"
-                                       Text="Startet unsichtbar im Infobereich unten rechts. Minimieren legt die App ebenfalls dort ab."/>
-                            <Button x:Name="InstallButton" Style="{StaticResource KnopfKlein}" HorizontalAlignment="Left" Margin="50,10,0,0" Visibility="Collapsed"
-                                    Content="Als Programm installieren" Click="InstallButton_Click"/>
-
-                            <!-- ===== Anzeigen über jedem Effekt ===== -->
-                            <TextBlock Text="Anzeigen" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
-                            <CheckBox x:Name="MicCheck" Content="Mikrofon stumm → rot" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock x:Name="MicStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"
-                                       Text="Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist."/>
-                            <CheckBox x:Name="HelperCheck" Content="Shortcut-Helfer" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"
-                                       Text="Strg halten: A, C, V, X, Z, S leuchten blau. Alt Gr halten: alle Tasten mit Sonderzeichen (@ € { [ ] } \ ~ | …) leuchten orange."/>
-                            <CheckBox x:Name="LoadCheck" Content="PC-Auslastung auf 1 – 0" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <CheckBox x:Name="LoadSplitCheck" Content="1–5 CPU, 6–0 Grafikkarte" Margin="50,6,0,0" FontSize="12" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"
-                                       Text="Die Zahlenreihe füllt sich von grün bis rot. Ohne Haken zeigt sie den stärker belasteten Teil."/>
-
-                            <CheckBox x:Name="NotifyCheck" Content="Aufblitzen bei Benachrichtigungen" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock x:Name="NotifyStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,6"
-                                       Text="Farbpunkt anklicken öffnet die Farbauswahl."/>
-                            <StackPanel x:Name="NotifyList" Margin="50,0,0,6"/>
-                            <DockPanel Margin="50,0,0,12">
-                                <Button x:Name="NotifyPickButton" DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="Apps …" Margin="6,0,0,0" Click="NotifyPick_Click"/>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="+" Margin="6,0,0,0" Click="NotifyAdd_Click"/>
-                                <TextBox x:Name="NotifyAppBox" Tag="App-Name, z. B. Outlook"/>
-                            </DockPanel>
-
-                            <!-- ===== Automatik ===== -->
-                            <TextBlock Text="Automatik" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
-                            <CheckBox x:Name="DarkCheck" Content="Licht aus bei Sperre / Bildschirm aus" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,12"
-                                       Text="Win+L, Energiesparen oder Bildschirm-Abschaltung: alles dunkel. Beim Zurückkommen geht es wieder an."/>
-                            <CheckBox x:Name="NightCheck" Content="Nachts dimmen" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <Grid Margin="50,6,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="62"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="52"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="32"/>
-                                    <RowDefinition Height="32"/>
-                                    <RowDefinition Height="32"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="ab" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
-                                <Slider x:Name="NightFromSlider" Grid.Column="1" Minimum="0" Maximum="23" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
-                                <TextBlock x:Name="NightFromValue" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
-                                <TextBlock Grid.Row="1" Text="bis" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
-                                <Slider x:Name="NightToSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="23" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
-                                <TextBlock x:Name="NightToValue" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
-                                <TextBlock Grid.Row="2" Text="Helligkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
-                                <Slider x:Name="NightLevelSlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
-                                <TextBlock x:Name="NightLevelValue" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
-                            </Grid>
-
-                            <TextBlock Text="Programm-Profile" FontWeight="SemiBold" Margin="0,4,0,4"/>
-                            <TextBlock x:Name="ProfileStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Text="Läuft ein Programm aus der Liste, wechselt das Licht auf dessen Effekt. Gespeichert wird der gerade gewählte Effekt mit seinen Farben."/>
-                            <StackPanel x:Name="ProfileList" Margin="0,0,0,6"/>
-                            <Button x:Name="ProfileAddButton" Style="{StaticResource KnopfKlein}" HorizontalAlignment="Left" Content="+ Programm wählen …" Click="ProfileAdd_Click"/>
-
-                            <!-- ===== Szenen & Timer ===== -->
-                            <TextBlock Text="Szenen &amp; Timer" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Text="Eine Szene merkt sich Effekt, Farben, Tempo und Helligkeit. Umschalten auch per Rechtsklick aufs Symbol unten rechts."/>
-                            <StackPanel x:Name="SceneList" Margin="0,0,0,6"/>
-                            <DockPanel Margin="0,0,0,14">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="Speichern" Margin="6,0,0,0" Click="SceneSave_Click"/>
-                                <TextBox x:Name="SceneNameBox" Tag="Name, z. B. Zocken"/>
-                            </DockPanel>
-
-                            <TextBlock Text="Timer" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                            <TextBlock x:Name="TimerStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Text="Die oberste Tastenreihe läuft als Balken leer und blinkt am Ende."/>
-                            <WrapPanel Margin="0,0,0,4">
-                                <Button Style="{StaticResource KnopfKlein}" Content="Pomodoro 25/5" Margin="0,0,6,6" Click="TimerPomodoro_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="5 min" Tag="5" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="15 min" Tag="15" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="30 min" Tag="30" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="Stopp" Margin="0,0,6,6" Click="TimerStop_Click"/>
-                            </WrapPanel>
-
-                            <!-- ===== Tastenkürzel ===== -->
-                            <TextBlock Text="Tastenkürzel" Style="{StaticResource SectionTitle}" Margin="0,18,0,10"/>
-                            <CheckBox x:Name="HotkeyCheck" Content="Überall verfügbar" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                            <TextBlock x:Name="HotkeyStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="50,4,0,0"
-                                       Text="Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus"/>
-
-                            <!-- ===== Hilfe ===== -->
-                            <TextBlock Text="Hilfe bei Problemen" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
-                            <WrapPanel>
-                                <Button Style="{StaticResource KnopfKlein}" Content="Anleitungen (ASUS, OpenRGB …)" Margin="0,0,6,6" Click="Help_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="Testbild (16 s)" Margin="0,0,6,6" Click="TestPattern_Click"/>
-                                <Button Style="{StaticResource KnopfKlein}" Content="Fehlerbericht erstellen" Margin="0,0,6,6" Click="Report_Click"/>
-                            </WrapPanel>
-                            <TextBlock x:Name="HelpStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="Testbild: erst rot, grün, blau, dann ein weißer Balken von links nach rechts und von oben nach unten – so siehst du, ob jede LED an der richtigen Stelle sitzt. Der Fehlerbericht landet als Textdatei auf dem Desktop (ohne persönliche Daten) und kann verschickt werden."/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="Color1Box" Style="{StaticResource ColorBox}" Click="Color1Box_Click">
+                                <TextBlock Text="Farbe 1" FontSize="10" FontWeight="SemiBold"/>
+                            </Button>
+                            <Button x:Name="Color2Box" Style="{StaticResource ColorBox}" Click="Color2Box_Click" Margin="12,0,0,0">
+                                <TextBlock Text="Farbe 2" FontSize="10" FontWeight="SemiBold"/>
+                            </Button>
                         </StackPanel>
-                    </ScrollViewer>
+                        <TextBlock x:Name="ColorHint" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Klick auf eine Farbe, dann unten aussuchen."/>
+                        <WrapPanel x:Name="Swatches" Margin="0,12,0,0"/>
+                        <TextBlock Text="Eigener Farbton" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,2"/>
+                        <Slider x:Name="HueSlider" Minimum="0" Maximum="359" ValueChanged="HueSlider_ValueChanged" Foreground="Transparent">
+                            <Slider.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#FF0000" Offset="0"/>
+                                    <GradientStop Color="#FFFF00" Offset="0.1667"/>
+                                    <GradientStop Color="#00FF00" Offset="0.3333"/>
+                                    <GradientStop Color="#00FFFF" Offset="0.5"/>
+                                    <GradientStop Color="#0000FF" Offset="0.6667"/>
+                                    <GradientStop Color="#FF00FF" Offset="0.8333"/>
+                                    <GradientStop Color="#FF0000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Slider.Background>
+                        </Slider>
+
+                        <TextBlock Text="Regler" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="118"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="38"/>
+                                <RowDefinition Height="38"/>
+                                <RowDefinition Height="42"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="SpeedLabel" Text="Geschwindigkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}"/>
+                            <Slider x:Name="SpeedSlider" Grid.Column="1" Minimum="0.1" Maximum="3" VerticalAlignment="Center" ValueChanged="SpeedSlider_ValueChanged"/>
+                            <TextBlock x:Name="SpeedValue" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}"/>
+                            <TextBlock Grid.Row="1" Text="Helligkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}"/>
+                            <Slider x:Name="BrightnessSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="BrightnessSlider_ValueChanged"/>
+                            <TextBlock x:Name="BrightnessValue" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}"/>
+                            <CheckBox x:Name="ReverseCheck" Grid.Row="2" Grid.ColumnSpan="3" Content="Richtung umkehren" Checked="ReverseCheck_Changed" Unchecked="ReverseCheck_Changed"/>
+                        </Grid>
+                    </StackPanel>
                 </local:GlassCard>
             </Grid>
+
+            <!-- ===================== Ansicht „Einstellungen“: Reiter links, Inhalt rechts ===================== -->
+            <local:GlassCard x:Name="SettingsViewCard" Grid.Row="2" Visibility="Collapsed" Padding="14,16,8,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="210"/>
+                        <ColumnDefinition Width="22"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel x:Name="SettingsTabs">
+                        <RadioButton x:Name="TabGeneral" Style="{StaticResource SideTab}" Tag="&#xE80F;" Content="Allgemein" IsChecked="True" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabDiscord" Style="{StaticResource SideTab}" Tag="&#xE717;" Content="Discord-Anrufe" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabDisplay" Style="{StaticResource SideTab}" Tag="&#xE7F4;" Content="Anzeigen" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabApps" Style="{StaticResource SideTab}" Tag="&#xE71D;" Content="Programm-Profile" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabAuto" Style="{StaticResource SideTab}" Tag="&#xE708;" Content="Automatik" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabTimer" Style="{StaticResource SideTab}" Tag="&#xE916;" Content="Timer" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="TabHelp" Style="{StaticResource SideTab}" Tag="&#xE897;" Content="Hilfe" Checked="SettingsTab_Checked"/>
+                    </StackPanel>
+                    <Rectangle Grid.Column="1" Width="1" HorizontalAlignment="Center" Fill="#14FFFFFF"/>
+
+                    <ScrollViewer x:Name="SettingsScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" local:SmoothScroll.Enabled="True">
+                        <Grid x:Name="SettingsPages" MaxWidth="720" HorizontalAlignment="Left" Margin="0,0,16,0">
+
+                            <!-- ===== Allgemein ===== -->
+                            <StackPanel x:Name="PageGeneral">
+                                <TextBlock Text="Allgemein" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Start mit Windows, Tastatur und Tastenkürzel."/>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="AutostartCheck" Content="Mit Windows starten" Checked="AutostartCheck_Changed" Unchecked="AutostartCheck_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Startet unsichtbar im Infobereich unten rechts. Minimieren legt die App ebenfalls dort ab."/>
+                                        <Button x:Name="InstallButton" Style="{StaticResource KnopfKlein}" HorizontalAlignment="Left" Margin="50,-6,0,14" Visibility="Collapsed"
+                                                Content="Als Programm installieren" Click="InstallButton_Click"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="ShortcutCheck" Content="60%-Keyboard" Checked="ShortcutCheck_Changed" Unchecked="ShortcutCheck_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Shortcut-Tasten leuchten über jedem Effekt: H, J, U, K weiß, Komma, Punkt, Minus grün. Gilt fürs gewählte Profil."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="HotkeyCheck" Content="Tastenkürzel überall verfügbar" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Hint}"
+                                                   Text="Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Discord ===== -->
+                            <StackPanel x:Name="PageDiscord" Visibility="Collapsed">
+                                <TextBlock Text="Discord-Anrufe" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Ruft dich jemand an, laufen Wellen über alle Geräte – auch wenn das Licht aus ist."/>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button x:Name="RingTestButton" DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="Testen" Click="RingTestButton_Click" VerticalAlignment="Center"/>
+                                            <CheckBox x:Name="DiscordCheck" Content="Wellen bei Discord-Anruf" Checked="DiscordCheck_Changed" Unchecked="DiscordCheck_Changed"/>
+                                        </DockPanel>
+                                        <TextBlock x:Name="DiscordStatus" Style="{StaticResource Hint}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}" Padding="16,14,16,14">
+                                    <StackPanel>
+                                        <TextBlock Text="Wo starten die Wellen?" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"
+                                                   Text="Von hier aus breiten sie sich über alle Geräte aus. Der blaue Punkt in der Vorschau oben zeigt die Stelle."/>
+                                        <WrapPanel x:Name="RingOriginPanel"/>
+                                        <DockPanel Margin="0,10,0,0">
+                                            <Button x:Name="PipetteButton" DockPanel.Dock="Left" Style="{StaticResource KnopfKlein}" Click="Pipette_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xEF3C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                                    <TextBlock x:Name="PipetteLabel" Text="Punkt selbst wählen"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <TextBlock x:Name="RingOriginStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Anzeigen ===== -->
+                            <StackPanel x:Name="PageDisplay" Visibility="Collapsed">
+                                <TextBlock Text="Anzeigen" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Diese Anzeigen leuchten über jedem Effekt und jedem Profil."/>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="MicCheck" Content="Mikrofon stumm → rot" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock x:Name="MicStatus" Style="{StaticResource Hint}"
+                                                   Text="Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist."/>
+                                        <CheckBox x:Name="HelperCheck" Content="Shortcut-Helfer" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}"
+                                                   Text="Strg halten: A, C, V, X, Z, S leuchten blau. Alt Gr halten: alle Tasten mit Sonderzeichen (@ € { [ ] } \ ~ | …) leuchten orange."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="LoadCheck" Content="PC-Auslastung auf 1 – 0" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <CheckBox x:Name="LoadSplitCheck" Content="1–5 CPU, 6–0 Grafikkarte" Margin="50,8,0,0" FontSize="12" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Die Zahlenreihe füllt sich von grün bis rot. Ohne Haken zeigt sie den stärker belasteten Teil."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="NotifyCheck" Content="Aufblitzen bei Benachrichtigungen" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock x:Name="NotifyStatus" Style="{StaticResource Hint}" Margin="50,4,0,8" Text="Farbpunkt anklicken öffnet die Farbauswahl."/>
+                                        <StackPanel x:Name="NotifyList" Margin="50,0,0,6" Width="362" HorizontalAlignment="Left"/>
+                                        <DockPanel Margin="50,0,0,14" MaxWidth="420" HorizontalAlignment="Left">
+                                            <Button x:Name="NotifyPickButton" DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="Apps …" Margin="6,0,0,0" Click="NotifyPick_Click"/>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="+" Margin="6,0,0,0" Click="NotifyAdd_Click"/>
+                                            <TextBox x:Name="NotifyAppBox" Tag="App-Name, z. B. Outlook" Width="260"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Programm-Profile ===== -->
+                            <StackPanel x:Name="PageApps" Visibility="Collapsed">
+                                <TextBlock Text="Programm-Profile" Style="{StaticResource PageTitle}"/>
+                                <TextBlock x:Name="ProfileStatus" Style="{StaticResource PageIntro}"
+                                           Text="Eigener Effekt pro Programm. Er läuft nur, solange du in genau diesem Programm bist (das Fenster vorne) – wechselst du in ein anderes Fenster, läuft dessen Effekt oder wieder dein Profil. So kommen sich mehrere Programme nicht in die Quere."/>
+                                <Border Style="{StaticResource Group}" Padding="16,14,16,14">
+                                    <StackPanel>
+                                        <StackPanel x:Name="ProfileList" Margin="0,0,0,8" Width="520" HorizontalAlignment="Left"/>
+                                        <Button x:Name="ProfileAddButton" Style="{StaticResource KnopfKlein}" HorizontalAlignment="Left" Content="+ Programm wählen …" Click="ProfileAdd_Click"/>
+                                        <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                                                   Text="Gespeichert wird der Effekt, der gerade gewählt ist, mit seinen Farben. Erst Effekt einstellen, dann Programm wählen."/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Automatik ===== -->
+                            <StackPanel x:Name="PageAuto" Visibility="Collapsed">
+                                <TextBlock Text="Automatik" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Licht passt sich an, ohne dass du etwas tun musst."/>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="DarkCheck" Content="Licht aus bei Sperre / Bildschirm aus" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Win+L, Energiesparen oder Bildschirm-Abschaltung: alles dunkel. Beim Zurückkommen geht es wieder an."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="NightCheck" Content="Nachts dimmen" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <Grid Margin="50,8,0,14" MaxWidth="420" HorizontalAlignment="Left" Width="420">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="56"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="32"/>
+                                                <RowDefinition Height="32"/>
+                                                <RowDefinition Height="32"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="ab" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
+                                            <Slider x:Name="NightFromSlider" Grid.Column="1" Minimum="0" Maximum="23" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
+                                            <TextBlock x:Name="NightFromValue" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                            <TextBlock Grid.Row="1" Text="bis" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
+                                            <Slider x:Name="NightToSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="23" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
+                                            <TextBlock x:Name="NightToValue" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                            <TextBlock Grid.Row="2" Text="Helligkeit" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12"/>
+                                            <Slider x:Name="NightLevelSlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" ValueChanged="Night_Changed"/>
+                                            <TextBlock x:Name="NightLevelValue" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Timer ===== -->
+                            <StackPanel x:Name="PageTimer" Visibility="Collapsed">
+                                <TextBlock Text="Timer" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Die oberste Tastenreihe läuft als Balken leer und blinkt am Ende. Auch per Rechtsklick aufs Symbol unten rechts."/>
+                                <Border Style="{StaticResource Group}" Padding="16,14,16,10">
+                                    <StackPanel>
+                                        <TextBlock x:Name="TimerStatus" Foreground="{StaticResource Text2}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" Text="Kein Timer aktiv."/>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Pomodoro 25/5" Margin="0,0,6,6" Click="TimerPomodoro_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="5 min" Tag="5" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="15 min" Tag="15" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="30 min" Tag="30" Margin="0,0,6,6" Click="TimerMinutes_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Stopp" Margin="0,0,6,6" Click="TimerStop_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- ===== Hilfe ===== -->
+                            <StackPanel x:Name="PageHelp" Visibility="Collapsed">
+                                <TextBlock Text="Hilfe" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Wenn ein Gerät fehlt oder falsch leuchtet."/>
+                                <Border Style="{StaticResource Group}" Padding="16,14,16,14">
+                                    <StackPanel>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Anleitungen (ASUS, OpenRGB …)" Margin="0,0,6,6" Click="Help_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Testbild (16 s)" Margin="0,0,6,6" Click="TestPattern_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Fehlerbericht erstellen" Margin="0,0,6,6" Click="Report_Click"/>
+                                        </WrapPanel>
+                                        <TextBlock x:Name="HelpStatus" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                   Text="Testbild: erst rot, grün, blau, dann ein weißer Balken von links nach rechts und von oben nach unten – so siehst du, ob jede LED an der richtigen Stelle sitzt. Der Fehlerbericht landet als Textdatei auf dem Desktop (ohne persönliche Daten) und kann verschickt werden."/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </local:GlassCard>
         </Grid>
     </Grid>
 </Window>

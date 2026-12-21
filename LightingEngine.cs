@@ -66,6 +66,9 @@ public sealed class LightingEngine : IDisposable
     public volatile bool Ringing;      // Discord-Anruf kommt rein
     public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
     private double _ringStart;
+    // Startpunkt der Anruf-Wellen: Gerät (Id) + Stelle darin (0…1); leer = Mitte aller Geräte
+    public volatile string RingDevice = "";
+    public double RingX = 0.5, RingY = 0.5;
 
     // ----- Extras über jedem Effekt -----
     public volatile bool MicIndicator;     // Mikrofon stumm → Esc und Headset rot
@@ -551,10 +554,11 @@ public sealed class LightingEngine : IDisposable
         double now = RealTime;
         double timerLeft = _timerEnd > _timerStart && _timerStart >= 0 ? Math.Clamp((_timerEnd - now) / (_timerEnd - _timerStart), 0, 1) : -1;
         var load = _load;
+        var ring = Ringing ? RingOrigin() : (0.5, 0.5);
         return new EffectContext
         {
             Mode = over?.Mode ?? Mode, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
-            Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, ShortcutKeys = ShortcutKeys,
+            Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = ShortcutKeys,
             MicMuted = MicIndicator && MicMuted,
             Highlight = _highlight, HighlightColor = _highlightColor,
             LoadBar = load != null, LoadSplit = LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,
@@ -562,6 +566,18 @@ public sealed class LightingEngine : IDisposable
             FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
             TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
         };
+    }
+
+    /// <summary>Startpunkt der Anruf-Wellen im ganzen Aufbau (0…1). Gerät aus oder weg: Mitte.</summary>
+    public (double X, double Y) RingOrigin()
+    {
+        string id = RingDevice;
+        if (string.IsNullOrEmpty(id)) return (0.5, 0.5);
+        var active = Devices.Where(d => d.Enabled).ToList();
+        var dev = active.FirstOrDefault(d => d.Id == id);
+        if (dev == null) return (0.5, 0.5);
+        var (places, bounds) = ActivePlaces(active);
+        return DeviceLayout.Global(places[dev], bounds, Math.Clamp(RingX, 0, 1), Math.Clamp(RingY, 0, 1));
     }
 
     // Hat eine aktive Tastatur F-Tasten? Sonst (60 %-Tastatur) läuft der Timer über die Zahlenreihe.

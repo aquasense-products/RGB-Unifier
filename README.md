@@ -5,7 +5,8 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
   Novation, Roccat Kone Aimo 16K (direkt per USB) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
 - **22 Effekte**, u. a. Bildschirm-Spiegelung, Musik, Tastenbeleuchtung, CPU-Last
-- **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile, Szenen, Timer, Nachtdimmen
+- **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile (nur fürs Fenster, das gerade vorne ist), Timer, Nachtdimmen
+- **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
 - **Hilfe bei Problemen:** Testbild und Fehlerbericht direkt in der App
 
 ## Herunterladen

@@ -415,6 +415,20 @@ public sealed class AppProfile
     public string Color2 { get; set; } = "#000000";
 }
 
+/// <summary>Nutzungsprofil: kompletter Licht-Zustand mit eigenem Namen (z. B. „Zocken“, „Arbeit“).</summary>
+public sealed class UsageProfile
+{
+    public string Name { get; set; } = "Standard";
+    public LightMode Mode { get; set; } = LightMode.RainbowWave;
+    public string Color1 { get; set; } = "#00AAFF";
+    public string Color2 { get; set; } = "#FF008C";
+    public double Speed { get; set; } = 1;
+    public double Brightness { get; set; } = 1;
+    public bool Reverse { get; set; }
+    public bool ShortcutKeys { get; set; }
+}
+
+/// <summary>Bis 1.5: gespeicherte Szene. Wird beim ersten Start von 1.6 in ein Nutzungsprofil umgewandelt.</summary>
 public sealed class Scene
 {
     public string Name { get; set; } = "";
@@ -429,7 +443,11 @@ public sealed class Scene
 /// <summary>Effekt, der wegen eines Programm-Profils gerade statt des eingestellten läuft.</summary>
 public sealed record EffectOverride(string Name, LightMode Mode, (byte R, byte G, byte B) C1, (byte R, byte G, byte B) C2);
 
-/// <summary>Schaut alle 2 Sekunden, welche Programme laufen, und meldet das erste passende Profil.</summary>
+/// <summary>
+/// Programm-Profile: schaut zweimal pro Sekunde, welches Fenster gerade vorne ist. Hat dessen Programm ein Profil,
+/// läuft dessen Effekt – sonst wieder das normale Licht. So konkurrieren mehrere Profile nie miteinander:
+/// es zählt nur das Programm, das du gerade benutzt.
+/// </summary>
 public sealed class ProfileWatcher : IDisposable
 {
     private readonly Timer _timer;
@@ -440,10 +458,24 @@ public sealed class ProfileWatcher : IDisposable
     public ProfileWatcher(Func<IReadOnlyList<AppProfile>> profiles)
     {
         _profiles = profiles;
-        _timer = new Timer(_ => Tick(), null, 500, 2000);
+        _timer = new Timer(_ => Tick(), null, 300, 500);
     }
 
     public void Recheck() { _current = "\0"; Tick(); }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    /// <summary>Name des Programms, dessen Fenster gerade vorne ist (ohne .exe), sonst null.</summary>
+    public static string? ForegroundProcess()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return null;
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        if (pid == 0) return null;
+        try { using var p = Process.GetProcessById((int)pid); return p.ProcessName; }
+        catch { return null; }
+    }
 
     private int _busy;
     private void Tick()
@@ -453,12 +485,8 @@ public sealed class ProfileWatcher : IDisposable
         {
             var profiles = _profiles();
             AppProfile? hit = null;
-            if (profiles.Count > 0)
-            {
-                var running = Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } })
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                hit = profiles.FirstOrDefault(p => running.Contains(p.Process));
-            }
+            if (profiles.Count > 0 && ForegroundProcess() is string fg)
+                hit = profiles.FirstOrDefault(p => p.Process.Equals(fg, StringComparison.OrdinalIgnoreCase));
             string? key = hit == null ? null : $"{hit.Process}|{hit.Mode}|{hit.Color1}|{hit.Color2}";
             if (key != _current)
             {
