@@ -1,0 +1,1065 @@
+﻿using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using WpfColor = System.Windows.Media.Color;
+
+namespace RgbZentrale;
+
+public partial class MainWindow : Window
+{
+    private readonly LightingEngine _engine = new();
+    private readonly Settings _settings = Settings.Load();
+    // Vorschau: jedes Gerät eine verschiebbare Blase, Nachbarn mit Fäden verbunden
+    private readonly List<Bubble> _bubbles = new();
+    private readonly List<UIElement> _threadLines = new();
+    private Dictionary<string, DevicePlace> _layout = new();
+    private double _scale = 50;
+    private Point _origin;
+    private Bubble? _dragging;
+    private Point _dragMouse;
+    private DevicePlace _dragFrom, _dragSnap;
+    private bool _dragMoved;
+    private Border? _ghost;
+    private readonly RadialGradientBrush[] _orbBrushes = new RadialGradientBrush[3];
+    private readonly Dictionary<LightMode, RadioButton> _tiles = new();
+    private GlassCard[] _cards = Array.Empty<GlassCard>();
+    private KeyHook? _keyHook;
+    private int _editingColor = 1;   // welche Farbe gerade bearbeitet wird
+    private bool _loading = true;
+    private bool _devicesShownOnce;
+
+    // Infobereich, Autostart, Discord
+    private readonly bool _startedByAutostart = Environment.GetCommandLineArgs().Contains(Autostart.Flag);
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private DiscordCallWatcher? _discord;
+    private System.Windows.Threading.DispatcherTimer? _ringTest;
+    private bool _rendering;
+    private bool _reallyExit;       // nur über "Beenden" im Infobereich oder beim Herunterfahren
+    private bool _hintShown;
+
+    // Bewegung
+    private readonly bool _calm = !SystemParameters.ClientAreaAnimation;   // Windows: "Animationen anzeigen" aus
+    private Point? _mouse;
+    private Point _spot;
+    private double _spotOpacity;
+    private TimeSpan _lastFrame;
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    private Rect? _dropletPos;
+
+    private static readonly string[] Presets =
+    {
+        "#FF0000", "#FF5A00", "#FFB400", "#FFFF00", "#7CFF00", "#00FF40", "#00FFB4", "#00E5FF",
+        "#00AAFF", "#0040FF", "#5A00FF", "#A000FF", "#FF00DC", "#FF008C", "#FFFFFF", "#FFC890",
+    };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Backdrop.Current = BackdropLayer;   // muss vor dem ersten Zeichnen der Glas-Karten stehen
+        _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard };
+
+        BuildEffectTiles();
+        ApplySettingsToEngine();
+        ApplySettingsToUi();
+        BuildSwatches();
+        SetupOrbs();
+        SetupTray();
+        InitExtras();
+        PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
+        _loading = false;
+
+        Root.MouseMove += (_, e) => _mouse = e.GetPosition(Root);
+        Root.MouseLeave += (_, _) => _mouse = null;
+        SourceInitialized += (_, _) => DarkTitleBar();
+
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) HideToTray(); };
+
+        Loaded += async (_, _) =>
+        {
+            Reveal(_cards);
+            MoveDroplet(instant: true);
+            // Einstellungen immer von oben zeigen (Schalter, die beim Laden umspringen, scrollen sonst mittendrin hin)
+            _ = Dispatcher.BeginInvoke(() => SettingsScroll.ScrollToTop(), System.Windows.Threading.DispatcherPriority.ContextIdle);
+            // am Inhalt abfangen – die ScrollViewer-Klasse selbst würde vor einem eigenen Handler scrollen
+            ((FrameworkElement)SettingsScroll.Content).RequestBringIntoView += (_, e) => { if (!SettingsScroll.IsKeyboardFocusWithin) e.Handled = true; };
+            StartRendering();
+            if (_startedByAutostart) HideToTray();   // beim Windows-Start nur im Infobereich
+            ShowStatuses(connecting: true);
+
+            await Task.Run(_engine.Start);
+            ApplyDeviceSettings();
+            ShowStatuses(connecting: false);
+            RefreshDevices();
+        };
+        TabPanel.SizeChanged += (_, _) => MoveDroplet(instant: true);
+        RebuildPreview();
+    }
+
+    // ---------- Info-Tafeln ----------
+
+    /// <summary>Info-Tafel im dunklen Glas-Stil (WPF wendet den Stil bei reinem Text nicht von selbst an).</summary>
+    private ToolTip Tip(string text) => new() { Style = (Style)FindResource("GlassToolTip"), Content = text };
+
+    // ---------- Marken-Status ----------
+
+    private void ShowStatuses(bool connecting)
+    {
+        BrandList.Children.Clear();
+        if (connecting)
+        {
+            BrandList.Children.Add(StatusLine("Suche Geräte aller Marken …", false, null));
+            return;
+        }
+        foreach (var s in _engine.Statuses.Where(s => s.Connected))
+            BrandList.Children.Add(StatusLine($"{s.Brand}: {s.Text}", true, null));
+
+        var missing = _engine.Statuses.Where(s => !s.Connected).ToList();
+        if (missing.Count > 0)
+        {
+            string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}"));
+            BrandList.Children.Add(StatusLine("Nicht gefunden: " + string.Join(", ", missing.Select(s => s.Brand)), false, tip));
+        }
+    }
+
+    private FrameworkElement StatusLine(string text, bool ok, string? tooltip)
+    {
+        var dot = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 5, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+        var green = WpfColor.FromRgb(0x50, 0xE0, 0x8C);
+        dot.Fill = new SolidColorBrush(ok ? green : WpfColor.FromRgb(0x8A, 0x90, 0xA0));
+        if (ok) dot.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = green, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.9 };
+        var line = new DockPanel { Margin = new Thickness(0, 0, 0, 4), ToolTip = tooltip == null ? null : Tip(tooltip), Background = Brushes.Transparent };
+        line.Children.Add(dot);
+        line.Children.Add(new TextBlock
+        {
+            Text = text + (tooltip != null ? "  ⓘ" : ""),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource(ok ? "Text2" : "Muted"),
+        });
+        return line;
+    }
+
+    // ---------- Fenster: dunkle Titelleiste (Windows 11) ----------
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    private void DarkTitleBar()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        int on = 1;
+        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));        // dunkler Modus
+        int caption = 0x0014100E;                                     // #0E1014 als BGR
+        DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));   // Farbe der Titelleiste
+        int border = 0x00352A26;
+        DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));    // Fensterrand
+    }
+
+    // ---------- Einstellungen ----------
+
+    private void ApplySettingsToEngine()
+    {
+        _engine.Mode = Effects.All.Any(e => e.Mode == _settings.Mode) ? _settings.Mode : LightMode.RainbowWave;
+        _engine.ShortcutKeys = _settings.ShortcutKeys;
+        if (_settings.Mode == LightMode.SixtyPercent)
+        {
+            // 60%-Keyboard war kurz ein eigener Effekt – jetzt ein Schalter über jedem Effekt
+            _engine.Mode = LightMode.Solid;
+            _engine.ShortcutKeys = true;
+        }
+        _engine.Color1 = Settings.FromHex(_settings.Color1, _engine.Color1);
+        _engine.Color2 = Settings.FromHex(_settings.Color2, _engine.Color2);
+        _engine.Speed = Math.Clamp(_settings.Speed, 0.1, 3);
+        _engine.Brightness = Math.Clamp(_settings.Brightness, 0, 1);
+        _engine.Reverse = _settings.Reverse;
+    }
+
+    private void ApplySettingsToUi()
+    {
+        if (_tiles.TryGetValue(_engine.Mode, out var tile)) tile.IsChecked = true;
+        SpeedSlider.Value = _engine.Speed;
+        BrightnessSlider.Value = _engine.Brightness * 100;
+        ReverseCheck.IsChecked = _engine.Reverse;
+        DiscordCheck.IsChecked = _settings.DiscordCalls;
+        ShortcutCheck.IsChecked = _engine.ShortcutKeys;
+        AutostartCheck.IsChecked = Autostart.IsEnabled;
+        // Eintrag zeigt evtl. noch auf eine alte/andere Kopie der App – immer auf diese hier setzen
+        if (Autostart.IsEnabled) { try { Autostart.Set(true); } catch { } }
+        UpdateDiscordWatcher();
+        UpdateLabels();
+        UpdateEffectUi();
+    }
+
+    private void ApplyDeviceSettings()
+    {
+        var devices = _engine.Devices.ToList();
+        foreach (var d in devices)
+            d.Enabled = !_settings.DisabledDevices.Contains(d.Id);
+
+        // gespeicherte Reihenfolge wiederherstellen, neue Geräte hinten anhängen
+        var ordered = devices
+            .OrderBy(d => { int i = _settings.DeviceOrder.IndexOf(d.Id); return i < 0 ? int.MaxValue : i; })
+            .ToList();
+        _engine.SetOrder(ordered);
+
+        // gespeicherte 2D-Anordnung, neue Geräte rechts dazu
+        _layout = DeviceLayout.Build(ordered, _settings.Layout);
+        DeviceLayout.ResolveOverlaps(ordered.Where(d => d.Enabled).Select(d => d.Id).ToList(), _layout);
+        _engine.SetLayout(_layout);
+    }
+
+    private void SaveSettings()
+    {
+        _settings.Mode = _engine.Mode;
+        _settings.Color1 = Settings.ToHex(_engine.Color1);
+        _settings.Color2 = Settings.ToHex(_engine.Color2);
+        _settings.Speed = _engine.Speed;
+        _settings.Brightness = _engine.Brightness;
+        _settings.Reverse = _engine.Reverse;
+        _settings.DiscordCalls = DiscordCheck.IsChecked == true;
+        _settings.ShortcutKeys = _engine.ShortcutKeys;
+        var devices = _engine.Devices;
+        if (devices.Count > 0)
+        {
+            // Geräte, die gerade nicht angeschlossen sind, nicht vergessen
+            var known = devices.Select(d => d.Id).ToHashSet();
+            _settings.DeviceOrder = devices.Select(d => d.Id)
+                .Concat(_settings.DeviceOrder.Where(id => !known.Contains(id))).ToList();
+            _settings.DisabledDevices = devices.Where(d => !d.Enabled).Select(d => d.Id)
+                .Concat(_settings.DisabledDevices.Where(id => !known.Contains(id))).ToList();
+        }
+        foreach (var (id, p) in _layout)
+            _settings.Layout[id] = new[] { p.X, p.Y };
+        WriteExtrasToSettings();
+        _settings.Save();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        // Das X schließt nicht, sondern legt die App in den Hintergrund – das Licht läuft weiter
+        if (!_reallyExit)
+        {
+            e.Cancel = true;
+            HideToTray();
+            if (!_hintShown && _tray != null)
+            {
+                _tray.ShowBalloonTip(4000, "RGB Unifier läuft weiter",
+                    "Das Licht bleibt an. Öffnen oder Beenden über das Symbol unten rechts.", System.Windows.Forms.ToolTipIcon.Info);
+                _hintShown = true;
+            }
+            return;
+        }
+
+        StopRendering();
+        DisposeExtras();
+        _discord?.Dispose();
+        if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+        _keyHook?.Dispose();
+        SaveSettings();
+        _engine.Dispose();   // gibt die Beleuchtung an die Hersteller-Programme zurück
+        base.OnClosing(e);
+    }
+
+    // ---------- Effekt-Kacheln ----------
+
+    private void BuildEffectTiles()
+    {
+        foreach (var info in Effects.All)
+        {
+            var tile = new RadioButton
+            {
+                Style = (Style)FindResource("EffectTile"),
+                Tag = new TextBlock
+                {
+                    Text = info.Icon,
+                    FontSize = 22,
+                    // Zeichen aus dem Symbol-Bereich (E000–F8FF) kommen aus der Windows-Symbolschrift, andere aus Segoe UI Symbol
+                    FontFamily = new FontFamily(info.Icon[0] >= '\uE000' && info.Icon[0] <= '\uF8FF' ? "Segoe Fluent Icons, Segoe MDL2 Assets" : "Segoe UI Symbol"),
+                },
+                Content = new TextBlock { Text = info.Name, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94 },
+                ToolTip = Tip(info.Description),
+            };
+            tile.Checked += (_, _) => SelectEffect(info.Mode);
+            _tiles[info.Mode] = tile;
+            EffectGrid.Children.Add(tile);
+        }
+    }
+
+    private void SelectEffect(LightMode mode)
+    {
+        _engine.Mode = mode;
+        if (_loading) return;
+        UpdateEffectUi();
+        SaveSoon();
+    }
+
+    private void Category_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_tiles.Count == 0) return;
+        EffectCategory? cat = sender == CatStatic ? EffectCategory.Static
+            : sender == CatAnimated ? EffectCategory.Animated
+            : sender == CatReactive ? EffectCategory.Reactive
+            : null;
+        foreach (var (mode, tile) in _tiles)
+            tile.Visibility = cat == null || Effects.Info(mode).Category == cat ? Visibility.Visible : Visibility.Collapsed;
+        if (!_loading) MoveDroplet(instant: false);
+    }
+
+    /// <summary>Beschreibung, Farbfelder und Regler an den gewählten Effekt anpassen; Tasten-Erkennung nur bei Bedarf.</summary>
+    private void UpdateEffectUi()
+    {
+        var info = Effects.Info(_engine.Mode);
+        EffectTitle.Text = info.Name;
+        EffectDescription.Text = info.Description;
+        UpdateProfileHint();
+
+        UpdateColorBoxes();
+        SpeedSlider.IsEnabled = info.UsesSpeed;
+        SpeedLabel.Opacity = SpeedValue.Opacity = info.UsesSpeed ? 1 : 0.4;
+        UpdateKeyHook();
+    }
+
+    /// <summary>Tasten-Erkennung nur, solange die Tastenbeleuchtung läuft (auch über ein Programm-Profil).</summary>
+    private void UpdateKeyHook()
+    {
+        var mode = _engine.EffectiveMode;
+        if (mode == LightMode.Keys && _keyHook == null)
+        {
+            _keyHook = new KeyHook();
+            _keyHook.KeyDown += (scan, ext) => _engine.KeyDown(scan, ext);
+        }
+        else if (mode != LightMode.Keys && _keyHook != null)
+        {
+            _keyHook.Dispose();
+            _keyHook = null;
+        }
+    }
+
+    // ---------- Jedes Bild: Licht, Magnete, Glas, Vorschau ----------
+
+    private void OnFrame(object? sender, EventArgs e)
+    {
+        // Rendering kann mehrmals pro Bild feuern – nur einmal rechnen
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        if (now == _lastFrame) return;
+        _lastFrame = now;
+        double t = _clock.Elapsed.TotalSeconds;
+
+        Magnet.Tick(_mouse, Root, _calm);
+        foreach (var card in _cards) card.Tick(_mouse, Root);
+
+        // Tropfen folgt dem magnetischen Versatz des aktiven Reiters
+        if (ActiveTab() is RadioButton tab)
+        {
+            var off = Magnet.OffsetOf(tab);
+            DropletShift.X = off.X;
+            DropletShift.Y = off.Y;
+        }
+
+        var ctx = _engine.Context();
+        UpdateSpotlight();
+        UpdateOrbs(t, ctx);
+        UpdatePreview(ctx);
+    }
+
+    private void UpdateSpotlight()
+    {
+        if (_mouse is Point m)
+        {
+            _spot = _spotOpacity < 0.01 ? m : new Point(_spot.X + (m.X - _spot.X) * 0.25, _spot.Y + (m.Y - _spot.Y) * 0.25);
+            Canvas.SetLeft(Spotlight, _spot.X - Spotlight.Width / 2);
+            Canvas.SetTop(Spotlight, _spot.Y - Spotlight.Height / 2);
+        }
+        _spotOpacity += ((_mouse != null ? 1 : 0) - _spotOpacity) * 0.06;
+        Spotlight.Opacity = _spotOpacity;
+    }
+
+    // ---------- Hintergrund-Lichtflecken in den Farben des Effekts ----------
+
+    private void SetupOrbs()
+    {
+        var orbs = new[] { Orb1, Orb2, Orb3 };
+        for (int i = 0; i < 3; i++)
+        {
+            _orbBrushes[i] = new RadialGradientBrush
+            {
+                GradientStops = { new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.Transparent, 1) },
+            };
+            orbs[i].Fill = _orbBrushes[i];
+        }
+    }
+
+    private void UpdateOrbs(double t, EffectContext ctx)
+    {
+        double w = Root.ActualWidth, h = Root.ActualHeight;
+        if (w <= 0) return;
+        double motion = _calm ? 0 : 1;
+        var centers = new[]
+        {
+            new Point((0.16 + 0.07 * Math.Sin(t * 0.13) * motion) * w, (0.34 + 0.10 * Math.Cos(t * 0.11) * motion) * h),
+            new Point((0.55 + 0.10 * Math.Sin(t * 0.09 + 1) * motion) * w, (0.80 + 0.07 * Math.Sin(t * 0.12) * motion) * h),
+            new Point((0.88 + 0.06 * Math.Cos(t * 0.10) * motion) * w, (0.22 + 0.10 * Math.Sin(t * 0.08 + 2) * motion) * h),
+        };
+        var orbs = new[] { Orb1, Orb2, Orb3 };
+        double[] pos = { 0.15, 0.5, 0.85 };
+        double strength = _engine.Off ? 0.25 : 0.35 + 0.65 * _engine.Brightness;
+
+        for (int i = 0; i < 3; i++)
+        {
+            Canvas.SetLeft(orbs[i], centers[i].X - orbs[i].Width / 2);
+            Canvas.SetTop(orbs[i], centers[i].Y - orbs[i].Height / 2);
+            var (r, g, b) = Effects.Final(new LedPoint(pos[i], 0.5, pos[i], 0.5, i * 31, false, 3, 99), ctx);
+            byte a = (byte)(0x70 * strength);
+            _orbBrushes[i].GradientStops[0].Color = WpfColor.FromArgb(a, B(r), B(g), B(b));
+            _orbBrushes[i].GradientStops[1].Color = WpfColor.FromArgb(0, B(r), B(g), B(b));
+        }
+    }
+
+    private static byte B(double v) => (byte)Math.Clamp(v, 0, 255);
+
+    // ---------- Einblenden beim Start ----------
+
+    private void Reveal(IEnumerable<FrameworkElement> elements, int startIndex = 0)
+    {
+        if (_calm) return;
+        int i = startIndex;
+        foreach (var el in elements)
+        {
+            var delay = TimeSpan.FromMilliseconds(Math.Min(i, 7) * 60);
+            var move = new TranslateTransform(0, 16);
+            el.RenderTransform = move;
+            el.Opacity = 0;
+            el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(550)) { BeginTime = delay });
+            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(700))
+            {
+                BeginTime = delay,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            });
+            i++;
+        }
+    }
+
+    // ---------- Glastropfen unter der aktiven Kategorie ----------
+
+    private RadioButton? ActiveTab() =>
+        TabPanel.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true);
+
+    private void MoveDroplet(bool instant)
+    {
+        if (ActiveTab() is not RadioButton tab || tab.ActualWidth <= 0) return;
+        var p = tab.TranslatePoint(new Point(0, 0), TabPanel) - Magnet.OffsetOf(tab);
+        var target = new Rect(p.X, p.Y, tab.ActualWidth, tab.ActualHeight);
+
+        if (instant || _calm || _dropletPos is not Rect from)
+        {
+            SetDroplet(target, null);
+        }
+        else
+        {
+            // erst zum Ziel hin strecken, dann zusammenziehen – wie ein Tropfen
+            double l = Math.Min(from.Left, target.Left), r = Math.Max(from.Right, target.Right);
+            SetDroplet(new Rect(l, target.Top, r - l, target.Height), TimeSpan.FromMilliseconds(260));
+            var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(170) };
+            wait.Tick += (_, _) => { wait.Stop(); SetDroplet(target, TimeSpan.FromMilliseconds(450)); };
+            wait.Start();
+        }
+        _dropletPos = target;
+    }
+
+    private void SetDroplet(Rect r, TimeSpan? duration)
+    {
+        if (duration is not TimeSpan d)
+        {
+            Droplet.BeginAnimation(Canvas.LeftProperty, null);
+            Droplet.BeginAnimation(WidthProperty, null);
+            Canvas.SetLeft(Droplet, r.Left);
+            Canvas.SetTop(Droplet, r.Top);
+            Droplet.Width = r.Width;
+            Droplet.Height = r.Height;
+            return;
+        }
+        var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 };
+        Canvas.SetTop(Droplet, r.Top);
+        Droplet.Height = r.Height;
+        Droplet.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(r.Left, d) { EasingFunction = spring });
+        Droplet.BeginAnimation(WidthProperty, new DoubleAnimation(r.Width, d) { EasingFunction = spring });
+    }
+
+    // ---------- Geräteliste ----------
+
+    private void RefreshDevices()
+    {
+        DeviceList.Children.Clear();
+        var devices = _engine.Devices.ToList();
+
+        if (devices.Count == 0)
+        {
+            DeviceList.Children.Add(new TextBlock
+            {
+                Text = "Keine Geräte gefunden. Läuft die Software deiner Marke (z. B. iCUE, G Hub, Razer Synapse) oder OpenRGB?",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)FindResource("Muted"),
+                FontSize = 12,
+            });
+        }
+
+        var rows = new List<FrameworkElement>();
+        for (int i = 0; i < devices.Count; i++)
+        {
+            var entry = devices[i];
+            int index = i;
+
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+
+            var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 12, 0), ToolTip = Tip("Gerät an/aus") };
+            toggle.Checked += (_, _) => { entry.Enabled = true; DeviceToggled(); };
+            toggle.Unchecked += (_, _) => { entry.Enabled = false; DeviceToggled(); };
+            row.Children.Add(toggle);
+
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = $"{entry.Manufacturer} · {entry.LedCount} LEDs", Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+
+            // jede Zeile als kleine Glasfläche
+            var tile = new Border
+            {
+                Child = row,
+                CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(12, 9, 9, 9),
+                Margin = new Thickness(0, 0, 0, 8),
+                Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255)),
+                BorderBrush = new LinearGradientBrush(WpfColor.FromArgb(0x22, 255, 255, 255), WpfColor.FromArgb(0x08, 255, 255, 255), 90),
+                BorderThickness = new Thickness(1),
+            };
+            tile.MouseEnter += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x14, 255, 255, 255));
+            tile.MouseLeave += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255));
+            DeviceList.Children.Add(tile);
+            rows.Add(tile);
+        }
+
+        if (!_devicesShownOnce) { Reveal(rows, 1); _devicesShownOnce = true; }
+        RebuildPreview();
+    }
+
+    /// <summary>Gerät an/aus: ein wieder eingeschaltetes Gerät darf keins überdecken.</summary>
+    private void DeviceToggled()
+    {
+        var ids = _engine.Devices.Where(d => d.Enabled).Select(d => d.Id).ToList();
+        DeviceLayout.ResolveOverlaps(ids, _layout);
+        _engine.SetLayout(_layout);
+        RebuildPreview();
+    }
+
+    // ---------- Vorschau: verschiebbare Geräte-Blasen mit Fäden ----------
+
+    private sealed class Bubble
+    {
+        public string Id = "";
+        public bool Demo;
+        public Border Body = null!;
+        public TextBlock Label = null!;
+        public Rectangle Glow = null!;
+        public LinearGradientBrush GlowBrush = null!;
+        public int Rows, Cols;
+        public readonly List<Rectangle> Cells = new();
+        public LedPoint[] Points = Array.Empty<LedPoint>();
+        public LedPoint[] GlowPoints = Array.Empty<LedPoint>();
+    }
+
+    private const int CellsPerUnit = 6;    // Leucht-Pixel pro Aufbau-Einheit in der Breite
+    private const int GlowStops = 10;
+    private const double MaxScale = 62;    // Höhe einer Blase in Pixeln, wenn genug Platz ist
+
+    private void RebuildPreview()
+    {
+        EndDrag(apply: false);
+        PreviewCanvas.Children.Clear();
+        _bubbles.Clear();
+        _threadLines.Clear();
+        _ghost = null;
+
+        var active = _engine.Devices.Where(d => d.Enabled).ToList();
+        if (active.Count == 0)
+        {
+            _bubbles.Add(CreateBubble("demo", "(Beispiel: noch keine Geräte verbunden)", 6, demo: true));
+        }
+        else
+        {
+            foreach (var d in active)
+            {
+                if (!_layout.ContainsKey(d.Id))
+                    _layout[d.Id] = DeviceLayout.AppendRight(_layout.Values, DeviceLayout.WidthOf(d));
+                _bubbles.Add(CreateBubble(d.Id, d.Name, _layout[d.Id].W, demo: false));
+            }
+        }
+        LayoutPreview(animate: false);
+    }
+
+    private Bubble CreateBubble(string id, string name, double width, bool demo)
+    {
+        var b = new Bubble { Id = id, Demo = demo, Rows = 3, Cols = (int)Math.Round(width * CellsPerUnit) };
+        var cells = new UniformGrid { Rows = b.Rows, Columns = b.Cols };
+        for (int i = 0; i < b.Rows * b.Cols; i++)
+        {
+            var rect = new Rectangle { RadiusX = 2.5, RadiusY = 2.5, Margin = new Thickness(1), Fill = new SolidColorBrush(Colors.Black) };
+            cells.Children.Add(rect);
+            b.Cells.Add(rect);
+        }
+        var label = new TextBlock
+        {
+            Text = name, FontSize = 10, Foreground = (Brush)FindResource("Text2"),
+            HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0),
+        };
+        b.Label = label;
+        var content = new DockPanel();
+        DockPanel.SetDock(label, Dock.Bottom);
+        content.Children.Add(label);
+        content.Children.Add(cells);
+
+        b.Body = new Border
+        {
+            Child = content,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(7, 6, 7, 3),
+            Background = new SolidColorBrush(WpfColor.FromArgb(0x66, 0x0E, 0x10, 0x14)),
+            BorderBrush = new LinearGradientBrush(WpfColor.FromArgb(0x48, 255, 255, 255), WpfColor.FromArgb(0x12, 255, 255, 255), 90),
+            BorderThickness = new Thickness(1),
+            Cursor = demo ? null : System.Windows.Input.Cursors.SizeAll,
+            ToolTip = demo ? null : Tip(name),
+        };
+        b.GlowBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        for (int s = 0; s < GlowStops; s++) b.GlowBrush.GradientStops.Add(new GradientStop(Colors.Transparent, s / (GlowStops - 1.0)));
+        b.Glow = new Rectangle
+        {
+            Fill = b.GlowBrush, RadiusX = 12, RadiusY = 12, Opacity = 0.55, IsHitTestVisible = false,
+            Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 20, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance },
+        };
+        Panel.SetZIndex(b.Glow, 0);
+        Panel.SetZIndex(b.Body, 2);
+        PreviewCanvas.Children.Add(b.Glow);
+        PreviewCanvas.Children.Add(b.Body);
+
+        if (!demo)
+        {
+            b.Body.MouseLeftButtonDown += (_, e) => BeginDrag(b, e);
+            b.Body.MouseMove += (_, e) => Drag(e);
+            b.Body.MouseLeftButtonUp += (_, _) => EndDrag(apply: true);
+            b.Body.LostMouseCapture += (_, _) => EndDrag(apply: true);
+        }
+        return b;
+    }
+
+    private DevicePlace PlaceOf(Bubble b) => b.Demo ? new DevicePlace(0, 0, 6, 1) : _layout[b.Id];
+
+    private Rect ToScreen(DevicePlace p) =>
+        new(_origin.X + p.X * _scale, _origin.Y + p.Y * _scale, p.W * _scale, p.H * _scale);
+
+    /// <summary>Maßstab berechnen, Blasen setzen, Fäden ziehen und die LED-Punkte für die Effekte neu bestimmen.</summary>
+    private void LayoutPreview(bool animate)
+    {
+        if (_bubbles.Count == 0) return;
+        double cw = PreviewCanvas.ActualWidth;
+        if (cw <= 0) return;
+
+        var places = _bubbles.Select(PlaceOf).ToList();
+        var bounds = DeviceLayout.Bounds(places);
+        // Vorschau wächst mit der Zahl der Reihen, damit die Blasen nicht winzig werden
+        double ch = Math.Clamp(bounds.H * MaxScale, 132, 250);
+        PreviewArea.Height = ch + 36;   // 36 = Rand oben/unten für die Richtungs-Beschriftung
+        _scale = Math.Min(MaxScale, Math.Min(cw / bounds.W, ch / bounds.H));
+        _origin = new Point((cw - bounds.W * _scale) / 2 - bounds.X * _scale, (ch - bounds.H * _scale) / 2 - bounds.Y * _scale);
+
+        double aspect = DeviceLayout.Aspect(bounds);
+        int n = _bubbles.Count;
+        var none = RGB.NET.Core.LedId.Invalid;
+        for (int i = 0; i < n; i++)
+        {
+            var b = _bubbles[i];
+            var p = places[i];
+            PlaceBubble(b, p, animate);
+            b.Label.Visibility = _scale < 44 ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
+
+            b.Points = new LedPoint[b.Rows * b.Cols];
+            for (int r = 0; r < b.Rows; r++)
+            for (int c = 0; c < b.Cols; c++)
+            {
+                double lx = (c + 0.5) / b.Cols, ly = (r + 0.5) / b.Rows;
+                var g = DeviceLayout.Global(p, bounds, lx, ly);
+                b.Points[r * b.Cols + c] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + r * b.Cols + c, false, n, 99, none, aspect);
+            }
+            b.GlowPoints = new LedPoint[GlowStops];
+            for (int s = 0; s < GlowStops; s++)
+            {
+                double lx = s / (GlowStops - 1.0);
+                var g = DeviceLayout.Global(p, bounds, lx, 0.5);
+                b.GlowPoints[s] = new LedPoint(g.X, g.Y, lx, 0.5, i * 1000 + 7, false, n, 99, none, aspect);
+            }
+        }
+        DrawThreads(places);
+    }
+
+    private void PlaceBubble(Bubble b, DevicePlace p, bool animate)
+    {
+        var r = ToScreen(p);
+        MoveTo(b.Body, r, animate);
+        MoveTo(b.Glow, new Rect(r.X + 6, r.Y + 6, Math.Max(0, r.Width - 12), Math.Max(0, r.Height - 12)), animate);
+    }
+
+    private void MoveTo(FrameworkElement el, Rect r, bool animate)
+    {
+        if (animate && !_calm && !double.IsNaN(el.Width) && !double.IsNaN(Canvas.GetLeft(el)))
+        {
+            var d = TimeSpan.FromMilliseconds(280);
+            var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 };
+            el.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(r.X, d) { EasingFunction = ease });
+            el.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(r.Y, d) { EasingFunction = ease });
+            el.BeginAnimation(WidthProperty, new DoubleAnimation(r.Width, d) { EasingFunction = ease });
+            el.BeginAnimation(HeightProperty, new DoubleAnimation(r.Height, d) { EasingFunction = ease });
+            return;
+        }
+        el.BeginAnimation(Canvas.LeftProperty, null);
+        el.BeginAnimation(Canvas.TopProperty, null);
+        el.BeginAnimation(WidthProperty, null);
+        el.BeginAnimation(HeightProperty, null);
+        Canvas.SetLeft(el, r.X);
+        Canvas.SetTop(el, r.Y);
+        el.Width = r.Width;
+        el.Height = r.Height;
+    }
+
+    /// <summary>Feine Fäden zwischen eingerasteten Nachbarn, mit kleinen Knoten an den Enden.</summary>
+    private void DrawThreads(IList<DevicePlace> places)
+    {
+        foreach (var el in _threadLines) PreviewCanvas.Children.Remove(el);
+        _threadLines.Clear();
+        var stroke = new SolidColorBrush(WpfColor.FromArgb(0x90, 255, 255, 255));
+        var knot = new SolidColorBrush(WpfColor.FromArgb(0xC0, 255, 255, 255));
+        foreach (var (x1, y1, x2, y2) in DeviceLayout.Threads(places))
+        {
+            var a = new Point(_origin.X + x1 * _scale, _origin.Y + y1 * _scale);
+            var b = new Point(_origin.X + x2 * _scale, _origin.Y + y2 * _scale);
+            var line = new Line
+            {
+                X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y, Stroke = stroke, StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false,
+            };
+            Panel.SetZIndex(line, 3);
+            PreviewCanvas.Children.Add(line);
+            _threadLines.Add(line);
+            foreach (var pt in new[] { a, b })
+            {
+                var dot = new Ellipse { Width = 5, Height = 5, Fill = knot, IsHitTestVisible = false };
+                Canvas.SetLeft(dot, pt.X - 2.5);
+                Canvas.SetTop(dot, pt.Y - 2.5);
+                Panel.SetZIndex(dot, 3);
+                PreviewCanvas.Children.Add(dot);
+                _threadLines.Add(dot);
+            }
+        }
+    }
+
+    private void BeginDrag(Bubble b, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _dragging = b;
+        _dragMoved = false;
+        _dragMouse = e.GetPosition(PreviewCanvas);
+        _dragFrom = _dragSnap = _layout[b.Id];
+        Panel.SetZIndex(b.Glow, 4);
+        Panel.SetZIndex(b.Body, 5);
+        b.Body.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void Drag(System.Windows.Input.MouseEventArgs e)
+    {
+        if (_dragging is not Bubble b) return;
+        var delta = e.GetPosition(PreviewCanvas) - _dragMouse;
+        if (!_dragMoved && delta.Length < 4) return;   // nur ein Klick, kein Ziehen
+        _dragMoved = true;
+
+        var moved = _dragFrom with { X = _dragFrom.X + delta.X / _scale, Y = _dragFrom.Y + delta.Y / _scale };
+        PlaceBubble(b, moved, animate: false);
+
+        // zeigen, wo die Blase beim Loslassen einrastet – samt Faden
+        var others = _bubbles.Where(x => x != b).Select(PlaceOf).ToList();
+        _dragSnap = DeviceLayout.Snap(moved, others);
+        if (_ghost == null)
+        {
+            _ghost = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = new SolidColorBrush(WpfColor.FromArgb(0xA0, 0x3D, 0xA9, 0xFC)),
+                Background = new SolidColorBrush(WpfColor.FromArgb(0x1C, 0x3D, 0xA9, 0xFC)),
+                IsHitTestVisible = false,
+            };
+            Panel.SetZIndex(_ghost, 1);
+            PreviewCanvas.Children.Add(_ghost);
+        }
+        _ghost.Visibility = Visibility.Visible;
+        MoveTo(_ghost, ToScreen(_dragSnap), animate: false);
+        DrawThreads(others.Append(_dragSnap).ToList());
+    }
+
+    private void EndDrag(bool apply)
+    {
+        if (_dragging is not Bubble b) return;
+        _dragging = null;   // vor dem Loslassen der Maus, sonst kommt LostMouseCapture hier nochmal an
+        if (b.Body.IsMouseCaptured) b.Body.ReleaseMouseCapture();
+        Panel.SetZIndex(b.Glow, 0);
+        Panel.SetZIndex(b.Body, 2);
+        if (_ghost != null) _ghost.Visibility = Visibility.Collapsed;
+        if (!apply) return;
+
+        if (_dragMoved)
+        {
+            _layout[b.Id] = _dragSnap;
+            DeviceLayout.Normalize(_layout);
+            _engine.SetLayout(_layout);
+            SaveSettings();
+        }
+        LayoutPreview(animate: true);
+    }
+
+    private void UpdatePreview(EffectContext ctx)
+    {
+        // Bildschirm-Vorschau nie ganz schwarz, damit man den Effekt sieht
+        double shown = _engine.Off ? 0.12 : 0.25 + 0.75 * _engine.Brightness;
+        foreach (var b in _bubbles)
+        {
+            int count = Math.Min(b.Cells.Count, b.Points.Length);
+            for (int i = 0; i < count; i++)
+            {
+                var (r, g, bl) = Effects.Final(b.Points[i], ctx);
+                ((SolidColorBrush)b.Cells[i].Fill).Color = WpfColor.FromRgb(B(r * shown), B(g * shown), B(bl * shown));
+            }
+            for (int s = 0; s < b.GlowPoints.Length; s++)
+            {
+                var (r, g, bl) = Effects.Final(b.GlowPoints[s], ctx);
+                b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r * shown), B(g * shown), B(bl * shown));
+            }
+        }
+    }
+
+    // ---------- Farben ----------
+
+    private void BuildSwatches()
+    {
+        foreach (var hex in Presets)
+        {
+            var color = Settings.FromHex(hex, (0, 0, 0));
+            var swatch = new Button
+            {
+                Style = (Style)FindResource("Swatch"),
+                Background = new SolidColorBrush(WpfColor.FromRgb(color.R, color.G, color.B)),
+                ToolTip = Tip(hex),
+            };
+            swatch.Click += (_, _) => SetEditingColor(color);
+            Swatches.Children.Add(swatch);
+        }
+    }
+
+    private void SetEditingColor((byte R, byte G, byte B) color)
+    {
+        if (_editingColor == 1) _engine.Color1 = color; else _engine.Color2 = color;
+        UpdateColorBoxes();
+        SaveSoon();
+    }
+
+    private void UpdateColorBoxes()
+    {
+        var info = Effects.Info(_engine.Mode);
+        var c1 = _engine.Color1; var c2 = _engine.Color2;
+        Color1Box.Background = new SolidColorBrush(WpfColor.FromRgb(c1.R, c1.G, c1.B));
+        Color2Box.Background = new SolidColorBrush(WpfColor.FromRgb(c2.R, c2.G, c2.B));
+        Color1Box.BorderBrush = _editingColor == 1 ? Brushes.White : new SolidColorBrush(WpfColor.FromArgb(0x30, 255, 255, 255));
+        Color2Box.BorderBrush = _editingColor == 2 ? Brushes.White : new SolidColorBrush(WpfColor.FromArgb(0x30, 255, 255, 255));
+        ((TextBlock)Color1Box.Content).Foreground = ReadableOn(c1);
+        ((TextBlock)Color2Box.Content).Foreground = ReadableOn(c2);
+
+        Color1Box.Opacity = info.UsesColor1 ? 1 : 0.35;
+        Color2Box.Opacity = info.UsesColor2 ? 1 : 0.35;
+        ColorHint.Text = !info.UsesColor1 && !info.UsesColor2
+            ? $"„{info.Name}“ wählt die Farben selbst – hier gibt es nichts einzustellen."
+            : info.UsesColor2 ? "Klick auf Farbe 1 oder 2, dann unten aussuchen." : "Dieser Effekt nutzt Farbe 1.";
+    }
+
+    private static Brush ReadableOn((byte R, byte G, byte B) c) =>
+        (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 150 ? Brushes.Black : Brushes.White;
+
+    private void Color1Box_Click(object sender, RoutedEventArgs e) { _editingColor = 1; UpdateColorBoxes(); }
+    private void Color2Box_Click(object sender, RoutedEventArgs e) { _editingColor = 2; UpdateColorBoxes(); }
+
+    private void HueSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        var (r, g, b) = Effects.Hsv(e.NewValue, 1, 1);
+        SetEditingColor((B(r), B(g), B(b)));
+    }
+
+    // ---------- Regler ----------
+
+    private void PowerButton_Click(object sender, RoutedEventArgs e) => TogglePower();
+
+    private void TogglePower()
+    {
+        _engine.Off = !_engine.Off;
+        PowerButton.Content = _engine.Off ? "Licht an" : "Licht aus";
+        PowerButton.Style = (Style)FindResource(_engine.Off ? "KnopfLeise" : "Knopf");
+        if (_tray?.ContextMenuStrip?.Items["power"] is System.Windows.Forms.ToolStripItem item)
+            item.Text = _engine.Off ? "Licht an" : "Licht aus";
+    }
+
+    // ---------- Infobereich (Symbol unten rechts) ----------
+
+    private void SetupTray()
+    {
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("RGB Unifier öffnen", null, (_, _) => ShowFromTray());
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Licht aus", null, (_, _) => TogglePower()) { Name = "power" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Szenen") { Name = "scenes" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Timer") { Name = "timer" });
+        menu.Items.Add("Discord-Anruf testen", null, (_, _) => TestRing());
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Beenden", null, (_, _) => ExitApp());
+        // Beim Herunterfahren von Windows wirklich beenden (und das Licht zurückgeben)
+        Application.Current.SessionEnding += (_, _) => _reallyExit = true;
+
+        _tray = new System.Windows.Forms.NotifyIcon
+        {
+            Text = "RGB Unifier",
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        _tray.DoubleClick += (_, _) => ShowFromTray();
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+        StopRendering();   // unsichtbar: Oberfläche nicht mitzeichnen, spart Leistung (das Licht läuft weiter)
+    }
+
+    /// <summary>App wirklich beenden: Licht an die Hersteller-Programme zurückgeben, Symbol entfernen.</summary>
+    public void ExitApp()
+    {
+        _reallyExit = true;
+        Close();
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>Fenster aus dem Hintergrund holen (Doppelklick aufs Symbol oder erneuter Start über die Verknüpfung).</summary>
+    public void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        StartRendering();
+    }
+
+    private void StartRendering()
+    {
+        if (_rendering) return;
+        CompositionTarget.Rendering += OnFrame;
+        _rendering = true;
+    }
+
+    private void StopRendering()
+    {
+        if (!_rendering) return;
+        CompositionTarget.Rendering -= OnFrame;
+        _rendering = false;
+    }
+
+    // ---------- Autostart ----------
+
+    private void AutostartCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        try { Autostart.Set(AutostartCheck.IsChecked == true); }
+        catch { AutostartCheck.IsChecked = Autostart.IsEnabled; }
+    }
+
+    // ---------- 60%-Keyboard ----------
+
+    private void ShortcutCheck_Changed(object sender, RoutedEventArgs e) { _engine.ShortcutKeys = ShortcutCheck.IsChecked == true; SaveSoon(); }
+
+    // ---------- Discord-Anrufe ----------
+
+    private void DiscordCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        UpdateDiscordWatcher();
+    }
+
+    private void UpdateDiscordWatcher()
+    {
+        bool on = DiscordCheck.IsChecked == true;
+        if (on && _discord == null)
+        {
+            string log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RGB Unifier", "discord-anrufe.log");
+            _discord = new DiscordCallWatcher(log);
+            _discord.RingingChanged += ringing => _engine.SetRinging(ringing);
+            UpdateDiscordStatusLater();
+        }
+        else if (!on && _discord != null)
+        {
+            _discord.Dispose();
+            _discord = null;
+            _engine.SetRinging(false);
+        }
+        DiscordStatus.Text = on ? "startet …" : "aus";
+    }
+
+    private async void UpdateDiscordStatusLater()
+    {
+        await Task.Delay(1500);
+        if (_discord != null) DiscordStatus.Text = _discord.Status;
+    }
+
+    private void RingTestButton_Click(object sender, RoutedEventArgs e) => TestRing();
+
+    /// <summary>Zeigt die Anruf-Wellen 6 Sekunden lang, ohne dass jemand anruft.</summary>
+    private void TestRing()
+    {
+        _engine.SetRinging(true);
+        _ringTest?.Stop();
+        _ringTest = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _ringTest.Tick += (_, _) => { _ringTest!.Stop(); _engine.SetRinging(false); };
+        _ringTest.Start();
+    }
+
+    private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _engine.Speed = e.NewValue;
+        UpdateLabels();
+        SaveSoon();
+    }
+
+    private void BrightnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _engine.Brightness = e.NewValue / 100;
+        UpdateLabels();
+        SaveSoon();
+    }
+
+    private void ReverseCheck_Changed(object sender, RoutedEventArgs e) { _engine.Reverse = ReverseCheck.IsChecked == true; SaveSoon(); }
+
+    private void UpdateLabels()
+    {
+        if (SpeedValue == null || BrightnessValue == null) return;
+        SpeedValue.Text = $"{SpeedSlider.Value:0.0}×";
+        BrightnessValue.Text = $"{BrightnessSlider.Value:0} %";
+    }
+}

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AssemblyName>RGB Unifier</AssemblyName>
+    <RootNamespace>RgbZentrale</RootNamespace>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <Version>1.5.0</Version>
+    <Product>RGB Unifier</Product>
+    <Description>RGB-Beleuchtung aller Marken in einer App</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RGB.NET.Core" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Corsair" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Logitech" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Razer" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.SteelSeries" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Msi" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Wooting" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.CoolerMaster" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.Novation" Version="3.2.0" />
+    <PackageReference Include="RGB.NET.Devices.OpenRGB" Version="3.2.0" />
+    <PackageReference Include="HidSharp" Version="2.1.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <!-- Windows Forms nur für das Symbol im Infobereich – nicht global einbinden, sonst gibt es Namenskonflikte mit WPF -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- Treiber-DLLs von Corsair (iCUE SDK) und Logitech (LED SDK) landen neben der exe im Ordner x64\ -->
+  <!-- Eigene Version (publish): DLLs liegen daneben. Freunde-Version (eine Datei): nur eingebettet, beim Start ausgepackt. -->
+  <ItemGroup Condition="'$(PublishSingleFile)' != 'true'">
+    <None Include="native\x64\*.dll" Link="x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="native\x64\*.dll" LogicalName="native/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

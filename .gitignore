@@ -1,0 +1,24 @@
+# Build-Ausgaben
+bin/
+obj/
+publish/
+dist/*
+!dist/Freunde/
+dist/Freunde/*
+!dist/Freunde/Lies mich.txt
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+
+# Sicherheit: keine Geheimnisse
+*.pfx
+*.snk
+.env
+secrets.json
+
+# Fehlerberichte / Logs
+*.log
+RGB Unifier Fehlerbericht*.txt

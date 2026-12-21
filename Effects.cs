@@ -1,0 +1,484 @@
+namespace RgbZentrale;
+
+// Neue Effekte immer hinten anhängen: die Nummern stehen in den gespeicherten Einstellungen.
+public enum LightMode
+{
+    Solid, RainbowWave, ColorWave, Breathing,
+    Gradient, Rainbow, SpiralRainbow, ColorShift, ColorPulse, Heartbeat, Visor, Ripple, Rain,
+    Watercolor, Plasma, Fire, Aurora, Starfield, Keys, Screen, Music, CpuLoad, SixtyPercent,
+}
+
+public enum EffectCategory { Static, Animated, Reactive }
+
+/// <summary>Name, Symbol und Beschreibung eines Effekts für die Kacheln in der App.</summary>
+public sealed record EffectInfo(LightMode Mode, string Name, string Icon, EffectCategory Category, string Description,
+                                bool UsesColor1 = false, bool UsesColor2 = false, bool UsesSpeed = true);
+
+/// <summary>Eine LED zum Berechnen: GX/GY = Position im gesamten Aufbau, LX/LY = Position im eigenen Gerät.</summary>
+public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false);
+
+/// <summary>Alles, was ein Effekt außer der LED-Position wissen muss.</summary>
+public sealed class EffectContext
+{
+    public LightMode Mode;
+    public double T;                 // Animationszeit (läuft mit der eingestellten Geschwindigkeit)
+    public double RealTime;          // echte Sekunden (für Tastendrücke)
+    public (byte R, byte G, byte B) C1, C2;
+    public ScreenSampler? Screen;
+    public AudioMeter? Audio;
+    public CpuMeter? Cpu;
+    public IReadOnlyList<KeyPress> Keys = Array.Empty<KeyPress>();
+    public bool Ringing;             // Discord-Anruf kommt rein
+    public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
+    public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
+
+    // Extras über jedem Effekt
+    public bool MicMuted;                                  // Mikrofon stumm → Esc + Headset rot
+    public HashSet<RGB.NET.Core.LedId>? Highlight;         // Strg / Alt Gr gehalten → diese Tasten leuchten
+    public (double R, double G, double B) HighlightColor;
+    public bool LoadBar, LoadSplit;                        // PC-Auslastung auf der Zahlenreihe
+    public double CpuLoad, GpuLoad;
+    public double TimerLeft = -1;                          // 1 → 0, -1 = kein Timer
+    public (byte R, byte G, byte B) TimerColor;
+    public bool TimerOnFRow;
+    public double FlashStart = -99, FlashLength;           // kurzes Aufblitzen (Benachrichtigung)
+    public (byte R, byte G, byte B) FlashColor;
+    public double TestT = -1;                              // Testbild läuft seit … Sekunden, -1 = aus
+}
+
+public readonly record struct KeyPress(double GX, double GY, double Time, DeviceEntry? Device, int Led);
+
+public static class Effects
+{
+    public static readonly EffectInfo[] All =
+    {
+        new(LightMode.Solid, "Eine Farbe", "\uEA3B", EffectCategory.Static, "Alle Geräte in einer Farbe.", UsesColor1: true, UsesSpeed: false),
+        new(LightMode.Gradient, "Verlauf", "\u25E7", EffectCategory.Static, "Fester Verlauf von Farbe 1 zu Farbe 2 über alle Geräte.", true, true, false),
+
+        new(LightMode.Rainbow, "Regenbogen", "\uE790", EffectCategory.Animated, "Alle Geräte wechseln gemeinsam durch alle Farben."),
+        new(LightMode.RainbowWave, "Regenbogen-Welle", "\u223F", EffectCategory.Animated, "Ein Regenbogen wandert über alle Geräte."),
+        new(LightMode.SpiralRainbow, "Spiralregenbogen", "\u21BB", EffectCategory.Animated, "Ein Regenbogen dreht sich als Spirale um die Mitte."),
+        new(LightMode.ColorShift, "Farbwechsel", "\uE8AB", EffectCategory.Animated, "Weicher Wechsel zwischen Farbe 1 und Farbe 2.", true, true),
+        new(LightMode.ColorWave, "Farbwelle", "\u224B", EffectCategory.Animated, "Zwei Farben wandern als Welle über alle Geräte.", true, true),
+        new(LightMode.ColorPulse, "Farbpulse", "\uE945", EffectCategory.Animated, "Farbige Pulse tauchen auf und breiten sich aus.", true, true),
+        new(LightMode.Breathing, "Atmen", "\uE706", EffectCategory.Animated, "Pulsiert langsam auf und ab.", UsesColor1: true),
+        new(LightMode.Heartbeat, "Herzschlag", "\uE95E", EffectCategory.Animated, "Doppelter Schlag wie ein Herz.", UsesColor1: true),
+        new(LightMode.Visor, "Visier", "\u27F7", EffectCategory.Animated, "Ein Lichtbalken fährt hin und her.", true, true),
+        new(LightMode.Ripple, "Kräuseln", "\uECCB", EffectCategory.Animated, "Ringe breiten sich von der Mitte aus.", true, true),
+        new(LightMode.Rain, "Regen", "\uEB42", EffectCategory.Animated, "Tropfen fallen von oben nach unten.", true, true),
+        new(LightMode.Watercolor, "Wasserfarbe", "\uE771", EffectCategory.Animated, "Weiche, ineinanderlaufende Farben."),
+        new(LightMode.Plasma, "Plasma", "\u273A", EffectCategory.Animated, "Wabernde Farbmuster."),
+        new(LightMode.Fire, "Feuer", "\uECAD", EffectCategory.Animated, "Flackernde Flammen."),
+        new(LightMode.Aurora, "Polarlicht", "\uE708", EffectCategory.Animated, "Grün-violette Lichtvorhänge."),
+        new(LightMode.Starfield, "Sternenhimmel", "\uE734", EffectCategory.Animated, "Einzelne LEDs funkeln wie Sterne.", UsesColor1: true),
+
+        new(LightMode.Keys, "Tastenbeleuchtung", "\uE765", EffectCategory.Reactive, "Gedrückte Tasten leuchten auf, Ringe laufen über die Geräte. Tasten werden nur für das Licht genutzt, nichts wird gespeichert.", true, true),
+        new(LightMode.Screen, "Bildschirm", "\uE7F4", EffectCategory.Reactive, "Spiegelt den Hauptbildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe.", UsesSpeed: false),
+        new(LightMode.Music, "Musik", "\uE8D6", EffectCategory.Reactive, "Reagiert auf alles, was dein PC abspielt – Bass, Mitten und Höhen.", true, true),
+        new(LightMode.CpuLoad, "CPU-Auslastung", "\uE9D9", EffectCategory.Reactive, "Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll.", UsesSpeed: false),
+    };
+
+    public static EffectInfo Info(LightMode mode) => All.First(e => e.Mode == mode);
+
+    // ======================================================================
+    // Farbe einer LED
+    // ======================================================================
+
+    public static (double R, double G, double B) ColorAt(in LedPoint p, EffectContext c)
+    {
+        double t = c.T;
+        var c1 = c.C1; var c2 = c.C2;
+        switch (c.Mode)
+        {
+            case LightMode.Solid:
+                return (c1.R, c1.G, c1.B);
+
+            case LightMode.Gradient:
+                return Mix(c1, c2, p.GX);
+
+            case LightMode.Rainbow:
+                return Hsv(Frac(t * 0.08) * 360, 1, 1);
+
+            case LightMode.RainbowWave:
+                return Hsv(Frac(p.GX - t * 0.35) * 360, 1, 1);
+
+            case LightMode.SpiralRainbow:
+            {
+                double dx = (p.GX - 0.5) * 3, dy = p.GY - 0.5;
+                double angle = Math.Atan2(dy, dx) / (2 * Math.PI);
+                return Hsv(Frac(angle + Math.Sqrt(dx * dx + dy * dy) * 0.35 - t * 0.3) * 360, 1, 1);
+            }
+
+            case LightMode.ColorShift:
+                return Mix(c1, c2, 0.5 + 0.5 * Math.Sin(t * 1.2));
+
+            case LightMode.ColorWave:
+                return Mix(c1, c2, 0.5 + 0.5 * Math.Sin(2 * Math.PI * (p.GX - t * 0.35)));
+
+            case LightMode.ColorPulse:
+            {
+                // alle 0,9 s taucht an einer zufälligen Stelle ein Puls auf und breitet sich aus
+                double period = 0.9, now = t / period, light = 0;
+                for (int k = (int)Math.Floor(now) - 3; k <= (int)Math.Floor(now); k++)
+                {
+                    double age = (now - k) * period;
+                    if (age < 0 || age > 2.6) continue;
+                    double cx = Hash(k * 7 + 1), cy = Hash(k * 13 + 5);
+                    double d = Dist(p, cx, cy);
+                    double ring = Math.Exp(-Math.Pow((d - age * 0.35) / 0.09, 2)) * (1 - age / 2.6);
+                    light = Math.Max(light, ring);
+                }
+                return Add(Scale(c2, 0.12), Scale(c1, light));
+            }
+
+            case LightMode.Breathing:
+            {
+                double v = 0.08 + 0.92 * (0.5 + 0.5 * Math.Sin(t * 2.2));
+                return Scale(c1, v);
+            }
+
+            case LightMode.Heartbeat:
+            {
+                double beat = Frac(t * 0.6);
+                double v = Math.Max(Math.Exp(-Math.Pow((beat - 0.08) / 0.04, 2)), 0.7 * Math.Exp(-Math.Pow((beat - 0.26) / 0.05, 2)));
+                return Scale(c1, 0.06 + 0.94 * v);
+            }
+
+            case LightMode.Visor:
+            {
+                double pos = Math.Abs(Frac(t * 0.3) * 2 - 1);        // 0 → 1 → 0
+                double d = p.GX - pos;
+                double bar = Math.Exp(-Math.Pow(d / 0.05, 2));
+                double trail = Math.Exp(-Math.Pow(d / 0.16, 2)) * 0.35;
+                return Add(Scale(c2, 0.1), Scale(c1, Math.Max(bar, trail)));
+            }
+
+            case LightMode.Ripple:
+            {
+                double d = Dist(p, 0.5, 0.5);
+                double f = Math.Pow(0.5 + 0.5 * Math.Sin(2 * Math.PI * (d * 2.5 - t * 0.6)), 2);
+                return Mix(c2, c1, f);
+            }
+
+            case LightMode.Rain:
+            {
+                // 28 Spalten über den Aufbau, in jeder fällt ein Tropfen mit eigenem Tempo
+                int col = (int)(p.GX * 28);
+                double speed = 0.35 + Hash(col * 3 + 11) * 0.5;
+                double head = Frac(t * speed + Hash(col * 5 + 2)) * 1.5 - 0.25;
+                double y = p.Flat ? 0.5 : p.LY;
+                double behind = head - y;
+                double v = behind >= 0 && behind < 0.4 ? Math.Pow(1 - behind / 0.4, 2) : 0;
+                return Add(Scale(c2, 0.06), Scale(c1, v));
+            }
+
+            case LightMode.Watercolor:
+            {
+                double n1 = Noise(p.GX * 3, p.GY * 1.6, t * 0.12);
+                double n2 = Noise(p.GX * 2 + 40, p.GY * 1.6 + 10, t * 0.1);
+                return Hsv(Frac(n1 * 1.3 + t * 0.015) * 360, 0.55 + 0.4 * n2, 0.85 + 0.15 * n2);
+            }
+
+            case LightMode.Plasma:
+            {
+                double x = p.GX * 6, y = p.GY * 3;
+                double v = Math.Sin(x + t) + Math.Sin((y + t) * 1.3) + Math.Sin((x + y + t) * 0.7) + Math.Sin(Math.Sqrt(x * x + y * y) * 1.2 - t * 1.5);
+                return Hsv(Frac(v / 8 + t * 0.05) * 360, 1, 1);
+            }
+
+            case LightMode.Fire:
+            {
+                double n = Noise(p.GX * 7, (p.Flat ? 0.5 : p.LY) * 3 + t * 1.6, t * 0.4);
+                double heat = p.Flat ? 0.25 + 0.75 * n : n * 1.25 * (0.3 + 0.8 * p.LY);
+                return FirePalette(Math.Clamp(heat, 0, 1));
+            }
+
+            case LightMode.Aurora:
+            {
+                double band = Noise(p.GX * 2.2 + t * 0.06, t * 0.25, 3);
+                double center = 0.25 + 0.5 * Noise(p.GX * 1.5, t * 0.1, 9);
+                double curtain = p.Flat ? 0.4 + 0.6 * band : Math.Exp(-Math.Pow((p.LY - center) / 0.35, 2)) * (0.3 + 0.7 * band);
+                double hueMix = Noise(p.GX * 1.2 - t * 0.04, 5, t * 0.08);
+                var col = hueMix < 0.5 ? MixRaw((20, 255, 120), (0, 190, 255), hueMix * 2) : MixRaw((0, 190, 255), (170, 60, 255), (hueMix - 0.5) * 2);
+                return Add((4, 8, 24), (col.R * curtain, col.G * curtain, col.B * curtain));
+            }
+
+            case LightMode.Starfield:
+            {
+                double rate = 0.4 + Hash(p.Seed) * 1.4;
+                double v = Math.Pow(Math.Max(0, Math.Sin(t * rate * 2 + Hash(p.Seed + 77) * 6.28)), 14);
+                var star = MixRaw((c1.R, c1.G, c1.B), (255, 255, 255), 0.5);
+                return Add((3, 5, 18), (star.R * v, star.G * v, star.B * v));
+            }
+
+            case LightMode.Keys:
+                return KeysColor(p, c);
+
+            case LightMode.Screen:
+                return c.Screen?.Sample(p.Flat || p.LedsInDevice <= 4 ? -1 : p.LX, p.LY) ?? (0, 0, 0);
+
+            case LightMode.Music:
+                return MusicColor(p, c);
+
+            case LightMode.CpuLoad:
+            {
+                double load = c.Cpu?.Load ?? 0;
+                var col = Hsv(120 * (1 - load), 1, 1);   // grün → gelb → rot
+                double fill = Math.Clamp((load - p.GX) / 0.04 + 0.5, 0, 1);
+                return Scale(col, 0.1 + 0.9 * fill);
+            }
+        }
+        return (0, 0, 0);
+    }
+
+    /// <summary>Endgültige Farbe einer LED: Effekt, bei einem Anruf mit den Anruf-Wellen darüber.</summary>
+    public static (double R, double G, double B) Final(in LedPoint p, EffectContext c)
+    {
+        if (c.TestT >= 0) return TestPattern(p, c.TestT);
+        var color = ColorAt(p, c);
+        if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
+
+        if (p.Key != RGB.NET.Core.LedId.Invalid)
+        {
+            int num = NumberIndex(p.Key), fkey = FIndex(p.Key);
+            // Timer: oberste Reihe läuft leer (F-Tasten, bei 60 %-Tastaturen die Zahlenreihe)
+            int timerIndex = c.TimerOnFRow ? fkey : num, timerKeys = c.TimerOnFRow ? 12 : 10;
+            if (c.TimerLeft >= 0 && timerIndex >= 0)
+                color = TimerColor(timerIndex, timerKeys, c);
+            else if (c.LoadBar && num >= 0)
+                color = LoadColor(num, c);
+
+            if (c.Highlight != null && c.Highlight.Contains(p.Key)) color = c.HighlightColor;
+
+            if (c.MicMuted && p.Key == RGB.NET.Core.LedId.Keyboard_Escape)
+                color = Scale(((double)255, 0d, 0d), 0.75 + 0.25 * Math.Sin(c.RealTime * 4));
+        }
+        if (c.MicMuted && p.Headset) color = (255, 0, 0);
+
+        double flashAge = c.RealTime - c.FlashStart;
+        if (flashAge >= 0 && flashAge < c.FlashLength)
+        {
+            // weiche Pulse, je 0,55 s
+            double v = Math.Pow(Math.Sin(Math.PI * Frac(flashAge / 0.55)), 2);
+            var f = c.FlashColor;
+            color = MixRaw(color, (f.R, f.G, f.B), v * 0.9);
+        }
+        return c.Ringing ? CallOverlay(p, c, color) : color;
+    }
+
+    /// <summary>
+    /// Testbild (16 s): je 2 s rot, grün, blau – zeigt, ob jede LED reagiert und die Farben stimmen.
+    /// Dann 4 s ein weißer Balken von links nach rechts und 4 s von oben nach unten – zeigt, ob die Lage der LEDs stimmt.
+    /// Zum Schluss 2 s alles weiß.
+    /// </summary>
+    private static (double, double, double) TestPattern(in LedPoint p, double t)
+    {
+        if (t < 2) return (255, 0, 0);
+        if (t < 4) return (0, 255, 0);
+        if (t < 6) return (0, 0, 255);
+        if (t < 10)
+        {
+            double pos = (t - 6) / 4 * 1.2 - 0.1;
+            double v = Math.Exp(-Math.Pow((p.GX - pos) / 0.05, 2));
+            return (20 + 235 * v, 20 + 235 * v, 20 + 235 * v);
+        }
+        if (t < 14)
+        {
+            double pos = (t - 10) / 4 * 1.2 - 0.1;
+            double v = Math.Exp(-Math.Pow((p.GY - pos) / 0.08, 2));
+            return (20 + 235 * v, 20 + 235 * v, 20 + 235 * v);
+        }
+        return (255, 255, 255);
+    }
+
+    private static int NumberIndex(RGB.NET.Core.LedId k) => k switch
+    {
+        RGB.NET.Core.LedId.Keyboard_1 => 0, RGB.NET.Core.LedId.Keyboard_2 => 1, RGB.NET.Core.LedId.Keyboard_3 => 2,
+        RGB.NET.Core.LedId.Keyboard_4 => 3, RGB.NET.Core.LedId.Keyboard_5 => 4, RGB.NET.Core.LedId.Keyboard_6 => 5,
+        RGB.NET.Core.LedId.Keyboard_7 => 6, RGB.NET.Core.LedId.Keyboard_8 => 7, RGB.NET.Core.LedId.Keyboard_9 => 8,
+        RGB.NET.Core.LedId.Keyboard_0 => 9, _ => -1,
+    };
+
+    private static int FIndex(RGB.NET.Core.LedId k) =>
+        k >= RGB.NET.Core.LedId.Keyboard_F1 && k <= RGB.NET.Core.LedId.Keyboard_F12 ? k - RGB.NET.Core.LedId.Keyboard_F1 : -1;
+
+    /// <summary>Auslastungs-Balken: Tasten füllen sich von links, grün → gelb → rot; geteilt = 1–5 CPU, 6–0 GPU.</summary>
+    private static (double, double, double) LoadColor(int i, EffectContext c)
+    {
+        int keys = 10, pos = i;
+        double load = Math.Max(c.CpuLoad, c.GpuLoad);
+        if (c.LoadSplit)
+        {
+            keys = 5;
+            pos = i % 5;
+            load = i < 5 ? c.CpuLoad : c.GpuLoad;
+        }
+        double fill = Math.Clamp(load * keys - pos, 0, 1);
+        var col = Hsv(120 * (1 - (pos + 0.5) / keys), 1, 1);
+        return Add((10, 10, 14), Scale(col, fill));
+    }
+
+    /// <summary>Timer: Balken läuft von rechts nach links leer; im letzten Zehntel orange und pulsierend.</summary>
+    private static (double, double, double) TimerColor(int i, int keys, EffectContext c)
+    {
+        double fill = Math.Clamp(c.TimerLeft * keys - i, 0, 1);
+        (double R, double G, double B) col = (c.TimerColor.R, c.TimerColor.G, c.TimerColor.B);
+        if (c.TimerLeft < 0.1) col = Scale(((double)255, 90d, 0d), 0.6 + 0.4 * Math.Sin(c.RealTime * 6));
+        return Add((10, 10, 14), Scale(col, fill));
+    }
+
+    /// <summary>
+    /// 60%-Keyboard: Farbe einer Shortcut-Taste, sonst null. Tasten sind nach ihrer Lage benannt (US-Namen):
+    /// Komma/Punkt/Minus der deutschen Tastatur liegen auf CommaAndLessThan, PeriodAndBiggerThan und SlashAndQuestionMark.
+    /// </summary>
+    private static (double R, double G, double B)? ShortcutColor(RGB.NET.Core.LedId key) => key switch
+    {
+        RGB.NET.Core.LedId.Keyboard_H or RGB.NET.Core.LedId.Keyboard_J or
+        RGB.NET.Core.LedId.Keyboard_U or RGB.NET.Core.LedId.Keyboard_K => (255, 255, 255),
+        RGB.NET.Core.LedId.Keyboard_CommaAndLessThan or RGB.NET.Core.LedId.Keyboard_PeriodAndBiggerThan or
+        RGB.NET.Core.LedId.Keyboard_SlashAndQuestionMark => (0, 255, 60),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Discord-Anruf: Wellen laufen wie beim Radar von der Mitte des Aufbaus nach außen ((( ● ))),
+    /// in der Mitte pulsiert ein Punkt. Farbe: Discord-Blurple. Der normale Effekt leuchtet schwach weiter.
+    /// </summary>
+    public static (double R, double G, double B) CallOverlay(in LedPoint p, EffectContext c, (double R, double G, double B) under)
+    {
+        double age = Math.Max(0, c.RealTime - c.RingStart);
+        double fadeIn = Math.Min(1, age / 0.35);
+        double d = Dist(p, 0.5, 0.5);
+
+        // pulsierender Punkt in der Mitte
+        double center = Math.Exp(-Math.Pow(d / 0.06, 2)) * (0.65 + 0.35 * Math.Sin(age * 7));
+
+        // drei Wellen gleichzeitig unterwegs, jede läuft in 1,1 s bis an den Rand
+        double waves = 0;
+        for (int j = 0; j < 3; j++)
+        {
+            double r = Frac(age / 1.1 - j / 3.0) * 0.62;
+            double ring = Math.Exp(-Math.Pow((d - r) / 0.035, 2)) * (1 - r / 0.62);
+            waves = Math.Max(waves, ring);
+        }
+
+        double v = Math.Max(center, waves) * fadeIn;
+        var dim = 1 - 0.85 * fadeIn;   // Effekt darunter tritt zurück
+        (double R, double G, double B) blurple = (88, 101, 242);
+        (double R, double G, double B) glow = (150, 160, 255);   // Wellenkamm etwas heller
+        var wave = MixRaw(blurple, glow, Math.Pow(v, 3));
+        return Add((under.R * dim, under.G * dim, under.B * dim), (wave.R * v, wave.G * v, wave.B * v));
+    }
+
+    private static (double, double, double) KeysColor(in LedPoint p, EffectContext c)
+    {
+        double light = 0, now = c.RealTime;
+        foreach (var k in c.Keys)
+        {
+            double age = now - k.Time;
+            if (age < 0 || age > 1.6) continue;
+            double fade = 1 - age / 1.6;
+            double d = Dist(p, k.GX, k.GY);
+            double ring = Math.Exp(-Math.Pow((d - age * 0.45) / 0.025, 2)) * fade * 0.8;
+            double spot = Math.Exp(-Math.Pow(d / 0.015, 2)) * Math.Exp(-age * 2.5);
+            light = Math.Max(light, Math.Max(ring, spot));
+        }
+        return Add(Scale(c.C2, 0.12), Scale(c.C1, light));
+    }
+
+    private static (double, double, double) MusicColor(in LedPoint p, EffectContext c)
+    {
+        var audio = c.Audio;
+        if (audio == null) return (0, 0, 0);
+        var col = Mix(c.C1, c.C2, p.GX);
+        if (p.Flat)
+        {
+            // kleine Geräte pumpen mit dem Bass
+            return Scale(col, 0.05 + 0.95 * audio.Bass);
+        }
+        // Spektrum: links Bass, rechts Höhen, die Höhe der Säule ist die Lautstärke
+        double level = audio.Band(p.GX);
+        double height = 1 - p.LY;
+        double v = Math.Clamp((level - height) / 0.12 + 0.5, 0, 1);
+        return Scale(col, 0.04 + 0.96 * v);
+    }
+
+    // ======================================================================
+    // Hilfsfunktionen
+    // ======================================================================
+
+    private static double Dist(in LedPoint p, double x, double y)
+    {
+        // Aspect = Höhe/Breite des Aufbaus, damit Ringe rund bleiben (ohne Angabe: Geräte nebeneinander, je 3:1)
+        double dx = p.GX - x;
+        double dy = (p.GY - y) * (p.Aspect > 0 ? p.Aspect : 1.0 / (3.0 * Math.Max(1, p.DeviceCount)));
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    public static double Frac(double v) => v - Math.Floor(v);
+
+    public static (double, double, double) Mix((byte R, byte G, byte B) a, (byte R, byte G, byte B) b, double f) =>
+        (a.R + (b.R - a.R) * f, a.G + (b.G - a.G) * f, a.B + (b.B - a.B) * f);
+
+    private static (double R, double G, double B) MixRaw((double R, double G, double B) a, (double R, double G, double B) b, double f) =>
+        (a.R + (b.R - a.R) * f, a.G + (b.G - a.G) * f, a.B + (b.B - a.B) * f);
+
+    private static (double, double, double) Scale((byte R, byte G, byte B) c, double f) => (c.R * f, c.G * f, c.B * f);
+    private static (double, double, double) Scale((double R, double G, double B) c, double f) => (c.R * f, c.G * f, c.B * f);
+
+    private static (double, double, double) Add((double R, double G, double B) a, (double R, double G, double B) b) =>
+        (Math.Min(255, a.R + b.R), Math.Min(255, a.G + b.G), Math.Min(255, a.B + b.B));
+
+    private static (double, double, double) FirePalette(double h)
+    {
+        if (h < 0.35) return MixRaw((0, 0, 0), (200, 20, 0), h / 0.35);
+        if (h < 0.7) return MixRaw((200, 20, 0), (255, 120, 0), (h - 0.35) / 0.35);
+        return MixRaw((255, 120, 0), (255, 220, 90), (h - 0.7) / 0.3);
+    }
+
+    public static (double R, double G, double B) Hsv(double h, double s, double v)
+    {
+        h = (h % 360 + 360) % 360;
+        double c = v * s;
+        double x = c * (1 - Math.Abs(h / 60 % 2 - 1));
+        double m = v - c;
+        (double r, double g, double b) = h switch
+        {
+            < 60 => (c, x, 0d),
+            < 120 => (x, c, 0d),
+            < 180 => (0d, c, x),
+            < 240 => (0d, x, c),
+            < 300 => (x, 0d, c),
+            _ => (c, 0d, x),
+        };
+        return ((r + m) * 255, (g + m) * 255, (b + m) * 255);
+    }
+
+    /// <summary>Feste Zufallszahl 0…1 zu einer Zahl (gleiche Eingabe = gleiche Ausgabe).</summary>
+    public static double Hash(int n)
+    {
+        unchecked
+        {
+            uint x = (uint)n * 747796405u + 2891336453u;
+            x = ((x >> (int)((x >> 28) + 4)) ^ x) * 277803737u;
+            x = (x >> 22) ^ x;
+            return x / (double)uint.MaxValue;
+        }
+    }
+
+    private static double Hash3(int x, int y, int z) => Hash(x * 73856093 ^ y * 19349663 ^ z * 83492791);
+
+    /// <summary>Weiches Rauschen (Value Noise) 0…1 – Grundlage für Wasserfarbe, Feuer und Polarlicht.</summary>
+    public static double Noise(double x, double y, double z)
+    {
+        int xi = (int)Math.Floor(x), yi = (int)Math.Floor(y), zi = (int)Math.Floor(z);
+        double xf = x - xi, yf = y - yi, zf = z - zi;
+        double u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+        double L(double a, double b, double f) => a + (b - a) * f;
+        double x00 = L(Hash3(xi, yi, zi), Hash3(xi + 1, yi, zi), u);
+        double x10 = L(Hash3(xi, yi + 1, zi), Hash3(xi + 1, yi + 1, zi), u);
+        double x01 = L(Hash3(xi, yi, zi + 1), Hash3(xi + 1, yi, zi + 1), u);
+        double x11 = L(Hash3(xi, yi + 1, zi + 1), Hash3(xi + 1, yi + 1, zi + 1), u);
+        return L(L(x00, x10, v), L(x01, x11, v), w);
+    }
+}

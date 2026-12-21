@@ -1,0 +1,646 @@
+﻿using System.Diagnostics;
+using System.IO;
+using RGB.NET.Core;
+using RGB.NET.Devices.CoolerMaster;
+using RGB.NET.Devices.Corsair;
+using RGB.NET.Devices.Logitech;
+using RGB.NET.Devices.Msi;
+using RGB.NET.Devices.Novation;
+using RGB.NET.Devices.OpenRGB;
+using RGB.NET.Devices.Razer;
+using RGB.NET.Devices.SteelSeries;
+using RGB.NET.Devices.Wooting;
+
+namespace RgbZentrale;
+
+/// <summary>Verbindungsstand einer Marke für die Anzeige in der App.</summary>
+public sealed record BrandStatus(string Brand, bool Connected, string Text);
+
+/// <summary>
+/// Verbindet sich mit allen Marken (über deren Hersteller-Software, OpenRGB oder direkt per USB)
+/// und berechnet ca. 30-mal pro Sekunde die Farbe jeder einzelnen LED.
+/// </summary>
+public sealed class LightingEngine : IDisposable
+{
+    private RGBSurface? _surface;
+    private readonly List<IRGBDeviceProvider> _providers = new();
+    private RoccatKoneAimo? _roccat;
+    private CancellationTokenSource? _cts;
+    private Task? _loop;
+    private readonly object _orderLock = new();
+    private List<DeviceEntry> _devices = new();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    // Quellen für die reaktiven Effekte – laufen nur, solange der passende Effekt an ist
+    private ScreenSampler? _screen;
+    private AudioMeter? _audio;
+    private CpuMeter? _cpu;
+    private readonly List<KeyPress> _keys = new();
+
+    private readonly List<BrandStatus> _statuses = new();
+
+    /// <summary>Verbindungsstand aller Marken (Kopie – kann sich ändern, z. B. wenn ASUS erst später fertig ist).</summary>
+    public IReadOnlyList<BrandStatus> Statuses
+    {
+        get { lock (_statuses) return _statuses.ToList(); }
+    }
+
+    /// <summary>Eintrag einer Marke setzen oder ersetzen.</summary>
+    private void SetStatus(BrandStatus status)
+    {
+        lock (_statuses)
+        {
+            int i = _statuses.FindIndex(s => s.Brand == status.Brand);
+            if (i >= 0) _statuses[i] = status; else _statuses.Add(status);
+        }
+    }
+
+    // Einstellungen – werden von der Oberfläche gesetzt und im Hintergrund gelesen
+    public volatile LightMode Mode = LightMode.RainbowWave;
+    public (byte R, byte G, byte B) Color1 = (0, 170, 255);
+    public (byte R, byte G, byte B) Color2 = (255, 0, 140);
+    public double Speed = 1.0;        // 0.1 … 3
+    public double Brightness = 1.0;   // 0 … 1
+    public volatile bool Reverse;
+    public volatile bool Off;          // "Licht aus" in der Kopfleiste
+    public volatile bool Ringing;      // Discord-Anruf kommt rein
+    public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
+    private double _ringStart;
+
+    // ----- Extras über jedem Effekt -----
+    public volatile bool MicIndicator;     // Mikrofon stumm → Esc und Headset rot
+    public volatile bool MicMuted;
+    public volatile bool ModifierHelp;     // Strg / Alt Gr halten → passende Tasten leuchten
+    public volatile bool LoadBar;          // PC-Auslastung auf der Zahlenreihe
+    public volatile bool LoadSplit;        // links CPU, rechts GPU
+    public volatile bool Dark;             // PC gesperrt oder Bildschirm aus
+    public volatile bool NightDim;
+    public int NightFrom = 23, NightTo = 7;
+    public double NightBrightness = 0.3;
+    public volatile EffectOverride? Override;   // Programm-Profil
+    private PcLoadMeter? _load;
+    private HashSet<LedId>? _highlight;
+    private (double R, double G, double B) _highlightColor;
+
+    private double _timerStart = -1, _timerEnd = -1;
+    private (byte R, byte G, byte B) _timerColor;
+    private double _flashStart = -99, _flashLength;
+    private (byte R, byte G, byte B) _flashColor;
+
+    /// <summary>Countdown auf der obersten Tastenreihe (F-Tasten, sonst Zahlenreihe).</summary>
+    public void SetTimer(double seconds, (byte R, byte G, byte B) color)
+    {
+        _timerColor = color;
+        _timerStart = RealTime;
+        _timerEnd = RealTime + seconds;
+    }
+
+    public void ClearTimer() => _timerStart = _timerEnd = -1;
+
+    private double _testStart = -99;
+    public const double TestLength = 16;
+
+    /// <summary>Testbild: rot, grün, blau, dann ein Lichtbalken von links nach rechts und von oben nach unten.</summary>
+    public void StartTestPattern() => _testStart = RealTime;
+
+    /// <summary>Alle Geräte kurz in einer Farbe aufblitzen lassen (Benachrichtigung, Timer zu Ende).</summary>
+    public void Flash((byte R, byte G, byte B) color, int pulses = 2)
+    {
+        _flashColor = color;
+        _flashLength = pulses * 0.55;
+        _flashStart = RealTime;
+    }
+
+    public LightMode EffectiveMode => Override?.Mode ?? Mode;
+
+    public bool IsNight
+    {
+        get
+        {
+            if (!NightDim || NightFrom == NightTo) return false;
+            int h = DateTime.Now.Hour;
+            return NightFrom < NightTo ? h >= NightFrom && h < NightTo : h >= NightFrom || h < NightTo;
+        }
+    }
+
+    /// <summary>Anruf-Wellen an/aus (Discord-Erkennung oder Test-Knopf).</summary>
+    public void SetRinging(bool on)
+    {
+        if (on && !Ringing) _ringStart = RealTime;
+        Ringing = on;
+    }
+
+    /// <summary>Aktueller Fortschritt der Animation – die Vorschau in der App nutzt ihn.</summary>
+    public double Phase { get; private set; }
+    public double RealTime => _clock.Elapsed.TotalSeconds;
+
+    public IReadOnlyList<DeviceEntry> Devices
+    {
+        get { lock (_orderLock) return _devices.ToList(); }
+    }
+
+    public void SetOrder(IEnumerable<DeviceEntry> order)
+    {
+        lock (_orderLock) _devices = order.ToList();
+    }
+
+    private Dictionary<string, DevicePlace> _layout = new();
+
+    /// <summary>2D-Anordnung aus der Vorschau übernehmen (Geräte-Id → Platz).</summary>
+    public void SetLayout(IDictionary<string, DevicePlace> layout)
+    {
+        lock (_orderLock) _layout = new Dictionary<string, DevicePlace>(layout);
+    }
+
+    /// <summary>Plätze der aktiven Geräte und der Rahmen um alle; Geräte ohne Platz kommen rechts dazu.</summary>
+    private (Dictionary<DeviceEntry, DevicePlace> Places, DevicePlace Bounds) ActivePlaces(List<DeviceEntry> active)
+    {
+        Dictionary<string, DevicePlace> layout;
+        lock (_orderLock) layout = _layout;
+        var places = new Dictionary<DeviceEntry, DevicePlace>();
+        foreach (var d in active)
+            places[d] = layout.TryGetValue(d.Id, out var p) ? p : DeviceLayout.AppendRight(places.Values, DeviceLayout.WidthOf(d));
+        return (places, DeviceLayout.Bounds(places.Values));
+    }
+
+    // ======================================================================
+    // Verbinden
+    // ======================================================================
+
+    public void Start()
+    {
+        // Treiber-DLLs immer neben der exe suchen, egal aus welchem Ordner die App gestartet wurde
+        string x64 = NativeFiles.Dir;   // neben der exe oder aus der exe ausgepackt
+        NativeFiles.PreloadRuntimes();   // Logitech braucht VC++ 2013, iCUE VC++ 2015+ – fehlt das, kommt Fehler 126
+        CorsairDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "iCUESDK.x64_2019.dll"));
+        LogitechDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "LogitechLedEnginesWrapper.dll"));
+        MsiDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "MysticLight_SDK.dll"));
+        WootingDeviceProvider.PossibleX64NativePathsWindows.Insert(0, Path.Combine(x64, "wooting-rgb-sdk64.dll"));
+        CoolerMasterDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "CMSDK.dll"));
+
+        _surface = new RGBSurface();
+
+        // Exklusiv: iCUE soll die Geräte nicht zwischendurch (z. B. beim Sperren mit Win+L) wieder übernehmen
+        CorsairDeviceProvider.ExclusiveAccess = true;
+        CorsairDeviceProvider.ConnectionTimeout = TimeSpan.FromSeconds(10);   // iCUE braucht nach dem Entsperren etwas
+        // Nur verbinden, wenn iCUE läuft – sonst sucht die Corsair-Schnittstelle endlos jede Sekunde weiter
+        // (auch nach dem Schließen, bei einem Freund ohne iCUE gesehen)
+        if (Process.GetProcessesByName("iCUE").Length > 0)
+        {
+            CorsairDeviceProvider.Instance.SessionStateChanged += (_, state) => OnCorsairState(state);
+            Load("Corsair", "iCUE", () => CorsairDeviceProvider.Instance);
+        }
+        else SetStatus(new BrandStatus("Corsair", false, "iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)"));
+        Load("Logitech", "G Hub", () => LogitechDeviceProvider.Instance);
+        Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
+        Load("SteelSeries", "SteelSeries GG", () => SteelSeriesDeviceProvider.Instance);
+        Load("MSI", "MSI Center", () => MsiDeviceProvider.Instance, File.Exists(Path.Combine(x64, "MysticLight_SDK.dll")));
+        Load("Wooting", "Wootility", () => WootingDeviceProvider.Instance, File.Exists(Path.Combine(x64, "wooting-rgb-sdk64.dll")));
+        Load("Cooler Master", "MasterPlus", () => CoolerMasterDeviceProvider.Instance, File.Exists(Path.Combine(x64, "CMSDK.dll")));
+        Load("Novation", "Launchpad", () => NovationDeviceProvider.Instance);
+
+        var list = new List<DeviceEntry>();
+        var seen = new Dictionary<string, int>();
+        void AddRgbNet(IRGBDevice device)
+        {
+            var info = device.DeviceInfo;
+            string baseId = $"{info.Manufacturer}|{info.Model}";
+            seen[baseId] = seen.GetValueOrDefault(baseId) + 1;
+            list.Add(RgbNetDevice.Create(device, $"{baseId}|{seen[baseId]}"));
+        }
+        foreach (IRGBDevice device in _surface.Devices) AddRgbNet(device);
+
+        // Roccat: direkt per USB, ohne Hersteller-Software
+        _roccat = RoccatKoneAimo.TryOpen(out string roccatStatus);
+        SetStatus(new BrandStatus("Roccat", _roccat != null, roccatStatus));
+        if (_roccat != null) list.Add(_roccat);
+
+        // OpenRGB: alles, was die Hersteller-Programme nicht abdecken (HyperX, Turtle Beach, NZXT, Gigabyte …)
+        LoadOpenRgb(list, AddRgbNet);
+
+        lock (_orderLock) _devices = list;
+
+        _cts = new CancellationTokenSource();
+        _loop = Task.Run(() => RenderLoop(_cts.Token));
+
+        // ASUS: eigene Anbindung an Armoury Crate (Aura SDK) – Mainboard, ARGB-Lüfter, RAM, Grafikkarte.
+        // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
+        LoadAsus();
+    }
+
+    private void Load(string brand, string app, Func<IRGBDeviceProvider> create, bool driverPresent = true)
+    {
+        if (!driverPresent)
+        {
+            // Diese Treiber-DLLs darf/kann die App nicht mitliefern (nur beim Hersteller-SDK erhältlich)
+            SetStatus(new BrandStatus(brand, false, "nicht eingebaut (Hersteller-Treiber nicht in der App) – Geräte dieser Marke über OpenRGB steuern"));
+            return;
+        }
+        try
+        {
+            var provider = create();
+            Exception? error = null;
+            provider.Exception += (_, e) => { error ??= e.Exception; DiagLog.Add(brand, e.Exception); };
+            _surface!.Load(provider);
+            int count = provider.Devices.Count();
+            if (count > 0)
+            {
+                _providers.Add(provider);
+                SetStatus(new BrandStatus(brand, true, $"verbunden ({count} {(count == 1 ? "Gerät" : "Geräte")})"));
+                return;
+            }
+
+            // Nichts gefunden: Anbindung ganz schließen – sonst versucht es z. B. die Corsair-Schnittstelle
+            // ohne iCUE endlos jede Sekunde neu (bei Freunden ohne iCUE gesehen)
+            try { provider.Dispose(); } catch { }
+            if (error?.Message.Contains("error code 126") == true)
+            {
+                SetStatus(new BrandStatus(brand, false, $"Treiber ließ sich nicht laden (Fehler 126: Windows-Datei fehlt) – {app} installiert?"));
+                return;
+            }
+            bool asusLibMissing = brand == "ASUS" && (error is FileNotFoundException || error?.Message.Contains("AuraServiceLib") == true);
+            SetStatus(asusLibMissing
+                ? new BrandStatus(brand, false, "noch nicht direkt unterstützt – ASUS-Geräte über OpenRGB steuern")
+                : new BrandStatus(brand, false, $"nicht gefunden – {app} installiert und gestartet?"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(new BrandStatus(brand, false, "Fehler: " + Short(ex.Message)));
+        }
+    }
+
+    private object? _asusSdk;
+
+    /// <summary>
+    /// ASUS im Hintergrund verbinden: Armoury Crate braucht für "Kontrolle übernehmen" manchmal sehr lange
+    /// (bei einem Freund mehr als 15 s). Die App startet sofort; die ASUS-Geräte kommen dazu, sobald sie da sind.
+    /// </summary>
+    private void LoadAsus()
+    {
+        if (Type.GetTypeFromProgID("aura.sdk.1") == null)
+        {
+            SetStatus(new BrandStatus("ASUS", false, "nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?"));
+            return;
+        }
+        SetStatus(new BrandStatus("ASUS", false, "verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)"));
+        var started = Stopwatch.StartNew();
+        var task = Task.Run(() =>
+        {
+            var found = AsusAuraDevice.TryLoad(out string status, out object? sdk);
+            return (found, status, sdk);
+        });
+
+        // Zwischenstand nach einer Minute, damit man sieht, dass es noch läuft
+        _ = Task.Delay(TimeSpan.FromSeconds(60)).ContinueWith(_ =>
+        {
+            if (!task.IsCompleted)
+                SetStatus(new BrandStatus("ASUS", false, "Armoury Crate antwortet seit über 1 Minute nicht – läuft Armoury Crate richtig?"));
+            StatusesChanged?.Invoke();
+        });
+
+        task.ContinueWith(t =>
+        {
+            if (t.IsFaulted)
+            {
+                var ex = t.Exception!.InnerException ?? t.Exception;
+                DiagLog.Add("ASUS", ex);
+                SetStatus(new BrandStatus("ASUS", false, "Fehler bei Armoury Crate: " + Short(ex.Message)));
+                StatusesChanged?.Invoke();
+                return;
+            }
+            var (found, status, sdk) = t.Result;
+            if (_cts?.IsCancellationRequested == true) { AsusAuraDevice.Release(sdk); return; }   // App wird gerade beendet
+            _asusSdk = sdk;
+            lock (_orderLock) _devices = _devices.Concat(found).ToList();
+            SessionLog.Write($"ASUS fertig nach {started.Elapsed.TotalSeconds:0.0} s: {status}");
+            SetStatus(new BrandStatus("ASUS", found.Count > 0, status));
+            DevicesReplaced?.Invoke();
+        });
+    }
+
+    /// <summary>Ein Markenstatus hat sich nachträglich geändert (ohne neue Geräte).</summary>
+    public event Action? StatusesChanged;
+
+    private void LoadOpenRgb(List<DeviceEntry> list, Action<IRGBDevice> add)
+    {
+        try
+        {
+            var provider = OpenRGBDeviceProvider.Instance;
+            if (provider.DeviceDefinitions.Count == 0)
+                provider.DeviceDefinitions.Add(new OpenRGBServerDefinition { ClientName = "RGB Unifier", Ip = "127.0.0.1", Port = 6742 });
+            provider.Initialize();
+            _providers.Add(provider);
+
+            // Geräte, die schon über eine Hersteller-Software oder direkt laufen, nicht doppelt steuern
+            var covered = Statuses.Where(s => s.Connected).Select(s => s.Brand.ToLowerInvariant()).ToList();
+            int added = 0;
+            foreach (var device in provider.Devices.ToList())
+            {
+                string vendor = (device.DeviceInfo.Manufacturer + " " + device.DeviceInfo.Model).ToLowerInvariant();
+                if (covered.Any(b => vendor.Contains(b))) continue;
+                _surface!.Attach(device);
+                add(device);
+                added++;
+            }
+            SetStatus(added > 0
+                ? new BrandStatus("OpenRGB", true, $"verbunden ({added} {(added == 1 ? "Gerät" : "Geräte")})")
+                : new BrandStatus("OpenRGB", false, provider.Devices.Any() ? "keine zusätzlichen Geräte" : "nicht gefunden – OpenRGB mit SDK-Server starten"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(new BrandStatus("OpenRGB", false, "nicht gefunden – OpenRGB mit SDK-Server starten"));
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private static string Short(string s) => s.Length > 120 ? s[..120] + " …" : s;
+
+    // ======================================================================
+    // Tasten (für die Tastenbeleuchtung)
+    // ======================================================================
+
+    public void KeyDown(int scan, bool ext)
+    {
+        var devices = Devices;
+        var active = devices.Where(d => d.Enabled).ToList();
+        var (places, bounds) = ActivePlaces(active);
+        double now = RealTime;
+        bool found = false;
+
+        foreach (var id in KeyMap.Find(scan, ext))
+        {
+            foreach (var d in active.Where(d => d.IsKeyboard))
+            {
+                int led = d.FindKey(id);
+                if (led < 0) continue;
+                var g = DeviceLayout.Global(places[d], bounds, d.LedX[led], d.LedY[led]);
+                AddKey(new KeyPress(g.X, g.Y, now, d, led));
+                found = true;
+            }
+            if (found) break;
+        }
+        if (!found)
+        {
+            // Taste unbekannt (oder keine Tastatur mit Einzeltasten): Ring aus der Mitte der Tastatur
+            var kb = active.FirstOrDefault(d => d.IsKeyboard);
+            var g = kb != null ? DeviceLayout.Global(places[kb], bounds, 0.5, 0.5) : (X: 0.5, Y: 0.5);
+            AddKey(new KeyPress(g.X, g.Y, now, null, -1));
+        }
+    }
+
+    private void AddKey(KeyPress k)
+    {
+        lock (_keys)
+        {
+            _keys.Add(k);
+            _keys.RemoveAll(x => k.Time - x.Time > 2);
+            if (_keys.Count > 40) _keys.RemoveAt(0);
+        }
+    }
+
+    // ======================================================================
+    // iCUE neu verbinden (nach Sperren / Energiesparen)
+    // ======================================================================
+
+    private double _reconnectAt;
+    private int _reconnectTries;
+    private volatile bool _reconnecting, _corsairLost;
+    /// <summary>Geräte wurden neu angelegt – die Geräteliste in der App muss neu aufgebaut werden.</summary>
+    public event Action? DevicesReplaced;
+
+    /// <summary>Nach ein paar Sekunden die Verbindung zu iCUE neu aufbauen (läuft im Zeichen-Takt, damit nichts gleichzeitig zeichnet).</summary>
+    public void RequestReconnect(double delaySeconds = 2.5)
+    {
+        _reconnectTries = 0;
+        _reconnectAt = RealTime + delaySeconds;
+    }
+
+    /// <summary>
+    /// iCUE trennt beim Sperren (Win+L) alle Programme und verbindet sie nach dem Entsperren von selbst wieder –
+    /// die Geräte gehören danach aber noch iCUE. Sobald die Verbindung wieder steht, holen wir sie uns zurück.
+    /// </summary>
+    private void OnCorsairState(CorsairSessionState state)
+    {
+        SessionLog.Write($"iCUE-Verbindung: {state}");
+        if (_reconnecting) return;   // Meldungen unseres eigenen Neuverbindens
+        if (state == CorsairSessionState.ConnectionLost) _corsairLost = true;
+        else if (state == CorsairSessionState.Connected && _corsairLost)
+        {
+            _corsairLost = false;
+            RequestReconnect(1.5);
+        }
+    }
+
+    private void ReconnectCorsair()
+    {
+        var provider = _providers.OfType<CorsairDeviceProvider>().FirstOrDefault();
+        if (provider == null || _surface == null) return;
+        _reconnecting = true;
+        try
+        {
+            SessionLog.Write($"Verbinde iCUE neu (vorher: {provider.SessionState}, Versuch {_reconnectTries + 1})");
+            // Nur neu initialisieren liefert 0 Geräte – die Verbindung muss ganz zu und neu auf
+            foreach (var dev in provider.Devices.ToList()) _surface.Detach(dev);
+            provider.Dispose();
+            _providers.Remove(provider);
+            provider = CorsairDeviceProvider.Instance;   // nach Dispose eine neue Instanz
+            _surface.Load(provider);
+            _providers.Add(provider);
+
+            // neue Geräte-Einträge mit denselben Namen (Ids) – Ein/Aus und Anordnung bleiben so erhalten
+            var fresh = new List<DeviceEntry>();
+            var seen = new Dictionary<string, int>();
+            foreach (var dev in provider.Devices)
+            {
+                string baseId = $"{dev.DeviceInfo.Manufacturer}|{dev.DeviceInfo.Model}";
+                seen[baseId] = seen.GetValueOrDefault(baseId) + 1;
+                fresh.Add(RgbNetDevice.Create(dev, $"{baseId}|{seen[baseId]}"));
+            }
+            if (fresh.Count == 0)
+            {
+                // iCUE war noch nicht so weit – gleich nochmal (höchstens 8-mal)
+                SessionLog.Write($"iCUE noch nicht bereit ({provider.SessionState}), neuer Versuch in 3 s");
+                if (++_reconnectTries < 8) _reconnectAt = RealTime + 3;
+                return;
+            }
+            lock (_orderLock)
+            {
+                var byId = fresh.ToDictionary(d => d.Id);
+                var list = new List<DeviceEntry>();
+                foreach (var old in _devices)
+                {
+                    if (byId.Remove(old.Id, out var replacement)) { replacement.Enabled = old.Enabled; list.Add(replacement); }
+                    else list.Add(old);
+                }
+                list.AddRange(byId.Values);
+                _devices = list;
+            }
+            SessionLog.Write($"iCUE neu verbunden: {provider.SessionState}, {fresh.Count} Geräte");
+            DevicesReplaced?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            SessionLog.Write("iCUE neu verbinden fehlgeschlagen: " + ex.Message);
+            if (++_reconnectTries < 8) _reconnectAt = RealTime + 5;   // später nochmal
+        }
+        finally
+        {
+            // Zustandsmeldungen kommen etwas verzögert – erst danach wieder auf echte Abbrüche hören
+            Task.Delay(3000).ContinueWith(_ => _reconnecting = false);
+        }
+    }
+
+    // ======================================================================
+    // Zeichnen
+    // ======================================================================
+
+    private async Task RenderLoop(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(33));
+        double phase = 0, last = RealTime;
+
+        while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+        {
+            double now = RealTime, dt = now - last;
+            last = now;
+            // Phase läuft mit der eingestellten Geschwindigkeit weiter, so springt nichts beim Ändern des Reglers
+            phase += dt * Speed * (Reverse ? -1 : 1);
+            Phase = phase;
+
+            if (_reconnectAt > 0 && now >= _reconnectAt)
+            {
+                _reconnectAt = 0;
+                ReconnectCorsair();
+            }
+            UpdateSources();
+            UpdateHighlight();
+            try { RenderFrame(); }
+            catch (Exception ex) { DiagLog.Add("Zeichnen", ex); /* Gerät kurz weg (z. B. abgesteckt) – nächster Durchlauf versucht es wieder */ }
+        }
+    }
+
+    /// <summary>Bildschirm, Ton und CPU nur messen, solange der passende Effekt aktiv ist.</summary>
+    private void UpdateSources()
+    {
+        var mode = EffectiveMode;
+        if (LoadBar && _load == null) _load = new PcLoadMeter();
+        if (!LoadBar && _load != null) { _load.Dispose(); _load = null; }
+        if (mode == LightMode.Screen && _screen == null) _screen = new ScreenSampler();
+        if (mode != LightMode.Screen && _screen != null) { _screen.Dispose(); _screen = null; }
+        if (mode == LightMode.Music && _audio == null) _audio = new AudioMeter();
+        if (mode != LightMode.Music && _audio != null) { _audio.Dispose(); _audio = null; }
+        if (mode == LightMode.CpuLoad && _cpu == null) _cpu = new CpuMeter();
+        if (mode != LightMode.CpuLoad && _cpu != null) { _cpu.Dispose(); _cpu = null; }
+    }
+
+    /// <summary>Strg / Alt Gr gehalten? Dann die passenden Tasten merken (ca. 30-mal pro Sekunde geprüft).</summary>
+    private void UpdateHighlight()
+    {
+        if (!ModifierHelp) { _highlight = null; return; }
+        try
+        {
+            var held = ModifierHelper.Current();
+            _highlight = held == ModifierHelper.Held.None ? null : ModifierHelper.Keys(held);
+            _highlightColor = held == ModifierHelper.Held.Ctrl ? (60, 200, 255) : (255, 170, 40);
+        }
+        catch { _highlight = null; }
+    }
+
+    /// <summary>Für die Vorschau in der App: dieselben Zutaten wie für die echten Geräte.</summary>
+    public EffectContext Context()
+    {
+        KeyPress[] keys;
+        lock (_keys) keys = _keys.ToArray();
+        var over = Override;
+        double now = RealTime;
+        double timerLeft = _timerEnd > _timerStart && _timerStart >= 0 ? Math.Clamp((_timerEnd - now) / (_timerEnd - _timerStart), 0, 1) : -1;
+        var load = _load;
+        return new EffectContext
+        {
+            Mode = over?.Mode ?? Mode, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
+            Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, ShortcutKeys = ShortcutKeys,
+            MicMuted = MicIndicator && MicMuted,
+            Highlight = _highlight, HighlightColor = _highlightColor,
+            LoadBar = load != null, LoadSplit = LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,
+            TimerLeft = timerLeft, TimerColor = _timerColor, TimerOnFRow = HasFRow(),
+            FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
+            TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
+        };
+    }
+
+    // Hat eine aktive Tastatur F-Tasten? Sonst (60 %-Tastatur) läuft der Timer über die Zahlenreihe.
+    private bool HasFRow()
+    {
+        foreach (var d in Devices)
+            if (d.Enabled && d.IsKeyboard && d.FindKey(LedId.Keyboard_F1) >= 0) return true;
+        return false;
+    }
+
+    public RenderStats Stats { get; } = new();
+
+    private void RenderFrame()
+    {
+        long start = Stopwatch.GetTimestamp();
+        var devices = Devices;
+        var active = devices.Where(d => d.Enabled).ToList();
+        int n = Math.Max(1, active.Count);
+        var (places, bounds) = ActivePlaces(active);
+        double aspect = DeviceLayout.Aspect(bounds);
+        var ctx = Context();
+        double brightness = Off || Dark ? 0 : Math.Clamp(Brightness, 0, 1);
+        if (IsNight) brightness = Math.Min(brightness, NightBrightness);
+        if (ctx.Ringing || ctx.TestT >= 0) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"
+        else if (!Dark && ctx.RealTime - ctx.FlashStart < ctx.FlashLength) brightness = Math.Max(brightness, 0.6);   // Benachrichtigung auch
+
+        foreach (var entry in devices)
+        {
+            int index = active.IndexOf(entry);
+            bool flat = entry.IsFlat;
+            for (int i = 0; i < entry.LedCount; i++)
+            {
+                if (index < 0) { entry.SetColor(i, 0, 0, 0); continue; }
+
+                var pos = DeviceLayout.Global(places[entry], bounds, entry.LedX[i], entry.LedY[i]);
+                var p = new LedPoint(pos.X, pos.Y, entry.LedX[i], entry.LedY[i],
+                                     index * 1000 + i, flat, n, entry.LedCount,
+                                     i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset);
+                var (r, g, b) = Effects.Final(p, ctx);
+                entry.SetColor(i, ToByte(r * brightness), ToByte(g * brightness), ToByte(b * brightness));
+            }
+        }
+
+        long sent = Stopwatch.GetTimestamp();
+        _surface?.Update();
+        foreach (var entry in devices)
+        {
+            try { entry.Flush(); } catch (Exception ex) { DiagLog.Add(entry.Name, ex); }
+        }
+        Stats.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds, Stopwatch.GetElapsedTime(sent).TotalMilliseconds);
+    }
+
+    private static byte ToByte(double v) => (byte)Math.Clamp(v, 0, 255);
+
+    public void Dispose()
+    {
+        try
+        {
+            _cts?.Cancel();
+            _loop?.Wait(1000);
+        }
+        catch { }
+
+        _screen?.Dispose();
+        _audio?.Dispose();
+        _cpu?.Dispose();
+        _load?.Dispose();
+
+        // Reihenfolge wichtig: erst die Fläche, dann die Anbieter – so übernehmen die Hersteller-Programme wieder
+        try { _surface?.Dispose(); } catch { }
+        foreach (var p in _providers)
+        {
+            try { p.Dispose(); } catch { }
+        }
+        try { _roccat?.Dispose(); } catch { }
+        AsusAuraDevice.Release(_asusSdk);   // Licht an Armoury Crate zurückgeben
+    }
+}

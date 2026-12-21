@@ -1,0 +1,77 @@
+﻿RGB Unifier 1.5.0
+=================
+
+Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
+ASUS, Roccat (Kone Aimo 16K) und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
+22 Effekte, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung, Wellen bei Discord-Anrufen
+und viele Extras.
+
+
+So geht's los
+-------------
+1. "RGB Unifier.exe" aus der ZIP herausziehen (z. B. in Downloads) und doppelt anklicken.
+   Mehr Dateien braucht es nicht – .NET muss auch nicht installiert sein.
+2. Windows warnt evtl. ("Der Computer wurde durch Windows geschützt"), weil die App
+   nicht von einer Firma signiert ist: "Weitere Informationen" > "Trotzdem ausführen".
+3. Es erscheint "Willkommen bei RGB Unifier":
+   - "Installieren" (empfohlen): RGB Unifier landet im Startmenü (und auf Wunsch auf dem
+     Desktop) und kann mit Windows starten. Adminrechte braucht es nicht.
+     Danach kannst du die heruntergeladene exe löschen.
+   - "Ohne Installation starten": läuft einfach so. Installieren geht später noch
+     (rechts unter "Discord & Start" > "Als Programm installieren").
+
+Neue Version bekommen? Einfach die neue exe starten > "Aktualisieren". Einstellungen bleiben.
+Entfernen: Windows-Einstellungen > Apps > Installierte Apps > RGB Unifier > Deinstallieren.
+
+
+Damit deine Geräte gefunden werden
+----------------------------------
+Die Software deiner Marke muss installiert sein und laufen:
+- Corsair:      iCUE  (in den iCUE-Einstellungen "SDK aktivieren" einschalten)
+- Logitech:     G Hub
+- Razer:        Razer Synapse
+- SteelSeries:  SteelSeries GG
+- ASUS:         Armoury Crate (Mainboard, angeschlossene ARGB-Lüfter/-Leisten, RAM, Grafikkarte).
+                Solange RGB Unifier läuft, zeigt Armoury Crate seine eigenen Effekte nicht;
+                nach "Beenden" übernimmt Armoury Crate wieder. ASUS-Geräte wechseln die Farbe
+                etwas langsamer (ASUS erlaubt nur ca. 16 Updates pro Sekunde). Armoury Crate braucht beim
+                Start manchmal lange – die ASUS-Geräte erscheinen dann etwas später von selbst.
+- Andere Marken: OpenRGB installieren, starten und dort den "SDK Server" einschalten
+- Roccat Kone Aimo 16K: geht direkt, Roccat Swarm darf aber nicht laufen
+- MSI, Wooting, Cooler Master: die Treiber dieser Hersteller sind nicht in der App –
+  diese Geräte über OpenRGB steuern.
+
+Links in der App steht, welche Marken verbunden sind. Fährst du mit der Maus über
+"Nicht gefunden", steht dort der Grund.
+
+
+Gut zu wissen
+-------------
+- Das X oben rechts schließt die App nicht, sondern legt sie in den Hintergrund
+  (Symbol unten rechts neben der Uhr). Das Licht läuft weiter.
+- Richtig beenden: Rechtsklick auf das Symbol > "Beenden".
+- Geräte ordnest du oben in der Vorschau per Maus an – so laufen die Effekte darüber.
+- DPI, Makros und Equalizer stellst du weiter in der Hersteller-Software ein.
+- Beim Sperren (Win+L) zeigt iCUE kurz seine eigene Beleuchtung; nach dem Entsperren
+  holt sich RGB Unifier die Geräte nach ein paar Sekunden zurück.
+
+
+Extras (rechte Spalte, nach unten scrollen)
+-------------------------------------------
+- Mikrofon stumm: Esc und Headset leuchten rot (Discord, Windows oder Headset).
+- Shortcut-Helfer: Strg halten zeigt A/C/V/X/Z/S, Alt Gr zeigt die Sonderzeichen-Tasten.
+- PC-Auslastung: Zahlenreihe 1–0 als Balken (CPU und Grafikkarte).
+- Aufblitzen bei Benachrichtigungen, z. B. WhatsApp – Apps frei wählbar, Farbe per Klick auf den Punkt (Vorlagen oder eigene Farbe).
+- Licht aus bei Sperre/Bildschirm aus, nachts automatisch dimmen (23–7 Uhr, abschaltbar).
+- Programm-Profile: eigener Effekt, solange ein bestimmtes Programm (z. B. ein Spiel) läuft.
+- Szenen speichern und per Rechtsklick aufs Symbol umschalten; Timer/Pomodoro auf der Tastatur.
+- Tastenkürzel: Strg+Alt+Pfeil hoch/runter = Helligkeit, links/rechts = Effekt, Strg+Alt+Enter = an/aus.
+
+
+Wenn etwas nicht richtig leuchtet
+---------------------------------
+Ganz unten rechts unter "Hilfe bei Problemen":
+- "Testbild (16 s)": erst rot, grün, blau, dann ein weißer Balken von links nach rechts
+  und von oben nach unten. So sieht man, ob jede LED reagiert und an der richtigen Stelle sitzt.
+- "Fehlerbericht erstellen": legt "RGB Unifier Fehlerbericht.txt" auf den Desktop
+  (Geräte, Verbindungen, Fehler – keine persönlichen Daten). Diese Datei einfach verschicken.
