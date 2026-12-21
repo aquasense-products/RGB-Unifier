@@ -284,11 +284,7 @@ public sealed class LightingEngine : IDisposable
         }
         SetStatus(new BrandStatus("ASUS", false, "verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)"));
         var started = Stopwatch.StartNew();
-        var task = Task.Run(() =>
-        {
-            var found = AsusAuraDevice.TryLoad(out string status, out object? sdk);
-            return (found, status, sdk);
-        });
+        var task = AsusAuraDevice.LoadAsync();
 
         // Zwischenstand nach einer Minute, damit man sieht, dass es noch läuft
         _ = Task.Delay(TimeSpan.FromSeconds(60)).ContinueWith(_ =>

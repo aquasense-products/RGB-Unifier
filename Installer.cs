@@ -70,11 +70,13 @@ public static class NativeFiles
         {
             using var src = asm.GetManifestResourceStream(Prefix + name)!;
             string path = Path.Combine(dir, name);
-            if (File.Exists(path) && new FileInfo(path).Length == src.Length) continue;
+            var data = new byte[src.Length];
+            src.ReadExactly(data);
+            // Inhalt vergleichen, nicht nur die Größe – eine neue Treiber-Version kann gleich groß sein
+            try { if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(data)) continue; } catch { }
             try
             {
-                using var dst = File.Create(path);
-                src.CopyTo(dst);
+                File.WriteAllBytes(path, data);
             }
             catch (IOException) { /* gerade in Benutzung – die vorhandene Datei reicht */ }
         }
@@ -90,8 +92,16 @@ public static class Installer
     public const string UninstallFlag = "--uninstall";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RGBUnifier";
 
+#if UPDATETEST
+    public static string InstallDir => Environment.GetEnvironmentVariable("UPDATETEST_DIR")!;
+#else
     public static string InstallDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "RGB Unifier");
+#endif
+#if UPDATETEST
+    public static string InstalledExe => Path.Combine(InstallDir, "RGBU Updatetest.exe");
+#else
     public static string InstalledExe => Path.Combine(InstallDir, "RGB Unifier.exe");
+#endif
     private static string StartMenuLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "RGB Unifier.lnk");
     private static string DesktopLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RGB Unifier.lnk");
 
@@ -100,7 +110,7 @@ public static class Installer
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v == null ? "?" : $"{v.Major}.{v.Minor}";
+            return v == null ? "?" : v.Build > 0 ? $"{v.Major}.{v.Minor}.{v.Build}" : $"{v.Major}.{v.Minor}";
         }
     }
 
@@ -116,8 +126,17 @@ public static class Installer
     public static void Install(bool desktopShortcut)
     {
         Directory.CreateDirectory(InstallDir);
-        File.Copy(Environment.ProcessPath!, InstalledExe, overwrite: true);
+        // Die alte exe kann nach dem Beenden noch kurz gesperrt sein – ein paar Mal versuchen
+        for (int attempt = 1; ; attempt++)
+        {
+            try { File.Copy(Environment.ProcessPath!, InstalledExe, overwrite: true); break; }
+            catch (IOException) when (attempt < 10) { Thread.Sleep(500); }
+            catch (UnauthorizedAccessException) when (attempt < 10) { Thread.Sleep(500); }
+        }
         NativeFiles.ExtractTo(Path.Combine(InstallDir, "x64"));
+#if UPDATETEST
+        return;   // Testversion: keine Verknüpfungen, kein Eintrag unter "Apps"
+#endif
 
         CreateShortcut(StartMenuLink);
         if (desktopShortcut) CreateShortcut(DesktopLink);

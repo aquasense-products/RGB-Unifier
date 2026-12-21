@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.IO;
 using System.Windows;
 
 namespace RgbZentrale;
@@ -11,10 +12,17 @@ namespace RgbZentrale;
 /// </summary>
 public partial class App : Application
 {
-    private const string MutexName = "RGBUnifier.EineKopie";
-    private const string ShowEventName = "RGBUnifier.Zeigen";
+#if UPDATETEST
+    // Testversion für den Update-Ablauf: eigene Namen, damit eine echte laufende Kopie unberührt bleibt
+    private const string Suffix = ".UpdateTest";
+#else
+    private const string Suffix = "";
+#endif
+    private const string MutexName = "RGBUnifier.EineKopie" + Suffix;
+    private const string ShowEventName = "RGBUnifier.Zeigen" + Suffix;
+    private const string QuitEventName = "RGBUnifier.Beenden" + Suffix;
     private Mutex? _mutex;
-    private EventWaitHandle? _showEvent;
+    private EventWaitHandle? _showEvent, _quitEvent;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -28,7 +36,12 @@ public partial class App : Application
             return;
         }
 
-        if (!first)
+        _ownsMutex = first;
+        // Neue Freunde-Version (heruntergeladene exe) gestartet, während eine alte Kopie läuft – z. B. unsichtbar
+        // im Infobereich: weitermachen; die alte wird beendet, sobald feststeht, dass die neue sie ersetzt
+        bool replacing = !first && Installer.IsSingleFile && !Installer.RunningInstalled;
+
+        if (!first && !replacing)
         {
             // Die laufende Kopie bitten, ihr Fenster zu zeigen – dann leise beenden
             try { using var show = EventWaitHandle.OpenExisting(ShowEventName); show.Set(); } catch { }
@@ -38,8 +51,20 @@ public partial class App : Application
 
         base.OnStartup(e);
         if (OfferInstall()) return;
+        if (!EnsureOnlyCopy())
+        {
+            MessageBox.Show("Die alte Version von RGB Unifier ließ sich nicht beenden. Bitte über das Symbol unten rechts › „Beenden“ schließen und diese Datei nochmal starten.",
+                "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
 
+#if UPDATETEST
+        UpdateTestRun();
+        return;
+#endif
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
 
         var window = new MainWindow();
         MainWindow = window;
@@ -51,6 +76,69 @@ public partial class App : Application
                 Dispatcher.Invoke(window.ShowFromTray);
         }) { IsBackground = true, Name = "Fenster zeigen" };
         listener.Start();
+
+        // Eine neuere Version bittet um Platz: sauber beenden (Licht an die Hersteller-Programme zurückgeben)
+        var quitListener = new Thread(() =>
+        {
+            if (_quitEvent.WaitOne())
+                Dispatcher.Invoke(window.ExitApp);
+        }) { IsBackground = true, Name = "Beenden für Update" };
+        quitListener.Start();
+    }
+
+    /// <summary>
+    /// Beendet alle anderen laufenden RGB-Unifier-Kopien: erst freundlich (sie geben das Licht zurück),
+    /// nach ein paar Sekunden hart (alte Versionen kennen die freundliche Bitte noch nicht).
+    /// true = jetzt läuft keine andere Kopie mehr und diese hier hält die Sperre.
+    /// </summary>
+    private bool _ownsMutex;
+
+#if UPDATETEST
+    /// <summary>Testversion: kein Licht, kein Fenster – nur protokollieren und auf "Beenden" warten.</summary>
+    private void UpdateTestRun()
+    {
+        string log = Path.Combine(Environment.GetEnvironmentVariable("UPDATETEST_LOG") ?? Path.GetTempPath(), "updatetest.log");
+        void W(string m) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} pid {Environment.ProcessId} v{Installer.Version} {Environment.ProcessPath}: {m}\n");
+        W("läuft");
+        if (Environment.GetEnvironmentVariable("UPDATETEST_OLD") == "1") { W("alte Version (ohne Beenden-Signal)"); return; }
+        _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+        new Thread(() => { if (_quitEvent.WaitOne()) { W("Beenden-Signal erhalten"); Dispatcher.Invoke(Shutdown); } }) { IsBackground = true }.Start();
+    }
+#endif
+
+    /// <summary>Sorgt dafür, dass nur diese Kopie läuft (beendet ggf. die alte). false = ging nicht.</summary>
+    private bool EnsureOnlyCopy()
+    {
+        if (!_ownsMutex) _ownsMutex = StopOtherCopies();
+        return _ownsMutex;
+    }
+
+    private bool StopOtherCopies()
+    {
+        try { using var quit = EventWaitHandle.OpenExisting(QuitEventName); quit.Set(); } catch { }
+        if (WaitForMutex(TimeSpan.FromSeconds(6))) return true;
+
+        int self = Environment.ProcessId;
+        using var me = Process.GetCurrentProcess();
+        foreach (var p in Process.GetProcessesByName(me.ProcessName))   // "RGB Unifier"
+        {
+            try
+            {
+                if (p.Id == self) continue;
+                p.Kill();
+                p.WaitForExit(5000);
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        return WaitForMutex(TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>Wartet, bis die andere Kopie die Sperre freigibt (auch wenn sie abgeschossen wurde).</summary>
+    private bool WaitForMutex(TimeSpan timeout)
+    {
+        try { return _mutex!.WaitOne(timeout); }
+        catch (AbandonedMutexException) { return true; }   // andere Kopie wurde beendet, ohne freizugeben – Sperre gehört jetzt uns
     }
 
     /// <summary>Freunde-Version, nicht aus dem Programme-Ordner gestartet: Installieren anbieten. true = diese Kopie ist fertig.</summary>
@@ -61,6 +149,9 @@ public partial class App : Application
         bool update = Installer.IsInstalled;
         if (!update && settings.SkipInstallOffer) return false;
 
+#if UPDATETEST
+        return InstallAndRestart(false);
+#endif
         var setup = new SetupWindow(update);
         if (setup.ShowDialog() != true) { Shutdown(); return true; }   // Fenster mit X geschlossen
         if (!setup.Install)
@@ -77,6 +168,8 @@ public partial class App : Application
     {
         try
         {
+            // Eine alte Kopie (z. B. im Infobereich) hält die installierte exe offen – erst beenden
+            if (!EnsureOnlyCopy()) throw new IOException("Die alte Version läuft noch und ließ sich nicht beenden.");
             Installer.Install(desktopShortcut);
         }
         catch (Exception ex)
@@ -93,7 +186,7 @@ public partial class App : Application
     public void RestartInstalled()
     {
         // erst die Sperre freigeben, sonst hält sich die neue Kopie für die zweite
-        try { _mutex?.ReleaseMutex(); _mutex?.Dispose(); _mutex = null; } catch { }
+        try { if (_ownsMutex) _mutex?.ReleaseMutex(); _mutex?.Dispose(); _mutex = null; _ownsMutex = false; } catch { }
         Process.Start(new ProcessStartInfo(Installer.InstalledExe) { UseShellExecute = true, WorkingDirectory = Installer.InstallDir });
         Shutdown();
     }
@@ -120,7 +213,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        try { _mutex?.ReleaseMutex(); } catch { }
+        try { if (_ownsMutex) _mutex?.ReleaseMutex(); } catch { }
         base.OnExit(e);
     }
 }

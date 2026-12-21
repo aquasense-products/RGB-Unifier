@@ -13,6 +13,42 @@ public sealed class AsusAuraDevice : DeviceEntry
 {
     private const double MinApplySeconds = 0.06;
 
+    // Alle Aufrufe an Armoury Crate laufen auf EINEM eigenen STA-Thread (so wie in den ASUS-Beispielen).
+    // Vorher kamen sie von wechselnden Hintergrund-Threads und mussten von Windows umgeleitet werden.
+    private static System.Windows.Threading.Dispatcher? _sta;
+    private static readonly object StaLock = new();
+    private int _flushPending;
+
+    private static System.Windows.Threading.Dispatcher Sta
+    {
+        get
+        {
+            lock (StaLock)
+            {
+                if (_sta != null) return _sta;
+                var ready = new ManualResetEventSlim();
+                var thread = new Thread(() =>
+                {
+                    _sta = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                    ready.Set();
+                    System.Windows.Threading.Dispatcher.Run();
+                }) { IsBackground = true, Name = "ASUS Aura" };
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                ready.Wait();
+                return _sta!;
+            }
+        }
+    }
+
+    /// <summary>Verbindet im Hintergrund (auf dem ASUS-Thread). Ergebnis: Geräte, Status und Griff zum Zurückgeben.</summary>
+    public static Task<(List<AsusAuraDevice> Found, string Status, object? Sdk)> LoadAsync() =>
+        Sta.InvokeAsync(() =>
+        {
+            var found = TryLoad(out string status, out object? sdk);
+            return (found, status, sdk);
+        }).Task;
+
     private dynamic _device = null!;
     private dynamic[] _lights = Array.Empty<object>();
     private uint[] _colors = Array.Empty<uint>(), _sent = Array.Empty<uint>();
@@ -21,7 +57,7 @@ public sealed class AsusAuraDevice : DeviceEntry
     private int _failures;
 
     /// <summary>Holt sich die Kontrolle von Armoury Crate und liest alle Aura-Geräte aus.</summary>
-    public static List<AsusAuraDevice> TryLoad(out string status, out object? sdkHandle)
+    private static List<AsusAuraDevice> TryLoad(out string status, out object? sdkHandle)
     {
         var result = new List<AsusAuraDevice>();
         sdkHandle = null;
@@ -45,11 +81,10 @@ public sealed class AsusAuraDevice : DeviceEntry
         var enumWatch = Stopwatch.StartNew();
         var devList = Items(sdk.Enumerate(0));   // 0 = alle Gerätearten
         Step($"Geräteliste geholt (Enumerate): {devList.Count} Einträge");
-        // Manche Armoury-Crate-Versionen melden direkt nach SwitchMode noch nichts – einmal nachfragen,
-        // aber nur, wenn die erste Abfrage nicht ohnehin ewig gedauert hat
-        if (devList.Count == 0 && enumWatch.Elapsed.TotalSeconds < 20)
+        // Manche Armoury-Crate-Versionen melden direkt nach SwitchMode noch nichts – einmal nachfragen
+        if (devList.Count == 0)
         {
-            Thread.Sleep(3000);
+            Thread.Sleep(5000);
             devList = Items(sdk.Enumerate(0));
             Step($"Geräteliste zweiter Versuch: {devList.Count} Einträge");
         }
@@ -145,17 +180,29 @@ public sealed class AsusAuraDevice : DeviceEntry
     public override void Flush()
     {
         if (_failures > 30) return;
+        if (_sinceApply.Elapsed.TotalSeconds < MinApplySeconds) return;
+        if (Interlocked.Exchange(ref _flushPending, 1) == 1) return;   // letztes Update läuft noch – dieses Bild auslassen
+        var colors = (uint[])_colors.Clone();
+        Sta.BeginInvoke(() =>
+        {
+            try { Apply(colors); }
+            finally { Volatile.Write(ref _flushPending, 0); }
+        });
+    }
+
+    private void Apply(uint[] colors)
+    {
         if (_sinceApply.Elapsed.TotalSeconds < MinApplySeconds) return;   // ASUS mag nicht öfter als ca. alle 60 ms
-        if (!_first && _colors.AsSpan().SequenceEqual(_sent)) return;
+        if (!_first && colors.AsSpan().SequenceEqual(_sent)) return;
         try
         {
             for (int i = 0; i < _lights.Length; i++)
             {
-                if (!_first && _colors[i] == _sent[i]) continue;
-                _lights[i].Color = _colors[i];
+                if (!_first && colors[i] == _sent[i]) continue;
+                _lights[i].Color = colors[i];
             }
             _device.Apply();
-            _colors.CopyTo(_sent, 0);
+            colors.CopyTo(_sent, 0);
             _first = false;
             _failures = 0;
         }
@@ -170,8 +217,12 @@ public sealed class AsusAuraDevice : DeviceEntry
     /// <summary>Kontrolle an Armoury Crate zurückgeben.</summary>
     public static void Release(object? sdkHandle)
     {
-        if (sdkHandle == null) return;
-        try { ((dynamic)sdkHandle).ReleaseControl(0); } catch { }
-        try { Marshal.FinalReleaseComObject(sdkHandle); } catch { }
+        if (sdkHandle == null || _sta == null) return;
+        var op = _sta.InvokeAsync(() =>
+        {
+            try { ((dynamic)sdkHandle).ReleaseControl(0); } catch { }
+            try { Marshal.FinalReleaseComObject(sdkHandle); } catch { }
+        });
+        op.Wait(TimeSpan.FromSeconds(3));   // beim Beenden nicht ewig auf Armoury Crate warten
     }
 }
