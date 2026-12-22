@@ -512,7 +512,7 @@ public partial class MainWindow : Window
         DeviceList.Children.Clear();
         var devices = _engine.Devices.ToList();
 
-        if (devices.Count == 0)
+        if (devices.Count == 0 && _engine.Gk61Oem == null)
         {
             DeviceList.Children.Add(new TextBlock
             {
@@ -557,6 +557,13 @@ public partial class MainWindow : Window
             };
             tile.MouseEnter += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x14, 255, 255, 255));
             tile.MouseLeave += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255));
+            DeviceList.Children.Add(tile);
+            rows.Add(tile);
+        }
+
+        if (_engine.Gk61Oem != null)
+        {
+            var tile = Gk61OemTile();
             DeviceList.Children.Add(tile);
             rows.Add(tile);
         }

@@ -37,4 +37,4 @@ dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:Ena
 die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
 
 Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio.
-Das USB-Protokoll der GK61 stammt aus dem Projekt [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT).
+USB-Protokoll der GK61: [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT) für `1EA7:0907`, Beschreibung aus [gk61-macos von ikabeee](https://github.com/ikabeee/gk61-macos) für `32E3:00F7` (nur eigenes Licht, keine Live-Effekte).

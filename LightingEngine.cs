@@ -28,6 +28,8 @@ public sealed class LightingEngine : IDisposable
     private Gk61Keyboard? _gk61;
     /// <summary>Angeschlossene GK61 (auch wenn sie noch nicht eingeschaltet ist).</summary>
     public Gk61Keyboard? Gk61 => _gk61;
+    /// <summary>Andere Bauart der GK61 ohne Live-Effekte (siehe Gk61Oem.cs).</summary>
+    public Gk61Oem? Gk61Oem { get; private set; }
     /// <summary>Vom Nutzer eingeschaltet und geprüft – vor Start() aus den Einstellungen gesetzt.</summary>
     public bool Gk61On;
     private CancellationTokenSource? _cts;
@@ -235,7 +237,13 @@ public sealed class LightingEngine : IDisposable
         // GK61: auch direkt per USB, aber erst nach dem Einschalten in der App (siehe MainWindow.Gk61.cs)
         _gk61 = Gk61Keyboard.Find(out string gk61Status);
         if (_gk61 != null && Gk61On) { _gk61.Start(); list.Add(_gk61); gk61Status = "verbunden (GK61)"; }
-        SetStatus(new BrandStatus("Skyloong", _gk61 != null && Gk61On, gk61Status));
+        bool gk61Ok = _gk61 != null && Gk61On;
+        if (_gk61 == null)
+        {
+            Gk61Oem = RgbZentrale.Gk61Oem.Find(out string oemStatus);
+            if (Gk61Oem != null) { gk61Ok = Gk61Oem.Supported; gk61Status = oemStatus; }
+        }
+        SetStatus(new BrandStatus("Skyloong", gk61Ok, gk61Status));
 
         // OpenRGB: alles, was die Hersteller-Programme nicht abdecken (HyperX, Turtle Beach, NZXT, Gigabyte …)
         LoadOpenRgb(list, AddRgbNet);

@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.7.1
+﻿RGB Unifier 1.7.2
 =================
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
@@ -40,9 +40,9 @@ Die Software deiner Marke muss installiert sein und laufen:
                 Start manchmal lange – die ASUS-Geräte erscheinen dann etwas später von selbst.
 - Andere Marken: OpenRGB installieren, starten und dort den "SDK Server" einschalten
 - Roccat Kone Aimo 16K: geht direkt, Roccat Swarm darf aber nicht laufen
-- Skyloong GK61 / SK61 mit Kabel (neu): geht direkt, das GK6X-Programm muss geschlossen sein.
-  Links auf "GK61 gefunden" klicken, kurz tippen und mit der Maus bestätigen. Tippt sie danach
-  nicht richtig: in der Geräteliste ausschalten oder das Kabel kurz abziehen.
+- Skyloong GK61 / SK61 mit Kabel (neu): geht direkt, das Hersteller-Programm muss geschlossen sein.
+  Je nach Bauart steht links "GK61 - Eigenes Licht" (anklicken, Effekt wählen, "Übernehmen";
+  ohne Live-Effekte) oder "GK61 gefunden" (anklicken, kurz tippen, mit der Maus bestätigen).
 - MSI, Wooting, Cooler Master: die Treiber dieser Hersteller sind nicht in der App –
   diese Geräte über OpenRGB steuern.
 

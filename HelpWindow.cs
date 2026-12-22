@@ -116,17 +116,18 @@ public sealed class HelpWindow : Window
             "Andere Roccat-Modelle gehen evtl. über OpenRGB."),
 
         new("gk61", "Skyloong GK61", new[] { "Skyloong" },
-            "Die GK61 (und SK61) mit Kabel steuert RGB Unifier direkt per USB – ohne das GK6X-Programm. Die Unterstützung ist neu.",
+            "Die GK61 (und SK61) mit Kabel steuert RGB Unifier direkt per USB – ohne Hersteller-Programm. Es gibt zwei Bauarten, die App erkennt sie selbst. Die Unterstützung ist neu.",
             new[]
             {
                 "Tastatur per USB-Kabel anschließen.",
-                "Das GK6X-Programm schließen (auch im Infobereich unten rechts) – sonst streiten sich beide um die Tastatur.",
+                "Das Hersteller-Programm (GK6X oder „GK61 Driver“) schließen, auch im Infobereich unten rechts – sonst streiten sich beide um die Tastatur.",
                 "RGB Unifier beenden und neu starten.",
-                "Links unter „Geräte“ auf „GK61 gefunden – hier einschalten“ klicken, kurz tippen und mit der Maus bestätigen.",
-                "Tippt die Tastatur danach nicht mehr richtig: GK61 in der Geräteliste ausschalten oder das Kabel kurz abziehen.",
+                "Steht links „GK61 · Eigenes Licht“: darauf klicken, Effekt wählen und „Übernehmen“. Diese Bauart speichert jede Änderung dauerhaft und läuft deshalb nicht mit den Live-Effekten mit.",
+                "Steht links „GK61 gefunden – hier einschalten“: darauf klicken, kurz tippen und mit der Maus bestätigen. Diese Bauart macht bei allen Effekten mit.",
+                "Tippt diese zweite Bauart danach nicht mehr richtig: GK61 in der Geräteliste ausschalten oder das Kabel kurz abziehen.",
             },
             Array.Empty<(string, string)>(),
-            "Eigene Tastenbelegungen aus dem GK6X-Programm gelten nicht, solange RGB Unifier die Tastatur steuert. In der Tastatur wird nichts gespeichert. GK61 Pro und GK61 HE gehen nicht. Klappt es nicht: bitte einen Fehlerbericht schicken."),
+            "Bei der Bauart mit Live-Effekten gelten eigene Tastenbelegungen nicht, solange RGB Unifier sie steuert. Bei der Bauart mit eigenem Licht bleiben Tasten und Makros unberührt. GK61 Pro und GK61 HE gehen nicht. Klappt es nicht: bitte einen Fehlerbericht schicken."),
 
         new("probleme", "Wenn etwas nicht geht", Array.Empty<string>(),
             "So findest du schnell heraus, woran es liegt.",

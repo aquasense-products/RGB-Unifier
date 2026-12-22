@@ -46,6 +46,33 @@ public sealed class FakeGk61 : IGk61Link
     }
 }
 
+/// <summary>Erfundene GK61 der anderen Bauart: bestätigt Kennzeichen und Licht, merkt sich alle Licht-Pakete.</summary>
+public sealed class FakeGk61Oem
+{
+    public List<byte[]> Sent = new();
+    public bool Unplugged, Silent;
+    public byte[] Signature = { 0x0F, 0x0B };
+    public IGk61Link? Open() => Unplugged ? null : new Link(this);
+    private sealed class Link : IGk61Link
+    {
+        private readonly FakeGk61Oem _kb;
+        private readonly Queue<byte[]> _replies = new();
+        public Link(FakeGk61Oem kb) => _kb = kb;
+        public void Dispose() { }
+        public byte[]? Read(int timeoutMs) { if (_replies.TryDequeue(out var r)) return r; Thread.Sleep(Math.Min(timeoutMs, 50)); return null; }
+        public void Write(byte[] p)
+        {
+            _kb.Sent.Add(p);
+            _replies.Enqueue(new byte[63]);   // fremde Meldung dazwischen
+            if (p[0] == 0xA0) { _kb.Sent.RemoveAt(_kb.Sent.Count - 1); if (p[1] != 2 || p[2] != 0 || p[3] != 1) throw new Exception("verbotener Befehl"); }
+            if (p[0] == 0xAE && _kb.Silent) return;
+            var r = (byte[])p.Clone();
+            if (p[0] == 0xA0) _kb.Signature.CopyTo(r, 4);
+            _replies.Enqueue(r);
+        }
+    }
+}
+
 public partial class MainWindow
 {
     public static bool UiPreview;
@@ -139,6 +166,28 @@ public partial class MainWindow
             steps.Add(("gk8-behalten", () => ((System.Windows.Controls.StackPanel)((System.Windows.Controls.StackPanel)Test()!.Content).Children[^1]).Children[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
             steps.Add(("gk9-an", () => Log("bestätigt")));
             steps.Add(("gk10-ende", () => { w._engine.Dispose(); Log("App beendet"); }));
+        }
+        // UPDATETEST_NUR=oem: Fenster „Licht der GK61“ mit erfundener Tastatur
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "oem")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            var kb = new FakeGk61Oem();
+            var log = new List<string>();
+            Gk61LightWindow Win() => Application.Current.Windows.OfType<Gk61LightWindow>().First();
+            void Shot(string name) => SavePng((Visual)Win().Content, 524, (int)((FrameworkElement)Win().Content).ActualHeight, Path.Combine(dir, name + ".png"));
+            void Press() => Win().ApplyButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            void Log(string what) { log.Add($"{what}: Pakete {kb.Sent.Count}, letztes {(kb.Sent.Count > 0 ? Convert.ToHexString(kb.Sent[^1], 0, 8) : "-")}, gemerkt {w._settings.Gk61Light.Effect}, Text: {Win().State.Text}"); File.WriteAllLines(Path.Combine(dir, "oem.txt"), log); }
+            typeof(LightingEngine).GetProperty("Gk61Oem")!.SetValue(w._engine, Gk61Oem.Find(() => kb.Open(), out _));
+            steps = new()
+            {
+                ("oem1-liste", () => { w._engine.SetOrder(Array.Empty<DeviceEntry>()); w.RefreshDevices(); }),
+                ("oem2-offen", () => w.Dispatcher.BeginInvoke(w.OpenGk61Light)),
+                ("oem3-farbe", () => { Shot("fenster1"); Log("offen"); Press(); }),
+                ("oem4-atmen", () => { Log("Farbe der App"); kb.Sent.Clear(); Win().EffectButtons[5].IsChecked = true; }),
+                ("oem5-atmen", () => { Shot("fenster2"); Press(); }),
+                ("oem6-weg", () => { Log("Atmen"); kb.Sent.Clear(); kb.Unplugged = true; Press(); }),
+                ("oem7-ende", () => { Log("abgesteckt"); Shot("fenster3"); Win().Close(); }),
+            };
         }
         int i = 0;
         // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch

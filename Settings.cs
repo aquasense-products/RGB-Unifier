@@ -61,6 +61,8 @@ public sealed class Settings
 
     /// <summary>GK61: eingeschaltet und mit dem Tipp-Test bestätigt (seit 1.7.1).</summary>
     public bool Gk61On { get; set; }
+    /// <summary>GK61 mit eigenem Licht: zuletzt übernommene Einstellung (seit 1.7.2).</summary>
+    public Gk61Light Gk61Light { get; set; } = new();
 
     // Ruhemodus
     public bool IdleOn { get; set; }

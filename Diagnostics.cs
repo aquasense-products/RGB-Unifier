@@ -102,6 +102,15 @@ public static class DiagnosticReport
             L();
         }
 
+        var gk61Usb = Gk61Oem.DescribeUsb().ToList();
+        if (gk61Usb.Count > 0)
+        {
+            L("GK61 AM USB");
+            foreach (var line in gk61Usb) L("  " + line);
+            if (engine.Gk61Oem is { } oem) L($"  Ausführung: {oem.Signature}   unterstützt: {oem.Supported}   zuletzt übernommen: Effekt {settings.Gk61Light.Effect}");
+            L();
+        }
+
         L("ZEICHNEN");
         L($"  {engine.Stats}");
         L($"  Effekt: {engine.EffectiveMode}{(engine.Idle != null ? " (Ruhemodus)" : engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");
