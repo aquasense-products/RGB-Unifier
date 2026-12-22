@@ -17,6 +17,16 @@ public static class SmoothScroll
     public static bool GetEnabled(DependencyObject d) => (bool)d.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject d, bool v) => d.SetValue(EnabledProperty, v);
 
+    /// <summary>Tag für waagerechte Leisten: über ihnen scrollt das Rad die Leiste statt der Seite.</summary>
+    public const string Strip = "leiste";
+
+    private static bool OverStrip(object source, ScrollViewer page)
+    {
+        for (var d = source as DependencyObject; d != null && d != page; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is ScrollViewer { Tag: Strip, ScrollableWidth: > 0 }) return true;
+        return false;
+    }
+
     private sealed class State { public double Target; }
 
     private static readonly Dictionary<ScrollViewer, State> Moving = new();
@@ -32,6 +42,7 @@ public static class SmoothScroll
     private static void OnWheel(object sender, MouseWheelEventArgs e)
     {
         var sv = (ScrollViewer)sender;
+        if (OverStrip(e.OriginalSource, sv)) return;
         if (sv.ScrollableHeight <= 0) return;   // nichts zu scrollen: Rad an den Eltern weitergeben
         if (!Moving.TryGetValue(sv, out var st))
         {

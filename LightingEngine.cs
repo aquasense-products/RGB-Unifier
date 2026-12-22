@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using RGB.NET.Core;
 using RGB.NET.Devices.CoolerMaster;
@@ -62,6 +62,9 @@ public sealed class LightingEngine : IDisposable
     public double Speed = 1.0;        // 0.1 … 3
     public double Brightness = 1.0;   // 0 … 1
     public volatile bool Reverse;
+    public volatile BakedEffect? Custom;                        // eigener Effekt (Mode = Custom)
+    public volatile EffectCenter Center = EffectCenter.Middle;  // Mittelpunkt des Effekts
+    public volatile MusicSource MusicSource = MusicSource.NoCalls;
     public volatile bool Off;          // "Licht aus" in der Kopfleiste
     public volatile bool Ringing;      // Discord-Anruf kommt rein
     public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
@@ -81,6 +84,10 @@ public sealed class LightingEngine : IDisposable
     public int NightFrom = 23, NightTo = 7;
     public double NightBrightness = 0.3;
     public volatile EffectOverride? Override;   // Programm-Profil
+    public volatile EffectOverride? Idle;       // Ruhemodus: läuft vor allem anderen
+    public volatile bool IdleDark;              // Ruhemodus mit „Licht aus“
+    /// <summary>Was gerade statt des eingestellten Lichts läuft (null = nichts).</summary>
+    public EffectOverride? Active => Idle ?? Override;
     private PcLoadMeter? _load;
     private HashSet<LedId>? _highlight;
     private (double R, double G, double B) _highlightColor;
@@ -114,7 +121,9 @@ public sealed class LightingEngine : IDisposable
         _flashStart = RealTime;
     }
 
-    public LightMode EffectiveMode => Override?.Mode ?? Mode;
+    public LightMode EffectiveMode => Active?.Mode ?? Mode;
+    public BakedEffect? EffectiveCustom => Active is { } a ? a.Custom : Custom;
+    public double EffectiveBrightness => Active?.Brightness ?? Brightness;
 
     public bool IsNight
     {
@@ -392,8 +401,9 @@ public sealed class LightingEngine : IDisposable
         lock (_keys)
         {
             _keys.Add(k);
-            _keys.RemoveAll(x => k.Time - x.Time > 2);
-            if (_keys.Count > 40) _keys.RemoveAt(0);
+            bool heat = EffectiveMode == LightMode.Heatmap;   // das Wärmebild braucht die Tasten länger
+            _keys.RemoveAll(x => k.Time - x.Time > (heat ? KeyPress.HeatSeconds : 2));
+            if (_keys.Count > (heat ? 160 : 40)) _keys.RemoveAt(0);
         }
     }
 
@@ -503,7 +513,8 @@ public sealed class LightingEngine : IDisposable
             double now = RealTime, dt = now - last;
             last = now;
             // Phase läuft mit der eingestellten Geschwindigkeit weiter, so springt nichts beim Ändern des Reglers
-            phase += dt * Speed * (Reverse ? -1 : 1);
+            var look = Active;
+            phase += dt * (look?.Speed ?? Speed) * ((look?.Reverse ?? Reverse) ? -1 : 1);
             Phase = phase;
 
             if (_reconnectAt > 0 && now >= _reconnectAt)
@@ -522,12 +533,14 @@ public sealed class LightingEngine : IDisposable
     private void UpdateSources()
     {
         var mode = EffectiveMode;
-        if (LoadBar && _load == null) _load = new PcLoadMeter();
-        if (!LoadBar && _load != null) { _load.Dispose(); _load = null; }
+        bool loadBar = Active?.LoadBar ?? LoadBar;
+        if (loadBar && _load == null) _load = new PcLoadMeter();
+        if (!loadBar && _load != null) { _load.Dispose(); _load = null; }
         if (mode == LightMode.Screen && _screen == null) _screen = new ScreenSampler();
         if (mode != LightMode.Screen && _screen != null) { _screen.Dispose(); _screen = null; }
-        if (mode == LightMode.Music && _audio == null) _audio = new AudioMeter();
-        if (mode != LightMode.Music && _audio != null) { _audio.Dispose(); _audio = null; }
+        bool music = Effects.NeedsAudio(mode, EffectiveCustom);
+        if (_audio != null && (!music || _audio.Source != MusicSource)) { var old = _audio; _audio = null; Task.Run(old.Dispose); }
+        if (music && _audio == null) _audio = new AudioMeter(MusicSource);
         if (mode == LightMode.CpuLoad && _cpu == null) _cpu = new CpuMeter();
         if (mode != LightMode.CpuLoad && _cpu != null) { _cpu.Dispose(); _cpu = null; }
     }
@@ -535,7 +548,7 @@ public sealed class LightingEngine : IDisposable
     /// <summary>Strg / Alt Gr gehalten? Dann die passenden Tasten merken (ca. 30-mal pro Sekunde geprüft).</summary>
     private void UpdateHighlight()
     {
-        if (!ModifierHelp) { _highlight = null; return; }
+        if (!(Active?.ModifierHelp ?? ModifierHelp)) { _highlight = null; return; }
         try
         {
             var held = ModifierHelper.Current();
@@ -550,34 +563,35 @@ public sealed class LightingEngine : IDisposable
     {
         KeyPress[] keys;
         lock (_keys) keys = _keys.ToArray();
-        var over = Override;
+        var over = Active;
         double now = RealTime;
         double timerLeft = _timerEnd > _timerStart && _timerStart >= 0 ? Math.Clamp((_timerEnd - now) / (_timerEnd - _timerStart), 0, 1) : -1;
         var load = _load;
-        var ring = Ringing ? RingOrigin() : (0.5, 0.5);
+        var ring = Ringing ? Origin(RingDevice, RingX, RingY) : (0.5, 0.5);
+        var center = over?.Center ?? Center;
+        var (cx, cy) = Origin(center.Device, center.X, center.Y);
         return new EffectContext
         {
-            Mode = over?.Mode ?? Mode, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
-            Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = ShortcutKeys,
-            MicMuted = MicIndicator && MicMuted,
+            Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
+            Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
+            MicMuted = (over?.MicIndicator ?? MicIndicator) && MicMuted,
             Highlight = _highlight, HighlightColor = _highlightColor,
-            LoadBar = load != null, LoadSplit = LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,
+            LoadBar = load != null, LoadSplit = over?.LoadSplit ?? LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,
             TimerLeft = timerLeft, TimerColor = _timerColor, TimerOnFRow = HasFRow(),
             FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
             TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
         };
     }
 
-    /// <summary>Startpunkt der Anruf-Wellen im ganzen Aufbau (0…1). Gerät aus oder weg: Mitte.</summary>
-    public (double X, double Y) RingOrigin()
+    /// <summary>Stelle auf einem Gerät → Stelle im ganzen Aufbau (0…1). Kein Gerät, Gerät aus oder weg: Mitte.</summary>
+    private (double X, double Y) Origin(string id, double x, double y)
     {
-        string id = RingDevice;
         if (string.IsNullOrEmpty(id)) return (0.5, 0.5);
         var active = Devices.Where(d => d.Enabled).ToList();
         var dev = active.FirstOrDefault(d => d.Id == id);
         if (dev == null) return (0.5, 0.5);
         var (places, bounds) = ActivePlaces(active);
-        return DeviceLayout.Global(places[dev], bounds, Math.Clamp(RingX, 0, 1), Math.Clamp(RingY, 0, 1));
+        return DeviceLayout.Global(places[dev], bounds, Math.Clamp(x, 0, 1), Math.Clamp(y, 0, 1));
     }
 
     // Hat eine aktive Tastatur F-Tasten? Sonst (60 %-Tastatur) läuft der Timer über die Zahlenreihe.
@@ -599,7 +613,7 @@ public sealed class LightingEngine : IDisposable
         var (places, bounds) = ActivePlaces(active);
         double aspect = DeviceLayout.Aspect(bounds);
         var ctx = Context();
-        double brightness = Off || Dark ? 0 : Math.Clamp(Brightness, 0, 1);
+        double brightness = Off || Dark || IdleDark ? 0 : Math.Clamp(EffectiveBrightness, 0, 1);
         if (IsNight) brightness = Math.Min(brightness, NightBrightness);
         if (ctx.Ringing || ctx.TestT >= 0) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"
         else if (!Dark && ctx.RealTime - ctx.FlashStart < ctx.FlashLength) brightness = Math.Max(brightness, 0.6);   // Benachrichtigung auch

@@ -90,6 +90,7 @@ public static class NativeFiles
 public static class Installer
 {
     public const string UninstallFlag = "--uninstall";
+    public const string UpdateFlag = "--update";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RGBUnifier";
 
 #if UPDATETEST

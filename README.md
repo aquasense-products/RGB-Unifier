@@ -4,15 +4,22 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
   Novation, Roccat Kone Aimo 16K (direkt per USB) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
-- **22 Effekte**, u. a. Bildschirm-Spiegelung, Musik, Tastenbeleuchtung, CPU-Last
-- **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile (nur fürs Fenster, das gerade vorne ist), Timer, Nachtdimmen
+- **42 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
+- **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
+- **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
+- **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile mit eigenen Einstellungen (nur fürs Fenster, das gerade vorne ist), Ruhemodus, Timer, Nachtdimmen
 - **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
 - **Hilfe bei Problemen:** Testbild und Fehlerbericht direkt in der App
 
 ## Herunterladen
 
 Unter **Releases** liegt die fertige Freunde-Version: `RGB Unifier.exe` (eine Datei, .NET muss nicht installiert sein).
-Starten → „Installieren“. Updates: neue exe starten → „Aktualisieren“. Mehr in [`dist/Freunde/Lies mich.txt`](dist/Freunde/Lies%20mich.txt).
+Starten → „Installieren“. Ab Version 1.7 meldet die App neue Versionen selbst: oben auf „Update“ klicken. Von älteren Versionen aus: neue exe starten → „Aktualisieren“. Mehr in [`dist/Freunde/Lies mich.txt`](dist/Freunde/Lies%20mich.txt).
+
+## Feedback
+
+In der App unter „Einstellungen“ → „Feedback“ oder hier unter [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (Titel beginnt mit `[Feedback]`).
+Die Einträge sind öffentlich, zum Abschicken braucht man ein GitHub-Konto.
 
 ## Selbst bauen
 

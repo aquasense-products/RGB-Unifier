@@ -61,6 +61,7 @@ public partial class MainWindow
 
     private void LoadProfileIntoSettings(UsageProfile p)
     {
+        CloseEditor();
         _settings.Mode = p.Mode;
         _settings.Color1 = p.Color1;
         _settings.Color2 = p.Color2;
@@ -76,6 +77,7 @@ public partial class MainWindow
         if (_settings.UsageProfiles.Count == 0) return;
         var p = ActiveProfile;
         p.Mode = _engine.Mode;
+        p.CustomId = _customId;
         p.Color1 = Settings.ToHex(_engine.Color1);
         p.Color2 = Settings.ToHex(_engine.Color2);
         p.Speed = _engine.Speed;
@@ -147,7 +149,7 @@ public partial class MainWindow
         var list = _settings.UsageProfiles;
         int n = list.Count + 1;
         while (list.Any(p => p.Name.Equals($"Profil {n}", StringComparison.OrdinalIgnoreCase))) n++;
-        var copy = new UsageProfile { Name = $"Profil {n}" };
+        var copy = new UsageProfile { Name = $"Profil {n}", Centers = new Dictionary<string, EffectCenter>(ActiveProfile.Centers) };
         list.Add(copy);
         _settings.ActiveUsageProfile = list.Count - 1;
         StoreActiveProfile();   // neues Profil startet mit dem Licht, das gerade läuft
@@ -262,13 +264,14 @@ public partial class MainWindow
         SettingsLabel.Text = on ? "Zurück zum Licht" : "Einstellungen";
         if (on) { Reveal(new FrameworkElement[] { SettingsViewCard }); SettingsScroll.ScrollToTop(); }
         else { Reveal(new FrameworkElement[] { DevicesCard, EffectsCard, SettingsCard }); SetPicking(false); }
+        RefreshOverride();
     }
 
     private void SettingsTab_Checked(object sender, RoutedEventArgs e)
     {
         if (PageHelp == null) return;   // noch beim Aufbau des Fensters
-        var tabs = new[] { TabGeneral, TabDiscord, TabDisplay, TabApps, TabAuto, TabTimer, TabHelp };
-        var pages = new FrameworkElement[] { PageGeneral, PageDiscord, PageDisplay, PageApps, PageAuto, PageTimer, PageHelp };
+        var tabs = new[] { TabGeneral, TabLook, TabDiscord, TabDisplay, TabApps, TabAuto, TabTimer, TabFeedback, TabHelp };
+        var pages = new FrameworkElement[] { PageGeneral, PageLook, PageDiscord, PageDisplay, PageApps, PageAuto, PageTimer, PageFeedback, PageHelp };
         for (int i = 0; i < tabs.Length; i++)
         {
             bool show = tabs[i] == sender;
@@ -276,7 +279,9 @@ public partial class MainWindow
             if (show && !_loading) Reveal(new[] { pages[i] });
         }
         SettingsScroll.ScrollToTop();
-        if (sender != TabDiscord) SetPicking(false);
+        SetPicking(false);
+        RefreshOverride();
+        if (sender == TabFeedback && !_loading) LoadFeedback();
     }
 
     // ======================================================================
@@ -331,13 +336,30 @@ public partial class MainWindow
             : $"Start: eigener Punkt auf {dev.Name}";
     }
 
-    private void Pipette_Click(object sender, RoutedEventArgs e) => SetPicking(!_picking);
+    private void Pipette_Click(object sender, RoutedEventArgs e)
+    {
+        if (_picking) SetPicking(false);
+        else
+        {
+            _markerCenter = null;
+            StartPicking("an der die Anruf-Wellen starten sollen", SetRingOrigin);
+        }
+    }
 
-    private void SetPicking(bool on)
+    private Action<string, double, double>? _pickTarget;
+
+    /// <summary>Pipette: der nächste Klick in der Vorschau liefert Gerät und Stelle.</summary>
+    private void StartPicking(string what, Action<string, double, double> target)
+    {
+        _pickTarget = target;
+        SetPicking(true, what);
+    }
+
+    private void SetPicking(bool on, string what = "")
     {
         if (on && !_bubbles.Any(b => !b.Demo))
         {
-            RingOriginStatus.Text = "Noch keine Geräte verbunden – erst dann lässt sich ein Punkt wählen.";
+            RingOriginStatus.Text = CenterStatus.Text = "Noch keine Geräte verbunden – erst dann lässt sich ein Punkt wählen.";
             on = false;
         }
         _picking = on;
@@ -345,7 +367,7 @@ public partial class MainWindow
         foreach (var b in _bubbles)
             if (!b.Demo) b.Body.Cursor = on ? Cursors.Cross : Cursors.SizeAll;
         PreviewCanvas.Cursor = on ? Cursors.Cross : null;
-        PreviewHint.Text = on ? "  ·  Pipette: oben auf die Stelle klicken, an der die Anruf-Wellen starten sollen (Esc bricht ab)" : DefaultPreviewHint;
+        PreviewHint.Text = on ? "  ·  Pipette: auf die Stelle klicken, " + what + " (Esc bricht ab)" : DefaultPreviewHint;
         PreviewHint.Foreground = (Brush)FindResource(on ? "Accent" : "Muted");
     }
 
@@ -361,7 +383,7 @@ public partial class MainWindow
         double lx = Math.Clamp((pos.X - r.X) / Math.Max(1, r.Width), 0, 1);
         double ly = Math.Clamp((pos.Y - r.Y) / Math.Max(1, r.Height), 0, 1);
         SetPicking(false);
-        SetRingOrigin(b.Id, lx, ly);
+        _pickTarget?.Invoke(b.Id, lx, ly);
     }
 
     private static double DistanceTo(Rect r, Point p)
@@ -387,11 +409,12 @@ public partial class MainWindow
             PreviewCanvas.Children.Add(_ringMarker);
         }
         Point pt;
-        var target = _bubbles.FirstOrDefault(b => !b.Demo && b.Id == _settings.RingDevice);
+        var (device, mx, my) = MarkerSpot();
+        var target = _bubbles.FirstOrDefault(b => !b.Demo && b.Id == device);
         if (target != null)
         {
             var r = ToScreen(PlaceOf(target));
-            pt = new Point(r.X + _settings.RingX * r.Width, r.Y + _settings.RingY * r.Height);
+            pt = new Point(r.X + mx * r.Width, r.Y + my * r.Height);
         }
         else
         {
@@ -402,71 +425,13 @@ public partial class MainWindow
         Canvas.SetTop(_ringMarker, pt.Y - _ringMarker.Height / 2);
     }
 
-    /// <summary>Punkt nur zeigen, solange es um Discord geht (Seite offen, Pipette aktiv oder Anruf läuft).</summary>
+    /// <summary>Punkt nur zeigen, solange es um ihn geht (Discord-Seite offen, Pipette aktiv, Anruf läuft oder Mittelpunkt gerade gesetzt).</summary>
     private void UpdateRingMarker()
     {
         if (_ringMarker == null) return;
-        bool show = _picking || _engine.Ringing || (SettingsViewCard.Visibility == Visibility.Visible && TabDiscord.IsChecked == true);
+        bool show = _picking || _engine.Ringing || DiscordPageOpen || _clock.Elapsed.TotalSeconds < _markerUntil;
+        if (show) PlaceRingMarker();
         double target = show ? 0.75 + 0.25 * Math.Sin(_clock.Elapsed.TotalSeconds * 4) : 0;
         _ringMarker.Opacity += (target - _ringMarker.Opacity) * 0.2;
     }
-
-#if UPDATETEST
-    public static bool UiPreview;
-    private static readonly List<double> FrameMs = new();
-
-    /// <summary>Testversion: Hauptfenster außerhalb des Bildschirms öffnen und jede Ansicht als PNG speichern.</summary>
-    public static void RenderUiPreview(string dir)
-    {
-        UiPreview = true;
-        var w = new MainWindow { ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = 0 };
-        w.Show();
-        var steps = new List<(string Name, Action Do)>
-        {
-            ("1-licht", () => { }),
-            ("2-allgemein", () => w.ShowSettings(true)),
-            ("3-discord", () => w.TabDiscord.IsChecked = true),
-            ("4-anzeigen", () => w.TabDisplay.IsChecked = true),
-            ("5-programme", () => w.TabApps.IsChecked = true),
-            ("6-automatik", () => w.TabAuto.IsChecked = true),
-            ("7-timer", () => w.TabTimer.IsChecked = true),
-            ("8-hilfe", () => w.TabHelp.IsChecked = true),
-            ("9-neues-profil", () => { w.ShowSettings(false); w.AddProfile_Click(w, new RoutedEventArgs()); }),
-        };
-        int i = 0;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
-        timer.Tick += (_, _) =>
-        {
-            if (i > 0) Snap(w, System.IO.Path.Combine(dir, steps[i - 1].Name + ".png"));
-            if (i == 0) FrameMs.Clear();
-            if (i >= steps.Count)
-            {
-                timer.Stop();
-                var ms = FrameMs.OrderBy(x => x).ToList();
-                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "frames.txt"),
-                    ms.Count == 0 ? "keine Bilder" :
-                    $"Bilder: {ms.Count}, Mittel {ms.Average():0.00} ms, Median {ms[ms.Count / 2]:0.00} ms, 95% {ms[(int)(ms.Count * 0.95)]:0.00} ms, max {ms[^1]:0.00} ms, " +
-                    $"Grafik-Stufe {RenderCapability.Tier >> 16}");
-                w._reallyExit = true;
-                w.Close();
-                Application.Current.Shutdown();
-                return;
-            }
-            steps[i].Do();
-            i++;
-        };
-        timer.Start();
-    }
-
-    private static void Snap(MainWindow w, string file)
-    {
-        var root = w.Root;
-        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        bmp.Render(root);
-        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-        using var f = System.IO.File.Create(file);
-        enc.Save(f);
-    }
-#endif
 }

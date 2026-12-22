@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 
@@ -97,7 +97,7 @@ public static class DiagnosticReport
 
         L("ZEICHNEN");
         L($"  {engine.Stats}");
-        L($"  Effekt: {engine.EffectiveMode}{(engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");
+        L($"  Effekt: {engine.EffectiveMode}{(engine.Idle != null ? " (Ruhemodus)" : engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");
         L($"  Extras: Mikro {settings.MicIndicator}, Shortcut-Helfer {settings.ModifierHelp}, Auslastung {settings.LoadBar}, Blitz {settings.NotifyFlash}, Discord {settings.DiscordCalls}, 60% {settings.ShortcutKeys}");
         L();
 

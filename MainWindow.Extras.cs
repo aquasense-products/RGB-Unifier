@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -48,13 +48,15 @@ public partial class MainWindow
         HotkeyCheck.IsChecked = _settings.Hotkeys;
         NotifyPickButton.ToolTip = Tip("Apps, die gerade Benachrichtigungen im Info-Center haben");
 
+        AutoUpdateCheck.IsChecked = _settings.AutoUpdateCheck;
+        foreach (var p in _settings.Profiles) p.FillFrom(_settings);
+
         ApplyExtras();
         UpdateNightLabels();
         BuildNotifyList();
-        BuildProfileList();
 
         _profileWatcher = new ProfileWatcher(() => _settings.Profiles.ToList());
-        _profileWatcher.Changed += p => Dispatcher.BeginInvoke(() => ProfileChanged(p));
+        _profileWatcher.Changed += p => Dispatcher.BeginInvoke(() => { _watched = p; RefreshOverride(); });
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _statusTimer.Tick += (_, _) => UpdateExtraStatus();
@@ -83,6 +85,8 @@ public partial class MainWindow
     {
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
         _statusTimer?.Stop();
+        _idleTimer?.Stop();
+        _updateTimer?.Stop();
         _timerTick?.Stop();
         _profileWatcher?.Dispose();
         _mic?.Dispose();
@@ -175,23 +179,25 @@ public partial class MainWindow
         _engine.NightDim = NightCheck.IsChecked == true;
         UpdateDark();
 
-        if (_engine.MicIndicator && _mic == null)
+        // Wächter laufen, sobald die allgemeine Einstellung oder ein Programm-Profil sie braucht
+        bool mic = _engine.MicIndicator || _settings.Profiles.Any(p => p.MicIndicator == true);
+        if (mic && _mic == null)
         {
             _mic = new MicMuteWatcher();
             _mic.Changed += muted => _engine.MicMuted = muted;
         }
-        else if (!_engine.MicIndicator && _mic != null)
+        else if (!mic && _mic != null)
         {
             _mic.Dispose();
             _mic = null;
             _engine.MicMuted = false;
         }
 
-        bool notify = NotifyCheck.IsChecked == true;
+        bool notify = NotifyCheck.IsChecked == true || _settings.Profiles.Any(p => p.NotifyFlash == true);
         if (notify && _notify == null)
         {
             _notify = new NotificationWatcher(() => _settings.NotifyRules.ToList());
-            _notify.Flash += color => _engine.Flash(color);
+            _notify.Flash += color => { if (_engine.Active?.NotifyFlash ?? _settings.NotifyFlash) _engine.Flash(color); };
         }
         else if (!notify && _notify != null)
         {
@@ -216,6 +222,7 @@ public partial class MainWindow
         _settings.NightTo = (int)NightToSlider.Value;
         _settings.NightBrightness = NightLevelSlider.Value / 100;
         _settings.Hotkeys = HotkeyCheck.IsChecked == true;
+        _settings.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
     }
 
     private void UpdateExtraStatus()
@@ -347,10 +354,10 @@ public partial class MainWindow
 
     private void StepEffect(int dir)
     {
-        var all = Effects.All;
-        int i = Array.FindIndex(all, e => e.Mode == _engine.Mode);
-        var next = all[((i < 0 ? 0 : i) + dir + all.Length) % all.Length];
-        if (_tiles.TryGetValue(next.Mode, out var tile)) tile.IsChecked = true;
+        var keys = AllKeys().ToList();
+        int i = keys.IndexOf(CurrentKey);
+        string next = keys[((i < 0 ? 0 : i) + dir + keys.Count) % keys.Count];
+        if (_tiles.TryGetValue(next, out var tile)) tile.IsChecked = true;
     }
 
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
@@ -650,25 +657,6 @@ public partial class MainWindow
     // Programm-Profile
     // ======================================================================
 
-    private void BuildProfileList()
-    {
-        ProfileList.Children.Clear();
-        foreach (var p in _settings.Profiles.ToList())
-        {
-            var info = Effects.Info(p.Mode);
-            var dots = new StackPanel { Orientation = Orientation.Horizontal };
-            if (info.UsesColor1) dots.Children.Add(Dot(p.Color1));
-            if (info.UsesColor2) dots.Children.Add(Dot(p.Color2));
-            ProfileList.Children.Add(ListRow(dots, RowText($"{p.Process}  →  {info.Name}"), () =>
-            {
-                _settings.Profiles.Remove(p);
-                SaveSettings();
-                BuildProfileList();
-                _profileWatcher?.Recheck();
-            }));
-        }
-    }
-
     private async void ProfileAdd_Click(object sender, RoutedEventArgs e)
     {
         var anchor = (FrameworkElement)sender;
@@ -696,37 +684,6 @@ public partial class MainWindow
     }
 
     private static string Shorten(string s, int max) => s.Length > max ? s[..max] + "…" : s;
-
-    private void AddProfile(string process)
-    {
-        _settings.Profiles.Add(new AppProfile
-        {
-            Process = process,
-            Mode = _engine.Mode,
-            Color1 = Settings.ToHex(_engine.Color1),
-            Color2 = Settings.ToHex(_engine.Color2),
-        });
-        SaveSettings();
-        BuildProfileList();
-        _profileWatcher?.Recheck();
-    }
-
-    private void ProfileChanged(AppProfile? p)
-    {
-        _engine.Override = p == null ? null
-            : new EffectOverride(p.Process, p.Mode, Settings.FromHex(p.Color1, (255, 0, 0)), Settings.FromHex(p.Color2, (0, 0, 0)));
-        UpdateKeyHook();
-        UpdateProfileHint();
-    }
-
-    private void UpdateProfileHint()
-    {
-        var over = _engine.Override;
-        var info = Effects.Info(_engine.Mode);
-        ModeHint.Text = over == null
-            ? $"{info.Name} · {info.Description}"
-            : $"Programm-Profil: {over.Name} → {Effects.Info(over.Mode).Name} (solange das Programm vorne ist)";
-    }
 
     // ======================================================================
     // Timer

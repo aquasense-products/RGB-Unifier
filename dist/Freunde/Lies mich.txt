@@ -1,10 +1,10 @@
-﻿RGB Unifier 1.6.0
+﻿RGB Unifier 1.7.0
 =================
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
 ASUS, Roccat (Kone Aimo 16K) und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
-22 Effekte, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung, Wellen bei Discord-Anrufen
-und viele Extras.
+42 Effekte und ein Baukasten für eigene, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung,
+Wellen bei Discord-Anrufen und viele Extras.
 
 
 So geht's los
@@ -20,8 +20,8 @@ So geht's los
    - "Ohne Installation starten": läuft einfach so. Installieren geht später noch
      (oben "Einstellungen" > "Allgemein" > "Als Programm installieren").
 
-Neue Version bekommen? Unter https://github.com/aquasense-products/RGB-Unifier/releases die neue exe
-laden, starten > "Aktualisieren". Die alte Version wird dabei automatisch beendet und ersetzt,
+Neue Version? Ab 1.7 sagt die App selbst Bescheid: oben auf "Update" klicken, fertig.
+Von einer älteren Version aus: unter https://github.com/aquasense-products/RGB-Unifier/releases die neue exe laden, starten > "Aktualisieren". Die alte Version wird dabei automatisch beendet und ersetzt,
 auch wenn sie gerade im Hintergrund läuft. Einstellungen bleiben.
 Entfernen: Windows-Einstellungen > Apps > Installierte Apps > RGB Unifier > Deinstallieren.
 
@@ -58,6 +58,15 @@ Gut zu wissen
   holt sich RGB Unifier die Geräte nach ein paar Sekunden zurück.
 
 
+Effekte
+-------
+- Über "Suchen" oder die Reiter (Statisch, Animiert, Reaktiv, Eigene) findest du Effekte schneller.
+- "Selbst bauen": eigene Effekte aus Bewegung und Farben zusammenstellen.
+- Bei Effekten mit Mittelpunkt (z. B. Kräuseln, Radar) wählst du rechts, wo er sitzt.
+- Musik-Effekte: rechts unter "Worauf hört der Effekt?" zählt "Ohne Anrufe" alles außer Discord, Teams,
+  WhatsApp usw., "Nur Musik" nur Musik-Programme und Browser. Ein Anruf im Browser zählt als Browser mit.
+
+
 Profile (oben in der Leiste)
 ----------------------------
 - Du startest mit dem Profil "Standard". Mit "+" daneben legst du weitere an (z. B. "Zocken", "Arbeit").
@@ -76,7 +85,11 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
 - Discord-Anrufe: Wellen über alle Geräte. Startpunkt wählbar: Mitte, ein bestimmtes Gerät
   (z. B. die Tastatur) oder mit der Pipette eine eigene Stelle in der Vorschau anklicken.
 - Programm-Profile: eigener Effekt pro Programm (z. B. Discord, ein Spiel). Er läuft nur, solange
-  genau dieses Programm vorne ist – mehrere Programme kommen sich so nicht in die Quere.
+  genau dieses Programm vorne ist. Jedes Programm hat seine eigenen Farben, Regler und Anzeigen.
+- Ruhemodus (unter "Automatik"): nach einer Zeit ohne Maus und Tastatur Licht aus oder ein eigener Effekt.
+- Aussehen: Farben der App, Geräte als Symbole oder klassisch. Falsches Symbol? Rechtsklick auf das Gerät.
+- Feedback: Idee oder Problem schreiben. Es landet öffentlich auf GitHub (dafür braucht man ein GitHub-Konto),
+  "Text kopieren" geht auch ohne.
 - Timer/Pomodoro auf der Tastatur.
 - Tastenkürzel: Strg+Alt+Pfeil hoch/runter = Helligkeit, links/rechts = Effekt, Strg+Alt+Enter = an/aus.
 

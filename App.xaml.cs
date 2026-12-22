@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 
@@ -28,8 +28,12 @@ public partial class App : Application
     {
         // Fenster (Einrichtung, Hauptfenster) sollen die App nicht von selbst beenden – das macht nur "Beenden"
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Themes.Apply(new Settings());   // Grundfarben; das Hauptfenster setzt danach die gewählten
 #if UPDATETEST
         if (e.Args.Length == 2 && e.Args[0] == "--hilfe-png") { HelpWindow.RenderPreview(e.Args[1]); Shutdown(); return; }
+        if (e.Args.Length >= 2 && e.Args[0] == "--effekte-png") { RgbZentrale.MainWindow.RenderEffects(e.Args[1], e.Args.Length > 2 ? e.Args[2] : null); Shutdown(); return; }
+        if (e.Args.Length >= 2 && e.Args[0] == "--update-test") { Task.Run(() => RgbZentrale.MainWindow.UpdateTest(e.Args[1], e.Args.Length > 2)).Wait(); Shutdown(); return; }
+        if (e.Args.Length == 2 && e.Args[0] == "--ton-test") { Task.Run(() => RgbZentrale.MainWindow.AudioTest(e.Args[1])).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
 #endif
         _mutex = new Mutex(true, MutexName, out bool first);
@@ -151,11 +155,15 @@ public partial class App : Application
         if (!Installer.IsSingleFile || Installer.RunningInstalled) return false;
         var settings = Settings.Load();
         bool update = Installer.IsInstalled;
-        if (!update && settings.SkipInstallOffer) return false;
+        bool fromApp = Environment.GetCommandLineArgs().Contains(Installer.UpdateFlag);
+        if (!update && settings.SkipInstallOffer && !fromApp) return false;
 
 #if UPDATETEST
         return InstallAndRestart(false);
 #endif
+        // vom Update-Knopf in der App gestartet: der Nutzer hat schon zugestimmt, ohne Rückfrage ersetzen
+        if (update && fromApp) return InstallAndRestart(false);
+        Themes.Apply(settings);
         var setup = new SetupWindow(update);
         if (setup.ShowDialog() != true) { Shutdown(); return true; }   // Fenster mit X geschlossen
         if (!setup.Install)

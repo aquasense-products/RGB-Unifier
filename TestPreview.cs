@@ -1,0 +1,218 @@
+#if UPDATETEST
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using RGB.NET.Core;
+using Point = System.Windows.Point;
+using Rect = System.Windows.Rect;
+using WpfColor = System.Windows.Media.Color;
+
+namespace RgbZentrale;
+
+/// <summary>Nur Testversion: erfundene Geräte und Bilder der Oberfläche, ohne echte Hardware anzufassen.</summary>
+public sealed class FakeDevice : DeviceEntry
+{
+    public override void SetColor(int led, byte r, byte g, byte b) { }
+    public HashSet<LedId> Keys = new();
+    public override int FindKey(LedId id) => Keys.Contains(id) ? 0 : -1;
+
+    public static FakeDevice Make(string id, string name, string maker, string type, bool keyboard = false, bool full = false) => new()
+    {
+        Id = id, Name = name, Manufacturer = maker, TypeName = type, IsKeyboard = keyboard, IsHeadset = type == "Headset",
+        LedX = Enumerable.Range(0, 12).Select(i => i / 12.0).ToArray(), LedY = Enumerable.Range(0, 12).Select(i => i % 3 / 3.0).ToArray(),
+        Keys = !keyboard ? new() : full ? new() { LedId.Keyboard_F1, LedId.Keyboard_Num5 } : new() { LedId.Keyboard_F1 },
+    };
+}
+
+public partial class MainWindow
+{
+    public static bool UiPreview;
+    private static readonly List<double> FrameMs = new();
+
+    /// <summary>Hauptfenster außerhalb des Bildschirms öffnen und jede Ansicht als PNG speichern.</summary>
+    public static void RenderUiPreview(string dir)
+    {
+        UiPreview = true;
+        Directory.CreateDirectory(dir);
+        var w = new MainWindow { ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = 0 };
+        w.Show();
+        w._engine.SetOrder(new DeviceEntry[]
+        {
+            FakeDevice.Make("kb", "K70 RGB", "Corsair", "Keyboard", true, true),
+            FakeDevice.Make("ms", "G502 X", "Logitech", "Mouse"),
+            FakeDevice.Make("mp", "POWERPLAY", "Logitech", "Mousepad"),
+            FakeDevice.Make("hs", "Virtuoso", "Corsair", "Headset"),
+            FakeDevice.Make("st", "ST100", "Corsair", "HeadsetStand"),
+        });
+        w.ApplyDeviceSettings();
+        w.RefreshDevices();
+        FakeDevice[] Rest() => new[]
+        {
+            FakeDevice.Make("kb2", "K65 Mini", "Corsair", "Keyboard", true), FakeDevice.Make("fan", "LL120", "Corsair", "Fan"),
+            FakeDevice.Make("aio", "H100i Capellix", "Corsair", "Cooler"), FakeDevice.Make("ram", "Vengeance", "Corsair", "DRAM"),
+            FakeDevice.Make("gpu", "RTX 4070", "MSI", "GraphicsCard"), FakeDevice.Make("mb", "B650", "ASUS", "Mainboard"),
+            FakeDevice.Make("ls", "LS100", "Corsair", "LedStripe"), FakeDevice.Make("sp", "G560", "Logitech", "Speaker"),
+            FakeDevice.Make("mo", "Monitor", "LG", "Monitor"), FakeDevice.Make("gc", "Controller", "Sony", "GameController"),
+            FakeDevice.Make("ot", "Irgendwas", "XY", "Unknown"),
+        };
+        void Page(System.Windows.Controls.RadioButton tab) { w.ShowSettings(true); tab.IsChecked = true; }
+        void Theme(string name) { w._settings.Theme = name; w.ApplyTheme(); w.BuildThemes(); }
+        var steps = new List<(string Name, Action Do)>
+        {
+            ("01-licht", () => w._tiles["Aurora"].IsChecked = true),
+            ("01b-unten", () => ((System.Windows.Controls.ScrollViewer)w.EffectGrid.Parent).ScrollToEnd()),
+            ("02-suche", () => { w.EffectSearch.Text = "stern"; w._tiles["Ripple"].IsChecked = true; w.SetCenter(new EffectCenter("hs", 0.5, 0.5)); }),
+            ("03-musik", () => { w.EffectSearch.Text = ""; w._tiles["Music"].IsChecked = true; }),
+            ("04-editor", () => w.NewCustom()),
+            ("05-eigene", () => { w.CloseEditor(); w.CatOwn.IsChecked = true; }),
+            ("06-klassisch", () => { w.CatAll.IsChecked = true; w._settings.DeviceIcons = false; w.RebuildPreview(); }),
+            ("07-allgemein", () => { w._settings.DeviceIcons = true; w.RebuildPreview(); Page(w.TabGeneral); }),
+            ("08-aussehen", () => Page(w.TabLook)),
+            ("09-discord", () => Page(w.TabDiscord)),
+            ("10-programme-leer", () => Page(w.TabApps)),
+            ("11-programme", () => { w.AddProfile("cs2"); w.AddProfile("Spotify"); w._editedProfile!.Mode = LightMode.Radar; w.BuildProfileEditor(); }),
+            ("11b-programme-unten", () => w.SettingsScroll.ScrollToEnd()),
+            ("12-automatik", () => { Page(w.TabAuto); w.IdleCheckBox.IsChecked = true; w.IdleEffectOption.IsChecked = true; }),
+            ("13-feedback", () => Page(w.TabFeedback)),
+            ("14-update", () => { w._update = new UpdateInfo("1.8", "Neu: Testnotiz", "", 1, ""); w.ShowUpdate(); Page(w.TabGeneral); }),
+            ("15-theme-abendrot", () => { Theme("Abendrot"); w.ShowSettings(false); }),
+            ("16-theme-smaragd", () => { Theme("Smaragd"); Page(w.TabLook); }),
+            ("17-theme-eigen", () => { w._settings.ThemePrimary = "#FF4FD8"; w._settings.ThemeSecondary = "#3D5AFE"; Theme(Themes.Custom); }),
+            ("18-alle-symbole", () =>
+            {
+                Theme(Themes.Default);
+                w.ShowSettings(false);
+                w._engine.SetOrder(Rest());
+                w._settings.Layout.Clear();
+                w.ApplyDeviceSettings();
+                w.RefreshDevices();
+                w._tiles["RainbowWave"].IsChecked = true;
+            }),
+        };
+        // UPDATETEST_NUR=start: nur öffnen und schließen (z. B. alte Einstellungen einlesen)
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "start") steps = new() { ("start", () => { }) };
+        int i = 0;
+        // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch
+        var only = (Environment.GetEnvironmentVariable("UPDATETEST_NUR") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        DispatcherTimer? timer = null;
+        timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.1) };
+        timer.Tick += (_, _) =>
+        {
+            try
+            {
+                if (i > 0 && (only.Length == 0 || only.Any(steps[i - 1].Name.StartsWith))) Snap(w, Path.Combine(dir, steps[i - 1].Name + ".png"));
+                if (i == 0) FrameMs.Clear();
+                if (i < steps.Count)
+                {
+                    bool wait = only.Length == 0 || only.Any(steps[i].Name.StartsWith);
+                    timer!.Interval = TimeSpan.FromSeconds(wait ? 1.1 : 0.05);
+                    steps[i++].Do();
+                    return;
+                }
+            }
+            catch (Exception ex) { File.AppendAllText(Path.Combine(dir, "fehler.txt"), $"Schritt {i}: {ex}\n"); if (i < steps.Count) return; }
+            timer!.Stop();
+            var ms = FrameMs.OrderBy(x => x).ToList();
+            File.WriteAllText(Path.Combine(dir, "frames.txt"), ms.Count == 0 ? "keine Bilder" :
+                $"Bilder: {ms.Count}, Median {ms[ms.Count / 2]:0.00} ms, 95% {ms[(int)(ms.Count * 0.95)]:0.00} ms, max {ms[^1]:0.00} ms, Grafik-Stufe {RenderCapability.Tier >> 16}");
+            w._reallyExit = true;
+            w.Close();
+            Application.Current.Shutdown();
+        };
+        timer.Start();
+    }
+
+    private static void Snap(MainWindow w, string file) => SavePng(w.Root, (int)w.Root.ActualWidth, (int)w.Root.ActualHeight, file);
+
+    private static void SavePng(Visual v, int width, int height, string file, double scale = 1.5)
+    {
+        var bmp = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(v);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var f = File.Create(file);
+        enc.Save(f);
+    }
+
+    /// <summary>Übersicht: jeder Effekt zu vier Zeitpunkten. only = nur dieser Effekt, dafür mit vielen Zeitpunkten.</summary>
+    public static void RenderEffects(string file, string? only)
+    {
+        var list = Effects.All.Where(e => only == null || e.Mode.ToString() == only).ToArray();
+        int frames = only == null ? 4 : 5, rows = only == null ? 1 : 6;
+        const int cw = 190, ch = 62, gap = 8, label = 130;
+        int cols = only == null ? 1 : 1;
+        int width = (label + frames * (cw + gap)) * cols, height = list.Length * rows * (ch + gap) + gap;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new System.Windows.Media.SolidColorBrush(WpfColor.FromRgb(14, 16, 20)), null, new Rect(0, 0, width, height));
+            for (int e = 0; e < list.Length; e++)
+                for (int row = 0; row < rows; row++)
+                {
+                    double y = gap + (e * rows + row) * (ch + gap);
+                    if (row == 0)
+                        dc.DrawText(new FormattedText(list[e].Name, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                            new Typeface("Segoe UI"), 13, Brushes.White, 1), new Point(8, y + 20));
+                    for (int f = 0; f < frames; f++)
+                    {
+                        double t = only == null ? 3 + f * 1.3 : (row * frames + f) * 0.7;
+                        var ctx = new EffectContext { Mode = list[e].Mode, T = t, RealTime = t, C1 = (0, 170, 255), C2 = (255, 0, 140), CX = 0.5, CY = 0.5 };
+                        const int nx = 48, ny = 14;
+                        for (int ix = 0; ix < nx; ix++)
+                            for (int iy = 0; iy < ny; iy++)
+                            {
+                                double gx = (ix + 0.5) / nx, gy = (iy + 0.5) / ny;
+                                var (r, g, b) = Effects.Final(new LedPoint(gx, gy, gx, gy, iy * nx + ix, false, 1, 99, LedId.Invalid, 0.33), ctx);
+                                dc.DrawRectangle(new System.Windows.Media.SolidColorBrush(WpfColor.FromRgb(B(r), B(g), B(b))), null,
+                                    new Rect(label + f * (cw + gap) + ix * (cw / (double)nx), y + iy * (ch / (double)ny), cw / (double)nx - 0.4, ch / (double)ny - 0.4));
+                            }
+                    }
+                }
+        }
+        SavePng(dv, width, height, file, 1);
+    }
+
+    /// <summary>Update-Suche und Download prüfen.</summary>
+    public static async Task UpdateTest(string file, bool download)
+    {
+        var lines = new List<string>();
+        foreach (var (a, b, want) in new[] { ("1.7.0", "1.7", false), ("1.7.1", "1.7", true), ("1.10", "1.9.5", true), ("1.6.0", "1.7", false), ("kaputt", "1.7", false) })
+            lines.Add($"{a} neuer als {b}: {GitHubProject.IsNewer(a, b)} {(GitHubProject.IsNewer(a, b) == want ? "ok" : "FALSCH")}");
+        try
+        {
+            lines.Add("mit 99.0: " + (await GitHubProject.CheckAsync("99.0") == null ? "nichts Neues" : "FALSCH"));
+            var u = await GitHubProject.CheckAsync("1.0");
+            lines.Add($"mit 1.0: {u}");
+            lines.Add($"Feedback-Einträge: {string.Join(" | ", (await GitHubProject.FeedbackAsync()).Select(f => f.Title))}");
+            if (download && u != null)
+            {
+                double last = 0;
+                lines.Add("geladen: " + await GitHubProject.DownloadAsync(u, p => last = p, default) + $" ({last:P0})");
+                try { await GitHubProject.DownloadAsync(u with { Sha256 = new string('0', 64) }, _ => { }, default); lines.Add("falsche Prüfsumme: FALSCH angenommen"); }
+                catch (Exception ex) { lines.Add("falsche Prüfsumme abgelehnt: " + ex.Message); }
+                try { await GitHubProject.DownloadAsync(u with { DownloadUrl = "https://example.com/x.exe" }, _ => { }, default); lines.Add("fremde Adresse: FALSCH angenommen"); }
+                catch (Exception ex) { lines.Add("fremde Adresse abgelehnt: " + ex.Message); }
+            }
+        }
+        catch (Exception ex) { lines.Add("FEHLER " + ex); }
+        File.WriteAllLines(file, lines);
+    }
+
+    /// <summary>Programm-Ton prüfen: hört 6 Sekunden mit und schreibt, was je Quelle ankam.</summary>
+    public static void AudioTest(string file)
+    {
+        var lines = new List<string>();
+        foreach (var source in Enum.GetValues<MusicSource>())
+        {
+            using var meter = new AudioMeter(source);
+            double max = 0;
+            for (int i = 0; i < 60; i++) { Thread.Sleep(50); max = Math.Max(max, Enumerable.Range(0, 16).Max(b => meter.Band(b / 15.0))); }
+            lines.Add($"{source}: Spitze {max:0.00}, Fehler: {meter.Error ?? "keiner"}");
+        }
+        lines.AddRange(DiagLog.Lines());
+        File.WriteAllLines(file, lines);
+    }
+}
+#endif

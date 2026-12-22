@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.RegularExpressions;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
@@ -59,6 +59,7 @@ public sealed class DiscordCallWatcher : IDisposable
     private const double MinRingSeconds = 2.5;      // so lange muss es tönen, bis es als Anruf zählt
     private const double MinSoundSeconds = 1.2;     // davon wirklich hörbar
     private const double StopAfterSilence = 2.6;    // Ton weg → Anruf vorbei (angenommen/abgelehnt/verpasst)
+    private const double AfterCallSeconds = 3;      // nach dem Auflegen kurz weghören
     public const double MaxSoundRing = 60;
 
     private readonly Dictionary<uint, bool> _discordPids = new();
@@ -84,6 +85,7 @@ public sealed class DiscordCallWatcher : IDisposable
         var render = new List<NAudio.CoreAudioApi.MMDevice>();
         var capture = new List<NAudio.CoreAudioApi.MMDevice>();
         int tick = 0;
+        double lastMic = -99;
         double burstStart = -1, lastSound = -1, soundTime = 0, ringStart = 0;
         bool ringing = false;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -142,7 +144,12 @@ public sealed class DiscordCallWatcher : IDisposable
                     burstStart = -1;
                 }
 
-                if (!ringing && !mic && burstStart >= 0 && lastSound - burstStart >= MinRingSeconds && soundTime >= MinSoundSeconds)
+                // Ton aus einem laufenden Gespräch zählt nie als Klingeln – auch nicht der Rest beim Auflegen
+                if (mic) lastMic = now;
+                bool afterCall = now - lastMic < AfterCallSeconds;
+                if (afterCall && !ringing) burstStart = -1;
+
+                if (!ringing && burstStart >= 0 && lastSound - burstStart >= MinRingSeconds && soundTime >= MinSoundSeconds)
                 {
                     ringing = true;
                     ringStart = now;

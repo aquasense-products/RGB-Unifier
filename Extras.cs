@@ -407,42 +407,6 @@ public static class SessionLog
 // Programm-Profile und Szenen
 // ==========================================================================
 
-public sealed class AppProfile
-{
-    public string Process { get; set; } = "";
-    public LightMode Mode { get; set; } = LightMode.Solid;
-    public string Color1 { get; set; } = "#FF0000";
-    public string Color2 { get; set; } = "#000000";
-}
-
-/// <summary>Nutzungsprofil: kompletter Licht-Zustand mit eigenem Namen (z. B. „Zocken“, „Arbeit“).</summary>
-public sealed class UsageProfile
-{
-    public string Name { get; set; } = "Standard";
-    public LightMode Mode { get; set; } = LightMode.RainbowWave;
-    public string Color1 { get; set; } = "#00AAFF";
-    public string Color2 { get; set; } = "#FF008C";
-    public double Speed { get; set; } = 1;
-    public double Brightness { get; set; } = 1;
-    public bool Reverse { get; set; }
-    public bool ShortcutKeys { get; set; }
-}
-
-/// <summary>Bis 1.5: gespeicherte Szene. Wird beim ersten Start von 1.6 in ein Nutzungsprofil umgewandelt.</summary>
-public sealed class Scene
-{
-    public string Name { get; set; } = "";
-    public LightMode Mode { get; set; } = LightMode.RainbowWave;
-    public string Color1 { get; set; } = "#00AAFF";
-    public string Color2 { get; set; } = "#FF008C";
-    public double Speed { get; set; } = 1;
-    public double Brightness { get; set; } = 1;
-    public bool Reverse { get; set; }
-}
-
-/// <summary>Effekt, der wegen eines Programm-Profils gerade statt des eingestellten läuft.</summary>
-public sealed record EffectOverride(string Name, LightMode Mode, (byte R, byte G, byte B) C1, (byte R, byte G, byte B) C2);
-
 /// <summary>
 /// Programm-Profile: schaut zweimal pro Sekunde, welches Fenster gerade vorne ist. Hat dessen Programm ein Profil,
 /// läuft dessen Effekt – sonst wieder das normale Licht. So konkurrieren mehrere Profile nie miteinander:
@@ -487,7 +451,7 @@ public sealed class ProfileWatcher : IDisposable
             AppProfile? hit = null;
             if (profiles.Count > 0 && ForegroundProcess() is string fg)
                 hit = profiles.FirstOrDefault(p => p.Process.Equals(fg, StringComparison.OrdinalIgnoreCase));
-            string? key = hit == null ? null : $"{hit.Process}|{hit.Mode}|{hit.Color1}|{hit.Color2}";
+            string? key = hit?.Process;   // Änderungen am Profil selbst meldet die Oberfläche über Recheck()
             if (key != _current)
             {
                 _current = key;

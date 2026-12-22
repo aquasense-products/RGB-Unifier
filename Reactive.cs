@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using NAudio.Wave;
 using RGB.NET.Core;
 
 namespace RgbZentrale;
@@ -115,114 +114,6 @@ public sealed class ScreenSampler : IDisposable
     [DllImport("gdi32.dll")] private static extern int SetStretchBltMode(IntPtr dc, int mode);
     [DllImport("gdi32.dll")] private static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, IntPtr old);
     [DllImport("gdi32.dll")] private static extern bool StretchBlt(IntPtr dest, int dx, int dy, int dw, int dh, IntPtr src, int sx, int sy, int sw, int sh, uint rop);
-}
-
-/// <summary>
-/// Hört mit, was der PC abspielt (Windows-Loopback, kein Mikrofon), und zerlegt den Klang in 16 Frequenzbänder.
-/// </summary>
-public sealed class AudioMeter : IDisposable
-{
-    private const int FftSize = 1024, Bands = 16;
-    private readonly WasapiLoopbackCapture? _capture;
-    private readonly float[] _window = new float[FftSize];
-    private int _filled;
-    private readonly double[] _levels = new double[Bands];
-    private double _peak = 1e-4;
-    private long _lastData = Stopwatch.GetTimestamp();
-    private readonly object _lock = new();
-    public string? Error { get; }
-
-    public AudioMeter()
-    {
-        try
-        {
-            _capture = new WasapiLoopbackCapture();
-            _capture.DataAvailable += OnData;
-            _capture.StartRecording();
-        }
-        catch (Exception ex) { Error = ex.Message; }
-    }
-
-    /// <summary>Lautstärke eines Bereichs: x = 0 (Bass) … 1 (Höhen), Ergebnis 0…1.</summary>
-    public double Band(double x)
-    {
-        double f = Math.Clamp(x, 0, 0.999) * (Bands - 1);
-        int i = (int)f;
-        lock (_lock) return Fade() * (_levels[i] + (_levels[Math.Min(i + 1, Bands - 1)] - _levels[i]) * (f - i));
-    }
-
-    public double Bass
-    {
-        get { lock (_lock) return Fade() * Math.Min(1, (_levels[0] + _levels[1] + _levels[2]) / 2.4); }
-    }
-
-    // Kommt nichts mehr an (Stille), langsam ausblenden
-    private double Fade()
-    {
-        double idle = Stopwatch.GetElapsedTime(_lastData).TotalSeconds;
-        return idle < 0.15 ? 1 : Math.Exp(-(idle - 0.15) * 4);
-    }
-
-    private void OnData(object? sender, WaveInEventArgs e)
-    {
-        var format = _capture!.WaveFormat;
-        if (format.Encoding != WaveFormatEncoding.IeeeFloat || format.BitsPerSample != 32) return;
-        int channels = format.Channels;
-        int frames = e.BytesRecorded / 4 / channels;
-        for (int f = 0; f < frames; f++)
-        {
-            float sum = 0;
-            for (int ch = 0; ch < channels; ch++) sum += BitConverter.ToSingle(e.Buffer, (f * channels + ch) * 4);
-            _window[_filled++] = sum / channels;
-            if (_filled == FftSize)
-            {
-                Analyse(format.SampleRate);
-                // halb überlappend weitermachen
-                Array.Copy(_window, FftSize / 2, _window, 0, FftSize / 2);
-                _filled = FftSize / 2;
-            }
-        }
-        _lastData = Stopwatch.GetTimestamp();
-    }
-
-    private void Analyse(int sampleRate)
-    {
-        var data = new NAudio.Dsp.Complex[FftSize];
-        for (int i = 0; i < FftSize; i++)
-        {
-            double hann = 0.5 * (1 - Math.Cos(2 * Math.PI * i / (FftSize - 1)));
-            data[i].X = (float)(_window[i] * hann);
-        }
-        NAudio.Dsp.FastFourierTransform.FFT(true, 10, data);   // 2^10 = 1024
-
-        var bands = new double[Bands];
-        double lo = 40, hi = 16000;
-        for (int b = 0; b < Bands; b++)
-        {
-            double f0 = lo * Math.Pow(hi / lo, b / (double)Bands), f1 = lo * Math.Pow(hi / lo, (b + 1) / (double)Bands);
-            int i0 = Math.Max(1, (int)(f0 * FftSize / sampleRate)), i1 = Math.Max(i0 + 1, (int)(f1 * FftSize / sampleRate));
-            double sum = 0;
-            for (int i = i0; i < i1 && i < FftSize / 2; i++) sum += Math.Sqrt(data[i].X * data[i].X + data[i].Y * data[i].Y);
-            bands[b] = sum / (i1 - i0) * (1 + b * 0.25);   // Höhen sind von Natur aus leiser – etwas anheben
-        }
-
-        lock (_lock)
-        {
-            double max = bands.Max();
-            _peak = Math.Max(max, _peak * 0.995);   // automatische Lautstärke-Anpassung
-            for (int b = 0; b < Bands; b++)
-            {
-                double v = Math.Clamp(bands[b] / _peak, 0, 1);
-                v = Math.Pow(v, 0.7);
-                _levels[b] = v > _levels[b] ? v : _levels[b] * 0.85 + v * 0.15;   // schnell hoch, langsam runter
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        try { _capture?.StopRecording(); _capture?.Dispose(); } catch { }
-    }
 }
 
 /// <summary>Misst alle halbe Sekunde die Prozessor-Auslastung (0…1).</summary>

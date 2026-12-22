@@ -6,13 +6,16 @@ public enum LightMode
     Solid, RainbowWave, ColorWave, Breathing,
     Gradient, Rainbow, SpiralRainbow, ColorShift, ColorPulse, Heartbeat, Visor, Ripple, Rain,
     Watercolor, Plasma, Fire, Aurora, Starfield, Keys, Screen, Music, CpuLoad, SixtyPercent,
+    // seit 1.7
+    Comet, Meteors, Matrix, Thunder, Lava, Ocean, Fireworks, Confetti, Radar, Snow, Candle, Neon, Police, Chase,
+    Tunnel, Sunset, Bubbles, BassPulse, Spectrum, Heatmap, Custom,
 }
 
 public enum EffectCategory { Static, Animated, Reactive }
 
 /// <summary>Name, Symbol und Beschreibung eines Effekts für die Kacheln in der App.</summary>
 public sealed record EffectInfo(LightMode Mode, string Name, string Icon, EffectCategory Category, string Description,
-                                bool UsesColor1 = false, bool UsesColor2 = false, bool UsesSpeed = true);
+                                bool UsesColor1 = false, bool UsesColor2 = false, bool UsesSpeed = true, bool UsesCenter = false);
 
 /// <summary>Eine LED zum Berechnen: GX/GY = Position im gesamten Aufbau, LX/LY = Position im eigenen Gerät.</summary>
 public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false);
@@ -30,6 +33,8 @@ public sealed class EffectContext
     public IReadOnlyList<KeyPress> Keys = Array.Empty<KeyPress>();
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
+    public double CX = 0.5, CY = 0.5;           // Mittelpunkt des Effekts (0…1 im ganzen Aufbau)
+    public BakedEffect? Custom;                 // eigener Effekt (Mode = Custom)
     public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
     public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
 
@@ -47,9 +52,13 @@ public sealed class EffectContext
     public double TestT = -1;                              // Testbild läuft seit … Sekunden, -1 = aus
 }
 
-public readonly record struct KeyPress(double GX, double GY, double Time, DeviceEntry? Device, int Led);
+public readonly record struct KeyPress(double GX, double GY, double Time, DeviceEntry? Device, int Led)
+{
+    /// <summary>So lange wärmt ein Tastendruck im Wärmebild nach.</summary>
+    public const double HeatSeconds = 18;
+}
 
-public static class Effects
+public static partial class Effects
 {
     public static readonly EffectInfo[] All =
     {
@@ -58,28 +67,59 @@ public static class Effects
 
         new(LightMode.Rainbow, "Regenbogen", "\uE790", EffectCategory.Animated, "Alle Geräte wechseln gemeinsam durch alle Farben."),
         new(LightMode.RainbowWave, "Regenbogen-Welle", "\u223F", EffectCategory.Animated, "Ein Regenbogen wandert über alle Geräte."),
-        new(LightMode.SpiralRainbow, "Spiralregenbogen", "\u21BB", EffectCategory.Animated, "Ein Regenbogen dreht sich als Spirale um die Mitte."),
+        new(LightMode.SpiralRainbow, "Spiralregenbogen", "\u21BB", EffectCategory.Animated, "Ein Regenbogen dreht sich als Spirale um den Mittelpunkt.", UsesCenter: true),
         new(LightMode.ColorShift, "Farbwechsel", "\uE8AB", EffectCategory.Animated, "Weicher Wechsel zwischen Farbe 1 und Farbe 2.", true, true),
         new(LightMode.ColorWave, "Farbwelle", "\u224B", EffectCategory.Animated, "Zwei Farben wandern als Welle über alle Geräte.", true, true),
         new(LightMode.ColorPulse, "Farbpulse", "\uE945", EffectCategory.Animated, "Farbige Pulse tauchen auf und breiten sich aus.", true, true),
         new(LightMode.Breathing, "Atmen", "\uE706", EffectCategory.Animated, "Pulsiert langsam auf und ab.", UsesColor1: true),
         new(LightMode.Heartbeat, "Herzschlag", "\uE95E", EffectCategory.Animated, "Doppelter Schlag wie ein Herz.", UsesColor1: true),
         new(LightMode.Visor, "Visier", "\u27F7", EffectCategory.Animated, "Ein Lichtbalken fährt hin und her.", true, true),
-        new(LightMode.Ripple, "Kräuseln", "\uECCB", EffectCategory.Animated, "Ringe breiten sich von der Mitte aus.", true, true),
+        new(LightMode.Ripple, "Kräuseln", "\uECCB", EffectCategory.Animated, "Ringe breiten sich vom Mittelpunkt aus.", true, true, UsesCenter: true),
         new(LightMode.Rain, "Regen", "\uEB42", EffectCategory.Animated, "Tropfen fallen von oben nach unten.", true, true),
         new(LightMode.Watercolor, "Wasserfarbe", "\uE771", EffectCategory.Animated, "Weiche, ineinanderlaufende Farben."),
-        new(LightMode.Plasma, "Plasma", "\u273A", EffectCategory.Animated, "Wabernde Farbmuster."),
+        new(LightMode.Plasma, "Plasma", "\u273A", EffectCategory.Animated, "Wabernde Farbmuster rund um den Mittelpunkt.", UsesCenter: true),
         new(LightMode.Fire, "Feuer", "\uECAD", EffectCategory.Animated, "Flackernde Flammen."),
-        new(LightMode.Aurora, "Polarlicht", "\uE708", EffectCategory.Animated, "Grün-violette Lichtvorhänge."),
+        new(LightMode.Aurora, "Polarlicht", "\uE708", EffectCategory.Animated, "Leuchtende Vorhänge ziehen über den Nachthimmel: unten grün, oben violett."),
         new(LightMode.Starfield, "Sternenhimmel", "\uE734", EffectCategory.Animated, "Einzelne LEDs funkeln wie Sterne.", UsesColor1: true),
+        new(LightMode.Comet, "Komet", "\u2604", EffectCategory.Animated, "Ein Lichtpunkt zieht mit langem Schweif vorbei.", true, true),
+        new(LightMode.Meteors, "Sternschnuppen", "\u2726", EffectCategory.Animated, "Sternschnuppen fallen schräg über alle Geräte.", UsesColor1: true),
+        new(LightMode.Radar, "Radar", "\uE701", EffectCategory.Animated, "Ein Strahl dreht sich um den Mittelpunkt, Punkte blitzen auf.", true, true, UsesCenter: true),
+        new(LightMode.Tunnel, "Tunnel", "\u25CE", EffectCategory.Animated, "Ringe in zwei Farben ziehen dich in den Mittelpunkt.", true, true, UsesCenter: true),
+        new(LightMode.Chase, "Lauflicht", "\u22EF", EffectCategory.Animated, "Lichtpunkte laufen hintereinander her wie an einer Kinoreklame.", true, true),
+        new(LightMode.Matrix, "Matrix", "\uE943", EffectCategory.Animated, "Grüner Code rieselt von oben nach unten."),
+        new(LightMode.Ocean, "Ozean", "\u2248", EffectCategory.Animated, "Ruhige Wellen in Blau und Türkis mit hellen Schaumkronen."),
+        new(LightMode.Lava, "Lavalampe", "\u25D5", EffectCategory.Animated, "Große, träge Blasen steigen auf und verschmelzen.", true, true),
+        new(LightMode.Bubbles, "Seifenblasen", "\u25CC", EffectCategory.Animated, "Schillernde Ringe wachsen und zerplatzen."),
+        new(LightMode.Fireworks, "Feuerwerk", "\u2739", EffectCategory.Animated, "Raketen platzen in bunten Farben."),
+        new(LightMode.Confetti, "Konfetti", "\u2059", EffectCategory.Animated, "Bunte Punkte tauchen überall auf und verblassen."),
+        new(LightMode.Snow, "Schneefall", "\u2744", EffectCategory.Animated, "Weiße Flocken sinken langsam herab."),
+        new(LightMode.Thunder, "Gewitter", "\u26A1", EffectCategory.Animated, "Dunkle Wolken, ab und zu ein Blitz."),
+        new(LightMode.Candle, "Kerzenlicht", "\uE793", EffectCategory.Animated, "Warmes, leises Flackern."),
+        new(LightMode.Sunset, "Sonnenuntergang", "\u2600", EffectCategory.Animated, "Der Himmel wandert langsam von Gold über Pink zu Nachtblau."),
+        new(LightMode.Neon, "Neonschild", "\uE781", EffectCategory.Animated, "Zwei Neonröhren, die manchmal flackern.", true, true),
+        new(LightMode.Police, "Blaulicht", "\uE7BA", EffectCategory.Animated, "Links und rechts blinken abwechselnd.", true, true),
 
         new(LightMode.Keys, "Tastenbeleuchtung", "\uE765", EffectCategory.Reactive, "Gedrückte Tasten leuchten auf, Ringe laufen über die Geräte. Tasten werden nur für das Licht genutzt, nichts wird gespeichert.", true, true),
         new(LightMode.Screen, "Bildschirm", "\uE7F4", EffectCategory.Reactive, "Spiegelt den Hauptbildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe.", UsesSpeed: false),
-        new(LightMode.Music, "Musik", "\uE8D6", EffectCategory.Reactive, "Reagiert auf alles, was dein PC abspielt – Bass, Mitten und Höhen.", true, true),
+        new(LightMode.Music, "Musik", "\uE8D6", EffectCategory.Reactive, "Säulen für Bass, Mitten und Höhen. Rechts wählst du, welche Programme zählen.", true, true, UsesSpeed: false),
+        new(LightMode.BassPulse, "Bass-Welle", "\uE93E", EffectCategory.Reactive, "Der Bass drückt einen Lichtkreis vom Mittelpunkt nach außen.", true, true, UsesSpeed: false, UsesCenter: true),
+        new(LightMode.Spectrum, "Farborgel", "\uE9E9", EffectCategory.Reactive, "Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist.", UsesSpeed: false),
+        new(LightMode.Heatmap, "Wärmebild", "\uE9CA", EffectCategory.Reactive, "Tasten werden heiß, je öfter du sie drückst, und kühlen langsam ab. Nichts wird gespeichert.", UsesSpeed: false),
         new(LightMode.CpuLoad, "CPU-Auslastung", "\uE9D9", EffectCategory.Reactive, "Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll.", UsesSpeed: false),
     };
 
-    public static EffectInfo Info(LightMode mode) => All.First(e => e.Mode == mode);
+    private static readonly EffectInfo CustomInfo = new(LightMode.Custom, "Eigener Effekt", "\uE771", EffectCategory.Animated, "Selbst gebaut.");
+
+    public static bool Exists(LightMode mode) => mode == LightMode.Custom || All.Any(e => e.Mode == mode);
+    public static EffectInfo Info(LightMode mode) => All.FirstOrDefault(e => e.Mode == mode) ?? CustomInfo;
+
+    /// <summary>Info mit dem Namen und den Möglichkeiten eines eigenen Effekts.</summary>
+    public static EffectInfo Info(LightMode mode, CustomEffect? custom) => mode != LightMode.Custom || custom == null ? Info(mode)
+        : CustomInfo with { Name = custom.Name, Description = CustomEffect.Patterns.First(p => p.Pattern == custom.Pattern).Hint + " – selbst gebaut.", UsesCenter = custom.UsesCenter };
+
+    public static bool NeedsKeys(LightMode mode) => mode is LightMode.Keys or LightMode.Heatmap;
+    public static bool NeedsAudio(LightMode mode, BakedEffect? custom) =>
+        mode is LightMode.Music or LightMode.BassPulse or LightMode.Spectrum || mode == LightMode.Custom && custom?.Music == true;
 
     // ======================================================================
     // Farbe einer LED
@@ -105,7 +145,7 @@ public static class Effects
 
             case LightMode.SpiralRainbow:
             {
-                double dx = (p.GX - 0.5) * 3, dy = p.GY - 0.5;
+                double dx = (p.GX - c.CX) * 3, dy = p.GY - c.CY;
                 double angle = Math.Atan2(dy, dx) / (2 * Math.PI);
                 return Hsv(Frac(angle + Math.Sqrt(dx * dx + dy * dy) * 0.35 - t * 0.3) * 360, 1, 1);
             }
@@ -156,7 +196,7 @@ public static class Effects
 
             case LightMode.Ripple:
             {
-                double d = Dist(p, 0.5, 0.5);
+                double d = Dist(p, c.CX, c.CY);
                 double f = Math.Pow(0.5 + 0.5 * Math.Sin(2 * Math.PI * (d * 2.5 - t * 0.6)), 2);
                 return Mix(c2, c1, f);
             }
@@ -182,8 +222,8 @@ public static class Effects
 
             case LightMode.Plasma:
             {
-                double x = p.GX * 6, y = p.GY * 3;
-                double v = Math.Sin(x + t) + Math.Sin((y + t) * 1.3) + Math.Sin((x + y + t) * 0.7) + Math.Sin(Math.Sqrt(x * x + y * y) * 1.2 - t * 1.5);
+                double x = (p.GX - c.CX) * 6 + 3, y = (p.GY - c.CY) * 3 + 1.5;   // verschiebt das Muster mit dem Mittelpunkt
+                double v = Math.Sin(x + t) + Math.Sin((y + t) * 1.3) + Math.Sin((x + y + t) * 0.7) + Math.Sin(Math.Sqrt((x - 3) * (x - 3) + (y - 1.5) * (y - 1.5)) * 1.2 - t * 1.5);
                 return Hsv(Frac(v / 8 + t * 0.05) * 360, 1, 1);
             }
 
@@ -196,12 +236,7 @@ public static class Effects
 
             case LightMode.Aurora:
             {
-                double band = Noise(p.GX * 2.2 + t * 0.06, t * 0.25, 3);
-                double center = 0.25 + 0.5 * Noise(p.GX * 1.5, t * 0.1, 9);
-                double curtain = p.Flat ? 0.4 + 0.6 * band : Math.Exp(-Math.Pow((p.LY - center) / 0.35, 2)) * (0.3 + 0.7 * band);
-                double hueMix = Noise(p.GX * 1.2 - t * 0.04, 5, t * 0.08);
-                var col = hueMix < 0.5 ? MixRaw((20, 255, 120), (0, 190, 255), hueMix * 2) : MixRaw((0, 190, 255), (170, 60, 255), (hueMix - 0.5) * 2);
-                return Add((4, 8, 24), (col.R * curtain, col.G * curtain, col.B * curtain));
+                return AuroraColor(p, t);
             }
 
             case LightMode.Starfield:
@@ -214,6 +249,9 @@ public static class Effects
 
             case LightMode.Keys:
                 return KeysColor(p, c);
+
+            case LightMode.Custom:
+                return c.Custom?.ColorAt(p, c) ?? Scale(c1, 1);
 
             case LightMode.Screen:
                 return c.Screen?.Sample(p.Flat || p.LedsInDevice <= 4 ? -1 : p.LX, p.LY) ?? (0, 0, 0);
@@ -229,7 +267,7 @@ public static class Effects
                 return Scale(col, 0.1 + 0.9 * fill);
             }
         }
-        return (0, 0, 0);
+        return MoreEffects(p, c);
     }
 
     /// <summary>Endgültige Farbe einer LED: Effekt, bei einem Anruf mit den Anruf-Wellen darüber.</summary>

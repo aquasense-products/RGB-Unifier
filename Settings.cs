@@ -46,6 +46,26 @@ public sealed class Settings
     /// <summary>Freunde-Version: "Ohne Installation starten" gewählt – nicht jedes Mal wieder fragen.</summary>
     public bool SkipInstallOffer { get; set; }
 
+    // Seit 1.7
+    public List<CustomEffect> CustomEffects { get; set; } = new();
+    /// <summary>Farben der App: Name einer Vorlage aus <see cref="Themes"/> oder "eigen".</summary>
+    public string Theme { get; set; } = Themes.Default;
+    public string ThemePrimary { get; set; } = "#3DA9FC";
+    public string ThemeSecondary { get; set; } = "#8B5CF6";
+    /// <summary>Vorschau: true = Geräte als Symbole, false = klassische Blasen.</summary>
+    public bool DeviceIcons { get; set; } = true;
+    /// <summary>Selbst gewähltes Symbol je Gerät (sonst automatisch erkannt).</summary>
+    public Dictionary<string, DeviceKind> DeviceKinds { get; set; } = new();
+    public MusicSource MusicSource { get; set; } = MusicSource.NoCalls;
+    public bool AutoUpdateCheck { get; set; } = true;
+
+    // Ruhemodus
+    public bool IdleOn { get; set; }
+    public int IdleMinutes { get; set; } = 5;
+    public bool IdleLightOff { get; set; } = true;
+    public bool IdleSkipFullscreen { get; set; } = true;
+    public IdleLook Idle { get; set; } = new();
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt
@@ -68,7 +88,11 @@ public sealed class Settings
             if (File.Exists(FilePath))
                 return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
         }
-        catch { }
+        catch
+        {
+            // Datei unlesbar: nicht einfach überschreiben, sondern danebenlegen
+            try { File.Copy(FilePath, FilePath + ".defekt", overwrite: true); } catch { }
+        }
         return new Settings();
     }
 
@@ -77,7 +101,10 @@ public sealed class Settings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            // erst daneben schreiben, dann tauschen – so geht bei einem Absturz nichts verloren
+            string tmp = FilePath + ".neu";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, overwrite: true);
         }
         catch { }
     }

@@ -31,7 +31,7 @@ public class GlassCard : ContentControl
 
     private static RadialGradientBrush MakeLight(double radius, byte alpha, double end)
     {
-        var accent = (Color)ColorConverter.ConvertFromString("#3DA9FC");
+        var accent = Themes.Primary;
         return new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.Absolute,
@@ -43,6 +43,14 @@ public class GlassCard : ContentControl
                 new GradientStop(Color.FromArgb(0, accent.R, accent.G, accent.B), end),
             },
         };
+    }
+
+    /// <summary>Anderes Theme: Licht unter dem Zeiger in der neuen Farbe.</summary>
+    internal void UpdateTheme()
+    {
+        foreach (var brush in new[] { _glowBrush, _edgeBrush })
+            foreach (var stop in brush.GradientStops)
+                stop.Color = Color.FromArgb(stop.Color.A, Themes.Primary.R, Themes.Primary.G, Themes.Primary.B);
     }
 
     public override void OnApplyTemplate()

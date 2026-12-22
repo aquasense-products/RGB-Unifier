@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     private bool _dragMoved;
     private Border? _ghost;
     private readonly RadialGradientBrush[] _orbBrushes = new RadialGradientBrush[3];
-    private readonly Dictionary<LightMode, RadioButton> _tiles = new();
+    private readonly Dictionary<string, RadioButton> _tiles = new();
     private GlassCard[] _cards = Array.Empty<GlassCard>();
     private KeyHook? _keyHook;
     private int _editingColor = 1;   // welche Farbe gerade bearbeitet wird
@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Themes.Apply(_settings);
         Backdrop.Current = BackdropLayer;   // muss vor dem ersten Zeichnen der Glas-Karten stehen
         _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard, SettingsViewCard };
 
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         SetupTray();
         InitExtras();
         InitProfilesUi();
+        InitV17();
         PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
         _loading = false;
 
@@ -180,7 +182,8 @@ public partial class MainWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         int on = 1;
         DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));        // dunkler Modus
-        int caption = 0x0014100E;                                     // #0E1014 als BGR
+        var bg = Themes.Background;
+        int caption = bg.B << 16 | bg.G << 8 | bg.R;                  // Hintergrundfarbe als BGR
         DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));   // Farbe der Titelleiste
         int border = 0x00352A26;
         DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));    // Fensterrand
@@ -190,7 +193,12 @@ public partial class MainWindow : Window
 
     private void ApplySettingsToEngine()
     {
-        _engine.Mode = Effects.All.Any(e => e.Mode == _settings.Mode) ? _settings.Mode : LightMode.RainbowWave;
+        _customId = ActiveProfile.CustomId;
+        var mode = _settings.Mode;
+        if (!Effects.Exists(mode) || mode == LightMode.Custom && CurrentCustom == null) mode = LightMode.RainbowWave;
+        BakeCustom();
+        _engine.Mode = mode;
+        _engine.MusicSource = _settings.MusicSource;
         _engine.ShortcutKeys = _settings.ShortcutKeys;
         if (_settings.Mode == LightMode.SixtyPercent)
         {
@@ -203,6 +211,7 @@ public partial class MainWindow : Window
         _engine.Speed = Math.Clamp(_settings.Speed, 0.1, 3);
         _engine.Brightness = Math.Clamp(_settings.Brightness, 0, 1);
         _engine.Reverse = _settings.Reverse;
+        _engine.Center = ActiveProfile.CenterOf(_engine.Mode, _customId);
         _engine.RingDevice = _settings.RingDevice ?? "";
         _engine.RingX = Math.Clamp(_settings.RingX, 0, 1);
         _engine.RingY = Math.Clamp(_settings.RingY, 0, 1);
@@ -210,7 +219,7 @@ public partial class MainWindow : Window
 
     private void ApplySettingsToUi()
     {
-        if (_tiles.TryGetValue(_engine.Mode, out var tile)) tile.IsChecked = true;
+        if (_tiles.TryGetValue(CurrentKey, out var tile)) tile.IsChecked = true;
         SpeedSlider.Value = _engine.Speed;
         BrightnessSlider.Value = _engine.Brightness * 100;
         ReverseCheck.IsChecked = _engine.Reverse;
@@ -299,55 +308,14 @@ public partial class MainWindow : Window
 
     // ---------- Effekt-Kacheln ----------
 
-    private void BuildEffectTiles()
-    {
-        foreach (var info in Effects.All)
-        {
-            var tile = new RadioButton
-            {
-                Style = (Style)FindResource("EffectTile"),
-                Tag = new TextBlock
-                {
-                    Text = info.Icon,
-                    FontSize = 22,
-                    // Zeichen aus dem Symbol-Bereich (E000–F8FF) kommen aus der Windows-Symbolschrift, andere aus Segoe UI Symbol
-                    FontFamily = new FontFamily(info.Icon[0] >= '\uE000' && info.Icon[0] <= '\uF8FF' ? "Segoe Fluent Icons, Segoe MDL2 Assets" : "Segoe UI Symbol"),
-                },
-                Content = new TextBlock { Text = info.Name, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94 },
-                ToolTip = Tip(info.Description),
-            };
-            tile.Checked += (_, _) => SelectEffect(info.Mode);
-            _tiles[info.Mode] = tile;
-            EffectGrid.Children.Add(tile);
-        }
-    }
-
-    private void SelectEffect(LightMode mode)
-    {
-        _engine.Mode = mode;
-        if (_loading) return;
-        UpdateEffectUi();
-        SaveSoon();
-    }
-
-    private void Category_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_tiles.Count == 0) return;
-        EffectCategory? cat = sender == CatStatic ? EffectCategory.Static
-            : sender == CatAnimated ? EffectCategory.Animated
-            : sender == CatReactive ? EffectCategory.Reactive
-            : null;
-        foreach (var (mode, tile) in _tiles)
-            tile.Visibility = cat == null || Effects.Info(mode).Category == cat ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     /// <summary>Beschreibung, Farbfelder und Regler an den gewählten Effekt anpassen; Tasten-Erkennung nur bei Bedarf.</summary>
     private void UpdateEffectUi()
     {
-        var info = Effects.Info(_engine.Mode);
+        var info = CurrentInfo;
         EffectTitle.Text = info.Name;
         EffectDescription.Text = info.Description;
         UpdateProfileHint();
+        UpdateContextPanels(info);
 
         UpdateColorBoxes();
         SpeedSlider.IsEnabled = info.UsesSpeed;
@@ -359,12 +327,13 @@ public partial class MainWindow : Window
     private void UpdateKeyHook()
     {
         var mode = _engine.EffectiveMode;
-        if (mode == LightMode.Keys && _keyHook == null)
+        bool needed = Effects.NeedsKeys(mode);
+        if (needed && _keyHook == null)
         {
             _keyHook = new KeyHook();
             _keyHook.KeyDown += (scan, ext) => _engine.KeyDown(scan, ext);
         }
-        else if (mode != LightMode.Keys && _keyHook != null)
+        else if (!needed && _keyHook != null)
         {
             _keyHook.Dispose();
             _keyHook = null;
@@ -449,7 +418,7 @@ public partial class MainWindow : Window
         };
         var orbs = new[] { Orb1, Orb2, Orb3 };
         double[] pos = { 0.15, 0.5, 0.85 };
-        double strength = _engine.Off ? 0.25 : 0.35 + 0.65 * _engine.Brightness;
+        double strength = _engine.Off ? 0.25 : 0.35 + 0.65 * _engine.EffectiveBrightness;
 
         for (int i = 0; i < 3; i++)
         {
@@ -614,9 +583,10 @@ public partial class MainWindow : Window
         public Rectangle Glow = null!;
         public LinearGradientBrush GlowBrush = null!;
         public int Rows, Cols;
-        public readonly List<Rectangle> Cells = new();
+        public readonly List<Shape> Cells = new();
+        public List<(double X, double Y)>? Spots;   // Symbol: Stelle jeder Leuchtfläche im Gerät; null = Raster
         public LedPoint[] Points = Array.Empty<LedPoint>();
-        public LedPoint[] GlowPoints = Array.Empty<LedPoint>();
+        public int[] GlowOf = Array.Empty<int>();    // je Leuchtfläche: zu welchem Stück des Scheins sie gehört
     }
 
     private const int CellsPerUnit = 6;    // Leucht-Pixel pro Aufbau-Einheit in der Breite
@@ -644,20 +614,29 @@ public partial class MainWindow : Window
             {
                 if (!_layout.ContainsKey(d.Id))
                     _layout[d.Id] = DeviceLayout.AppendRight(_layout.Values, DeviceLayout.WidthOf(d));
-                _bubbles.Add(CreateBubble(d.Id, d.Name, _layout[d.Id].W, demo: false));
+                _bubbles.Add(CreateBubble(d.Id, d.Name, _layout[d.Id].W, demo: false, d));
             }
         }
         LayoutPreview(animate: false);
     }
 
-    private Bubble CreateBubble(string id, string name, double width, bool demo)
+    private Bubble CreateBubble(string id, string name, double width, bool demo, DeviceEntry? device = null)
     {
+        bool icons = _settings.DeviceIcons && !demo;
         var b = new Bubble { Id = id, Demo = demo, Rows = 3, Cols = (int)Math.Round(width * CellsPerUnit) };
-        var cells = new UniformGrid { Rows = b.Rows, Columns = b.Cols };
-        for (int i = 0; i < b.Rows * b.Cols; i++)
+        FrameworkElement cells;
+        if (icons)
+        {
+            var icon = DeviceIcons.Create(KindOf(id, device), device);
+            cells = icon.View;
+            b.Cells.AddRange(icon.Lights);
+            b.Spots = icon.Spots;
+        }
+        else cells = new UniformGrid { Rows = b.Rows, Columns = b.Cols };
+        for (int i = 0; cells is UniformGrid grid && i < b.Rows * b.Cols; i++)
         {
             var rect = new Rectangle { RadiusX = 2.5, RadiusY = 2.5, Margin = new Thickness(1), Fill = new SolidColorBrush(Colors.Black) };
-            cells.Children.Add(rect);
+            grid.Children.Add(rect);
             b.Cells.Add(rect);
         }
         var label = new TextBlock
@@ -676,8 +655,8 @@ public partial class MainWindow : Window
             Child = content,
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(7, 6, 7, 3),
-            Background = new SolidColorBrush(WpfColor.FromArgb(0x66, 0x0E, 0x10, 0x14)),
-            BorderBrush = new LinearGradientBrush(WpfColor.FromArgb(0x48, 255, 255, 255), WpfColor.FromArgb(0x12, 255, 255, 255), 90),
+            Background = icons ? Brushes.Transparent : new SolidColorBrush(WpfColor.FromArgb(0x66, 0x0E, 0x10, 0x14)),
+            BorderBrush = icons ? Brushes.Transparent : new LinearGradientBrush(WpfColor.FromArgb(0x48, 255, 255, 255), WpfColor.FromArgb(0x12, 255, 255, 255), 90),
             BorderThickness = new Thickness(1),
             Cursor = demo ? null : System.Windows.Input.Cursors.SizeAll,
             ToolTip = demo ? null : Tip(name),
@@ -686,7 +665,7 @@ public partial class MainWindow : Window
         for (int s = 0; s < GlowStops; s++) b.GlowBrush.GradientStops.Add(new GradientStop(Colors.Transparent, s / (GlowStops - 1.0)));
         b.Glow = new Rectangle
         {
-            Fill = b.GlowBrush, RadiusX = 12, RadiusY = 12, Opacity = 0.55, IsHitTestVisible = false,
+            Fill = b.GlowBrush, RadiusX = 12, RadiusY = 12, Opacity = icons ? 0.3 : 0.55, IsHitTestVisible = false,
             Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 20, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance },
         };
         Panel.SetZIndex(b.Glow, 0);
@@ -697,6 +676,13 @@ public partial class MainWindow : Window
         if (!demo)
         {
             b.Body.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(b, e); else BeginDrag(b, e); };
+            if (icons)
+            {
+                var hover = new SolidColorBrush(WpfColor.FromArgb(0x26, 255, 255, 255));
+                b.Body.MouseEnter += (_, _) => b.Body.BorderBrush = hover;
+                b.Body.MouseLeave += (_, _) => b.Body.BorderBrush = Brushes.Transparent;
+                b.Body.MouseRightButtonUp += (_, e) => { ShowKindPicker(b.Body, id, device); e.Handled = true; };
+            }
             b.Body.MouseMove += (_, e) => Drag(e);
             b.Body.MouseLeftButtonUp += (_, _) => EndDrag(apply: true);
             b.Body.LostMouseCapture += (_, _) => EndDrag(apply: true);
@@ -719,9 +705,11 @@ public partial class MainWindow : Window
         var places = _bubbles.Select(PlaceOf).ToList();
         var bounds = DeviceLayout.Bounds(places);
         // Vorschau wächst mit der Zahl der Reihen, damit die Blasen nicht winzig werden
-        double ch = Math.Clamp(bounds.H * MaxScale, 132, 250);
+        // Symbole dürfen größer sein als die Blasen – sonst erkennt man die Einzelheiten nicht
+        double maxScale = _settings.DeviceIcons && !_bubbles[0].Demo ? 92 : MaxScale;
+        double ch = Math.Clamp(bounds.H * Math.Min(maxScale, cw / bounds.W), 132, _settings.DeviceIcons ? 216 : 250);
         PreviewArea.Height = ch + 36;   // 36 = Rand oben/unten für die Richtungs-Beschriftung
-        _scale = Math.Min(MaxScale, Math.Min(cw / bounds.W, ch / bounds.H));
+        _scale = Math.Min(maxScale, Math.Min(cw / bounds.W, ch / bounds.H));
         _origin = new Point((cw - bounds.W * _scale) / 2 - bounds.X * _scale, (ch - bounds.H * _scale) / 2 - bounds.Y * _scale);
 
         double aspect = DeviceLayout.Aspect(bounds);
@@ -734,21 +722,16 @@ public partial class MainWindow : Window
             PlaceBubble(b, p, animate);
             b.Label.Visibility = _scale < 44 ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
 
-            b.Points = new LedPoint[b.Rows * b.Cols];
-            for (int r = 0; r < b.Rows; r++)
-            for (int c = 0; c < b.Cols; c++)
+            var spots = b.Spots ?? Enumerable.Range(0, b.Rows * b.Cols)
+                .Select(k => ((k % b.Cols + 0.5) / b.Cols, (k / b.Cols + 0.5) / b.Rows)).ToList();
+            b.Points = new LedPoint[spots.Count];
+            for (int k = 0; k < spots.Count; k++)
             {
-                double lx = (c + 0.5) / b.Cols, ly = (r + 0.5) / b.Rows;
+                var (lx, ly) = spots[k];
                 var g = DeviceLayout.Global(p, bounds, lx, ly);
-                b.Points[r * b.Cols + c] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + r * b.Cols + c, false, n, 99, none, aspect);
+                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect);
             }
-            b.GlowPoints = new LedPoint[GlowStops];
-            for (int s = 0; s < GlowStops; s++)
-            {
-                double lx = s / (GlowStops - 1.0);
-                var g = DeviceLayout.Global(p, bounds, lx, 0.5);
-                b.GlowPoints[s] = new LedPoint(g.X, g.Y, lx, 0.5, i * 1000 + 7, false, n, 99, none, aspect);
-            }
+            b.GlowOf = spots.Select(s => (int)Math.Round(s.Item1 * (GlowStops - 1))).ToArray();
         }
         DrawThreads(places);
         PlaceRingMarker();
@@ -845,8 +828,8 @@ public partial class MainWindow : Window
             {
                 CornerRadius = new CornerRadius(12),
                 BorderThickness = new Thickness(1.5),
-                BorderBrush = new SolidColorBrush(WpfColor.FromArgb(0xA0, 0x3D, 0xA9, 0xFC)),
-                Background = new SolidColorBrush(WpfColor.FromArgb(0x1C, 0x3D, 0xA9, 0xFC)),
+                BorderBrush = (Brush)FindResource("Accent99"),
+                Background = (Brush)FindResource("Accent1F"),
                 IsHitTestVisible = false,
             };
             Panel.SetZIndex(_ghost, 1);
@@ -880,22 +863,32 @@ public partial class MainWindow : Window
     private void UpdatePreview(EffectContext ctx)
     {
         // Bildschirm-Vorschau nie ganz schwarz, damit man den Effekt sieht
-        double shown = _engine.Off ? 0.12 : 0.25 + 0.75 * _engine.Brightness;
+        double shown = _engine.Off || _engine.IdleDark ? 0.12 : 0.25 + 0.75 * _engine.EffectiveBrightness;
         foreach (var b in _bubbles)
         {
             int count = Math.Min(b.Cells.Count, b.Points.Length);
+            Array.Clear(_glow);
             for (int i = 0; i < count; i++)
             {
                 var (r, g, bl) = Effects.Final(b.Points[i], ctx);
                 ((SolidColorBrush)b.Cells[i].Fill).Color = WpfColor.FromRgb(B(r * shown), B(g * shown), B(bl * shown));
+                ref var sum = ref _glow[b.GlowOf[i]];
+                sum = (sum.R + r, sum.G + g, sum.B + bl, sum.N + 1);
             }
-            for (int s = 0; s < b.GlowPoints.Length; s++)
+            // Schein = Mittel der Leuchtflächen davor; Stellen ohne Leuchtfläche nehmen die nächste
+            for (int s = 0; s < GlowStops; s++)
             {
-                var (r, g, bl) = Effects.Final(b.GlowPoints[s], ctx);
-                b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r * shown), B(g * shown), B(bl * shown));
+                int near = -1;
+                for (int d = 0; d < GlowStops && near < 0; d++)
+                    near = s - d >= 0 && _glow[s - d].N > 0 ? s - d : s + d < GlowStops && _glow[s + d].N > 0 ? s + d : -1;
+                if (near < 0) break;
+                var (r, g, bl, n) = _glow[near];
+                b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r / n * shown), B(g / n * shown), B(bl / n * shown));
             }
         }
     }
+
+    private readonly (double R, double G, double B, int N)[] _glow = new (double, double, double, int)[GlowStops];
 
     // ---------- Farben ----------
 
@@ -924,7 +917,7 @@ public partial class MainWindow : Window
 
     private void UpdateColorBoxes()
     {
-        var info = Effects.Info(_engine.Mode);
+        var info = CurrentInfo;
         var c1 = _engine.Color1; var c2 = _engine.Color2;
         Color1Box.Background = new SolidColorBrush(WpfColor.FromRgb(c1.R, c1.G, c1.B));
         Color2Box.Background = new SolidColorBrush(WpfColor.FromRgb(c2.R, c2.G, c2.B));
@@ -933,10 +926,12 @@ public partial class MainWindow : Window
         ((TextBlock)Color1Box.Content).Foreground = ReadableOn(c1);
         ((TextBlock)Color2Box.Content).Foreground = ReadableOn(c2);
 
+        var picker = info.UsesColor1 || info.UsesColor2 ? Visibility.Visible : Visibility.Collapsed;
+        ColorPickerPanel.Visibility = ColorBoxes.Visibility = picker;
         Color1Box.Opacity = info.UsesColor1 ? 1 : 0.35;
         Color2Box.Opacity = info.UsesColor2 ? 1 : 0.35;
         ColorHint.Text = !info.UsesColor1 && !info.UsesColor2
-            ? $"„{info.Name}“ wählt die Farben selbst – hier gibt es nichts einzustellen."
+            ? $"„{info.Name}“ wählt die Farben selbst."
             : info.UsesColor2 ? "Klick auf Farbe 1 oder 2, dann unten aussuchen." : "Dieser Effekt nutzt Farbe 1.";
     }
 
