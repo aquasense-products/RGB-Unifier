@@ -25,6 +25,11 @@ public sealed class LightingEngine : IDisposable
     private RGBSurface? _surface;
     private readonly List<IRGBDeviceProvider> _providers = new();
     private RoccatKoneAimo? _roccat;
+    private Gk61Keyboard? _gk61;
+    /// <summary>Angeschlossene GK61 (auch wenn sie noch nicht eingeschaltet ist).</summary>
+    public Gk61Keyboard? Gk61 => _gk61;
+    /// <summary>Vom Nutzer eingeschaltet und geprüft – vor Start() aus den Einstellungen gesetzt.</summary>
+    public bool Gk61On;
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private readonly object _orderLock = new();
@@ -227,6 +232,11 @@ public sealed class LightingEngine : IDisposable
         SetStatus(new BrandStatus("Roccat", _roccat != null, roccatStatus));
         if (_roccat != null) list.Add(_roccat);
 
+        // GK61: auch direkt per USB, aber erst nach dem Einschalten in der App (siehe MainWindow.Gk61.cs)
+        _gk61 = Gk61Keyboard.Find(out string gk61Status);
+        if (_gk61 != null && Gk61On) { _gk61.Start(); list.Add(_gk61); gk61Status = "verbunden (GK61)"; }
+        SetStatus(new BrandStatus("Skyloong", _gk61 != null && Gk61On, gk61Status));
+
         // OpenRGB: alles, was die Hersteller-Programme nicht abdecken (HyperX, Turtle Beach, NZXT, Gigabyte …)
         LoadOpenRgb(list, AddRgbNet);
 
@@ -238,6 +248,27 @@ public sealed class LightingEngine : IDisposable
         // ASUS: eigene Anbindung an Armoury Crate (Aura SDK) – Mainboard, ARGB-Lüfter, RAM, Grafikkarte.
         // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
         LoadAsus();
+    }
+
+    public bool StartGk61()
+    {
+        if (_gk61 == null || Gk61On) return false;
+        Gk61On = true;
+        _gk61.Start();
+        lock (_orderLock) _devices = _devices.Append(_gk61).ToList();
+        SetStatus(new BrandStatus("Skyloong", true, "verbunden (GK61)"));
+        DevicesReplaced?.Invoke();
+        return true;
+    }
+
+    public void StopGk61()
+    {
+        if (_gk61 == null || !Gk61On) return;
+        Gk61On = false;
+        lock (_orderLock) _devices = _devices.Where(d => d != _gk61).ToList();
+        _gk61.Dispose();
+        SetStatus(new BrandStatus("Skyloong", false, "GK61 gefunden, aber nicht eingeschaltet"));
+        DevicesReplaced?.Invoke();
     }
 
     private void Load(string brand, string app, Func<IRGBDeviceProvider> create, bool driverPresent = true)
@@ -667,6 +698,7 @@ public sealed class LightingEngine : IDisposable
             try { p.Dispose(); } catch { }
         }
         try { _roccat?.Dispose(); } catch { }
+        try { _gk61?.Dispose(); } catch { }   // zurück in den normalen Modus
         AsusAuraDevice.Release(_asusSdk);   // Licht an Armoury Crate zurückgeben
     }
 }

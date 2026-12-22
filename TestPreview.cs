@@ -26,6 +26,26 @@ public sealed class FakeDevice : DeviceEntry
     };
 }
 
+/// <summary>Erfundene GK61, die alles bestätigt.</summary>
+public sealed class FakeGk61 : IGk61Link
+{
+    public int Mode = 1, Shown;
+    private readonly Queue<byte[]> _replies = new();
+    public void Dispose() { }
+    public byte[]? Read(int timeoutMs) => _replies.TryDequeue(out var r) ? r : null;
+    public void Write(byte[] p)
+    {
+        if (p[0] == 0x0B) Mode = p[1];
+        if (p[0] == 0x1A && p[1] == 2) Shown++;
+        var r = new byte[64];
+        r[0] = p[0]; r[1] = p[1]; r[2] = 1;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(8), 656801968);
+        int crc = (int)typeof(Gk61Keyboard).GetMethod("Crc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { r })!;
+        r[6] = (byte)crc; r[7] = (byte)(crc >> 8);
+        _replies.Enqueue(r);
+    }
+}
+
 public partial class MainWindow
 {
     public static bool UiPreview;
@@ -93,6 +113,33 @@ public partial class MainWindow
         };
         // UPDATETEST_NUR=start: nur öffnen und schließen (z. B. alte Einstellungen einlesen)
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "start") steps = new() { ("start", () => { }) };
+        // UPDATETEST_NUR=gk61: Einschalten mit erfundener GK61 – einmal ablaufen lassen, einmal bestätigen (ca. 20 s)
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "gk61")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            var kb = new FakeGk61();
+            Gk61TestWindow.Seconds = 8;
+            var log = new List<string>();
+            Gk61TestWindow? Test() => Application.Current.Windows.OfType<Gk61TestWindow>().FirstOrDefault();
+            void Log(string what) { log.Add($"{what}: an {w._engine.Gk61On}, gemerkt {w._settings.Gk61On}, Modus {kb.Mode}, Bilder {kb.Shown > 0}, in Liste {w._engine.Devices.Contains(w._engine.Gk61!)}, Fenster {Test() != null}"); File.WriteAllLines(Path.Combine(dir, "gk61.txt"), log); }
+            void Paint() { foreach (var d in w._engine.Devices) { for (int n = 0; n < d.LedCount; n++) d.SetColor(n, 0, 120, 255); d.Flush(); } }
+            typeof(LightingEngine).GetField("_gk61", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(w._engine, Gk61Keyboard.Find(() => kb, out _));
+            steps = new()
+            {
+                ("gk1-zeile", () => { w.ShowStatuses(false); Log("vorher"); }),
+                ("gk2-an", () => w.Dispatcher.BeginInvoke(w.TryGk61)),
+                ("gk3-farben", Paint),
+                ("gk4-fenster", () => { Log("Tipp-Test offen"); SavePng((Visual)Test()!.Content, 454, (int)((FrameworkElement)Test()!.Content).ActualHeight + 40, Path.Combine(dir, "gk-fenster.png")); }),
+            };
+            for (int s = 0; s < 6; s++) steps.Add(("warten", () => { }));
+            steps.Add(("gk5-abgelaufen", () => Log("nach Ablauf")));
+            steps.Add(("gk6-nochmal", () => { kb.Shown = 0; w.Dispatcher.BeginInvoke(w.TryGk61); }));
+            steps.Add(("gk7-farben", Paint));
+            steps.Add(("warten", () => { }));
+            steps.Add(("gk8-behalten", () => ((System.Windows.Controls.StackPanel)((System.Windows.Controls.StackPanel)Test()!.Content).Children[^1]).Children[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+            steps.Add(("gk9-an", () => Log("bestätigt")));
+            steps.Add(("gk10-ende", () => { w._engine.Dispose(); Log("App beendet"); }));
+        }
         int i = 0;
         // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch
         var only = (Environment.GetEnvironmentVariable("UPDATETEST_NUR") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);

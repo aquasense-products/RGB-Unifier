@@ -99,6 +99,7 @@ public partial class MainWindow : Window
 #if UPDATETEST
             if (UiPreview) return;   // Bilder der Oberfläche: kein Licht, keine Geräte
 #endif
+            _engine.Gk61On = _settings.Gk61On;
             await Task.Run(_engine.Start);
             ApplyDeviceSettings();
             ShowStatuses(connecting: false);
@@ -127,7 +128,10 @@ public partial class MainWindow : Window
         foreach (var s in _engine.Statuses.Where(s => s.Connected))
             BrandList.Children.Add(StatusLine($"{s.Brand}: {s.Text}", true, null));
 
-        var missing = _engine.Statuses.Where(s => !s.Connected).ToList();
+        bool gk61Waiting = _engine.Gk61 != null && !_engine.Gk61On;
+        if (gk61Waiting) BrandList.Children.Add(Gk61Line());
+
+        var missing = _engine.Statuses.Where(s => !s.Connected && !(gk61Waiting && s.Brand == "Skyloong")).ToList();
         if (missing.Count > 0)
         {
             string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + "\n\nKlicken: Anleitungen öffnen";

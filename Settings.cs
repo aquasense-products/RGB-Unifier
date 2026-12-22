@@ -59,6 +59,9 @@ public sealed class Settings
     public MusicSource MusicSource { get; set; } = MusicSource.NoCalls;
     public bool AutoUpdateCheck { get; set; } = true;
 
+    /// <summary>GK61: eingeschaltet und mit dem Tipp-Test bestätigt (seit 1.7.1).</summary>
+    public bool Gk61On { get; set; }
+
     // Ruhemodus
     public bool IdleOn { get; set; }
     public int IdleMinutes { get; set; } = 5;

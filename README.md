@@ -3,7 +3,7 @@
 Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – statt vieler Hersteller-Programme.
 
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
-  Novation, Roccat Kone Aimo 16K (direkt per USB) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
+  Novation, Roccat Kone Aimo 16K und Skyloong GK61/SK61 mit Kabel (beide direkt per USB, GK61 neu und noch wenig getestet) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
 - **42 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
 - **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
 - **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
@@ -37,3 +37,4 @@ dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:Ena
 die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
 
 Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio.
+Das USB-Protokoll der GK61 stammt aus dem Projekt [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT).

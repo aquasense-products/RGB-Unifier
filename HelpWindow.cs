@@ -115,6 +115,19 @@ public sealed class HelpWindow : Window
             Array.Empty<(string, string)>(),
             "Andere Roccat-Modelle gehen evtl. über OpenRGB."),
 
+        new("gk61", "Skyloong GK61", new[] { "Skyloong" },
+            "Die GK61 (und SK61) mit Kabel steuert RGB Unifier direkt per USB – ohne das GK6X-Programm. Die Unterstützung ist neu.",
+            new[]
+            {
+                "Tastatur per USB-Kabel anschließen.",
+                "Das GK6X-Programm schließen (auch im Infobereich unten rechts) – sonst streiten sich beide um die Tastatur.",
+                "RGB Unifier beenden und neu starten.",
+                "Links unter „Geräte“ auf „GK61 gefunden – hier einschalten“ klicken, kurz tippen und mit der Maus bestätigen.",
+                "Tippt die Tastatur danach nicht mehr richtig: GK61 in der Geräteliste ausschalten oder das Kabel kurz abziehen.",
+            },
+            Array.Empty<(string, string)>(),
+            "Eigene Tastenbelegungen aus dem GK6X-Programm gelten nicht, solange RGB Unifier die Tastatur steuert. In der Tastatur wird nichts gespeichert. GK61 Pro und GK61 HE gehen nicht. Klappt es nicht: bitte einen Fehlerbericht schicken."),
+
         new("probleme", "Wenn etwas nicht geht", Array.Empty<string>(),
             "So findest du schnell heraus, woran es liegt.",
             new[]

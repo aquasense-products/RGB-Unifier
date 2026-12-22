@@ -61,7 +61,7 @@ public static class DiagnosticReport
     {
         "iCUE", "lghub", "lghub_agent", "lghub_system_tray", "Razer Synapse 3", "RazerCentralService", "Razer Synapse Service",
         "SteelSeriesGG", "SteelSeriesEngine", "SteelSeriesGGClient", "SteelSeriesPrism", "OpenRGB", "SignalRgb", "SignalRgbLauncher",
-        "ArmouryCrate", "LightingService", "MysticLight", "Wootility", "Swarm", "ROCCAT_Swarm", "Artemis.UI.Windows", "Aurora", "NZXT CAM",
+        "ArmouryCrate", "LightingService", "MysticLight", "Wootility", "Swarm", "ROCCAT_Swarm", "Artemis.UI.Windows", "Aurora", "NZXT CAM", "GK6XPlus Driver", "GK6X", "GK6+",
     };
 
     public static string Write(LightingEngine engine, Settings settings, string? folder = null)
@@ -94,6 +94,13 @@ public static class DiagnosticReport
                 L($"      LEDs: {string.Join(", ", d.LedIds.Take(24).Select(i => i.ToString().Replace("Keyboard_", "")))}{(d.LedIds.Length > 24 ? $" … (+{d.LedIds.Length - 24})" : "")}");
         }
         L();
+
+        if (engine.Gk61 is { } gk61)
+        {
+            L("GK61");
+            L($"  Modell: {gk61.Model}   eingeschaltet: {engine.Gk61On}   Echtzeit-Modus: {gk61.Live}   Problem: {gk61.Problem ?? "keins"}");
+            L();
+        }
 
         L("ZEICHNEN");
         L($"  {engine.Stats}");
