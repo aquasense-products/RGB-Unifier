@@ -318,6 +318,8 @@ public sealed class ProcessLoopback : IDisposable
 public sealed class AudioMeter : IDisposable
 {
     private const int FftSize = 1024, Bands = 16;
+    // Unter Silent (etwa -80 dB) hört niemand etwas, das ist nur Grundrauschen; ab Audible zählt der Ton voll.
+    private const double Silent = 3e-5, Audible = 1e-4;
 
     /// <summary>Eine Tonquelle: sammelt Werte und merkt sich ihre letzte Zerlegung.</summary>
     private sealed class Input
@@ -414,10 +416,11 @@ public sealed class AudioMeter : IDisposable
     private void Analyse(Input input, int sampleRate)
     {
         var data = new NAudio.Dsp.Complex[FftSize];
+        double mean = input.Window.Average();   // manche (virtuellen) Tongeräte liefern einen festen Versatz – der sähe wie Bass aus
         for (int i = 0; i < FftSize; i++)
         {
             double hann = 0.5 * (1 - Math.Cos(2 * Math.PI * i / (FftSize - 1)));
-            data[i].X = (float)(input.Window[i] * hann);
+            data[i].X = (float)((input.Window[i] - mean) * hann);
         }
         NAudio.Dsp.FastFourierTransform.FFT(true, 10, data);   // 2^10 = 1024
 
@@ -445,11 +448,13 @@ public sealed class AudioMeter : IDisposable
                 for (int b = 0; b < Bands; b++) total[b] += other.Raw[b];
             }
             double max = total.Max();
-            if (max > 1e-6) _lastData = now;
-            _peak = Math.Max(1e-5, Math.Max(max, _peak * 0.995));   // automatische Lautstärke-Anpassung
+            if (max > Silent) _lastData = now;
+            // automatische Lautstärke-Anpassung – aber nicht so weit, dass sie Rauschen zu vollem Bass aufdreht
+            _peak = Math.Max(Audible, Math.Max(max, _peak * 0.995));
+            double gate = Math.Clamp((max - Silent) / (Audible - Silent), 0, 1);
             for (int b = 0; b < Bands; b++)
             {
-                double v = Math.Pow(Math.Clamp(total[b] / _peak, 0, 1), 0.7);
+                double v = gate * Math.Pow(Math.Clamp(total[b] / _peak, 0, 1), 0.7);
                 _levels[b] = v > _levels[b] ? v : _levels[b] * 0.85 + v * 0.15;   // schnell hoch, langsam runter
             }
         }

@@ -245,7 +245,7 @@ public static partial class Loc
         ["Farborgel"] = "Color organ",
         ["Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist."] = "Every pitch has its own color and lights up when it can be heard.",
         ["Wärmebild"] = "Heat map",
-        ["Tasten werden heiß, je öfter du sie drückst, und kühlen langsam ab. Nichts wird gespeichert."] = "Keys heat up the more often you press them and slowly cool down. Nothing is stored.",
+        ["Oft Gedrücktes wird heiß, auch an der Maus. Andere Geräte glühen mit. Nichts wird gespeichert."] = "What you press often heats up, mouse included. Other devices glow along. Nothing is stored.",
         ["CPU-Auslastung"] = "CPU load",
         ["Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll."] = "Shows how hard the processor is working: green = quiet, red = full load.",
         ["Eigener Effekt"] = "Custom effect",

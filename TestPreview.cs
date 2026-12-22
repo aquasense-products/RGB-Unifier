@@ -159,6 +159,14 @@ public partial class MainWindow
             ("03f-musik-wieder", () => { w._engine.Devices.First(d => d.Id == "hs").Enabled = true; w.DeviceToggled(); }),
             ("03g-basspuls-jedes", () => { w._tiles["BassPulse"].IsChecked = true; w.MusicEach.IsChecked = true; }),
             ("03h-anderer-effekt", () => { w.MusicOne.IsChecked = true; w._tiles["RainbowWave"].IsChecked = true; }),
+            ("03i-waerme", () =>
+            {
+                w._tiles["Heatmap"].IsChecked = true;
+                var add = typeof(LightingEngine).GetMethod("AddKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                double now = w._engine.RealTime;
+                for (int n = 0; n < 60; n++) add.Invoke(w._engine, new object[] { new KeyPress(0.08 + 0.02 * (n % 4), 0.5, now, null, -1) });
+                for (int n = 0; n < 15; n++) add.Invoke(w._engine, new object[] { new KeyPress(0, 0, now, null, -1) { Click = (0.25, 0.2) } });
+            }),
             ("04-editor", () => w.NewCustom()),
             ("05-eigene", () => { w.CloseEditor(); w.CatOwn.IsChecked = true; }),
             ("06-klassisch", () => { w.CatAll.IsChecked = true; w._settings.DeviceIcons = false; w.RebuildPreview(); }),
@@ -391,7 +399,8 @@ public partial class MainWindow
             using var meter = new AudioMeter(source);
             double max = 0;
             for (int i = 0; i < 60; i++) { Thread.Sleep(50); max = Math.Max(max, Enumerable.Range(0, 16).Max(b => meter.Band(b / 15.0))); }
-            lines.Add($"{source}: Spitze {max:0.00}, Fehler: {meter.Error ?? "keiner"}");
+            double peak = (double)typeof(AudioMeter).GetField("_peak", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(meter)!;
+            lines.Add($"{source}: Spitze {max:0.00}, Pegel {20 * Math.Log10(peak * 4):0} dB, Fehler: {meter.Error ?? "keiner"}");
         }
         lines.AddRange(DiagLog.Lines());
         File.WriteAllLines(file, lines);

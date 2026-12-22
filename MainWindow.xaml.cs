@@ -781,7 +781,7 @@ public partial class MainWindow : Window
             {
                 var (lx, ly) = spots[k];
                 var g = DeviceLayout.Global(p, bounds, lx, ly);
-                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, p.H / p.W);
+                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, p.H / p.W, b.Device?.Heat ?? HeatKind.Keys);
             }
             b.GlowOf = spots.Select(s => (int)Math.Round(s.Item1 * (GlowStops - 1))).ToArray();
         }

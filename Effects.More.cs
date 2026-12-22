@@ -367,11 +367,23 @@ public static partial class Effects
                 {
                     double age = c.RealTime - k.Time;
                     if (age < 0 || age > KeyPress.HeatSeconds) continue;
+                    double cooled = 1 - age / KeyPress.HeatSeconds;
+                    if (k.Click is { } spot)
+                    {
+                        // Klick: heizt nur die Maus, um die gedrückte Taste herum am meisten
+                        if (p.Heat != HeatKind.Clicks) continue;
+                        double dx = p.LX - spot.X, dy = p.LY - spot.Y;
+                        heat += (0.12 + 0.88 * Bell(Math.Sqrt(dx * dx + dy * dy), 0.4)) * cooled * 0.16;
+                        continue;
+                    }
+                    if (p.Heat != HeatKind.Keys) continue;
                     double d = Dist(p, k.GX, k.GY);
                     if (d > 0.12) continue;
-                    heat += Bell(d, 0.03) * (1 - age / KeyPress.HeatSeconds) * 0.42;
+                    heat += Bell(d, 0.03) * cooled * 0.42;
                 }
                 heat = 1 - Math.Exp(-heat * 1.3);
+                // Headset, Mauspad, Leisten …: glühen mit, je mehr insgesamt getippt und geklickt wird
+                if (p.Heat == HeatKind.Everything) heat = Math.Clamp(c.TotalHeat * (0.85 + 0.3 * Noise(p.LX * 3, p.LY * 3, c.RealTime * 0.3)), 0, 1);
                 // Wärmebild-Farben: Nachtblau → Violett → Rot → Gelb
                 return heat < 0.3 ? MixRaw((0, 6, 40), (90, 0, 150), heat / 0.3)
                      : heat < 0.6 ? MixRaw((90, 0, 150), (255, 40, 0), (heat - 0.3) / 0.3)

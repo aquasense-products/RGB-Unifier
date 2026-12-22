@@ -19,7 +19,10 @@ public sealed record EffectInfo(LightMode Mode, string Name, string Icon, Effect
 
 /// <summary>Eine LED zum Berechnen: GX/GY = Position im gesamten Aufbau, LX/LY = Position im eigenen Gerät.</summary>
 public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false,
-                                       string Device = "", double OwnAspect = 0);
+                                       string Device = "", double OwnAspect = 0, HeatKind Heat = HeatKind.Keys);
+
+/// <summary>Wärmebild: Tastatur = jede Taste einzeln, Maus = ihre eigenen Tasten, alles andere = wie viel insgesamt gedrückt wird.</summary>
+public enum HeatKind { Keys, Clicks, Everything }
 
 /// <summary>Musik-Effekte: ein großes Bild über alle Geräte, auf jedem Gerät das ganze Bild oder nur auf einem.</summary>
 public enum MusicSpread { Across, Each, One }
@@ -42,6 +45,9 @@ public sealed class EffectContext
     public AudioMeter? Audio;
     public CpuMeter? Cpu;
     public IReadOnlyList<KeyPress> Keys = Array.Empty<KeyPress>();
+    private double? _totalHeat;
+    /// <summary>Wärmebild: 0…1, wie viel zuletzt getippt und geklickt wurde (einmal je Bild berechnet).</summary>
+    public double TotalHeat => _totalHeat ??= 1 - Math.Exp(-0.03 * Keys.Sum(k => Math.Clamp(1 - (RealTime - k.Time) / KeyPress.HeatSeconds, 0, 1)));
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
     public double CX = 0.5, CY = 0.5;           // Mittelpunkt des Effekts (0…1 im ganzen Aufbau)
@@ -66,6 +72,9 @@ public sealed class EffectContext
 
 public readonly record struct KeyPress(double GX, double GY, double Time, DeviceEntry? Device, int Led)
 {
+    /// <summary>Mausklick statt Taste: Stelle auf der Maus (0…1).</summary>
+    public (double X, double Y)? Click { get; init; }
+
     /// <summary>So lange wärmt ein Tastendruck im Wärmebild nach.</summary>
     public const double HeatSeconds = 18;
 }
@@ -116,7 +125,7 @@ public static partial class Effects
         new(LightMode.Music, Loc.T("Musik"), "\uE8D6", EffectCategory.Reactive, Loc.T("Säulen für Bass, Mitten und Höhen. Rechts wählst du, welche Programme zählen."), true, true, UsesSpeed: false),
         new(LightMode.BassPulse, Loc.T("Bass-Welle"), "\uE93E", EffectCategory.Reactive, Loc.T("Der Bass drückt einen Lichtkreis vom Mittelpunkt nach außen."), true, true, UsesSpeed: false, UsesCenter: true),
         new(LightMode.Spectrum, Loc.T("Farborgel"), "\uE9E9", EffectCategory.Reactive, Loc.T("Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist."), UsesSpeed: false),
-        new(LightMode.Heatmap, Loc.T("Wärmebild"), "\uE9CA", EffectCategory.Reactive, Loc.T("Tasten werden heiß, je öfter du sie drückst, und kühlen langsam ab. Nichts wird gespeichert."), UsesSpeed: false),
+        new(LightMode.Heatmap, Loc.T("Wärmebild"), "\uE9CA", EffectCategory.Reactive, Loc.T("Oft Gedrücktes wird heiß, auch an der Maus. Andere Geräte glühen mit. Nichts wird gespeichert."), UsesSpeed: false),
         new(LightMode.CpuLoad, Loc.T("CPU-Auslastung"), "\uE9D9", EffectCategory.Reactive, Loc.T("Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll."), UsesSpeed: false),
     };
 
@@ -453,6 +462,7 @@ public static partial class Effects
         double light = 0, now = c.RealTime;
         foreach (var k in c.Keys)
         {
+            if (k.Click != null) continue;
             double age = now - k.Time;
             if (age < 0 || age > 1.6) continue;
             double fade = 1 - age / 1.6;

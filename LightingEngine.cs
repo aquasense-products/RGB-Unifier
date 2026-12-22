@@ -449,7 +449,7 @@ public sealed class LightingEngine : IDisposable
             _keys.Add(k);
             bool heat = EffectiveMode == LightMode.Heatmap;   // das Wärmebild braucht die Tasten länger
             _keys.RemoveAll(x => k.Time - x.Time > (heat ? KeyPress.HeatSeconds : 2));
-            if (_keys.Count > (heat ? 160 : 40)) _keys.RemoveAt(0);
+            if (_keys.Count > (heat ? 240 : 40)) _keys.RemoveAt(0);
         }
     }
 
@@ -570,6 +570,7 @@ public sealed class LightingEngine : IDisposable
             }
             UpdateSources();
             UpdateHighlight();
+            UpdateClicks();
             try { RenderFrame(); }
             catch (Exception ex) { DiagLog.Add("Zeichnen", ex); /* Gerät kurz weg (z. B. abgesteckt) – nächster Durchlauf versucht es wieder */ }
         }
@@ -603,6 +604,25 @@ public sealed class LightingEngine : IDisposable
         }
         catch { _highlight = null; }
     }
+
+    // Maustasten: Windows-Kennung und ungefähre Stelle auf der Maus (links, rechts, Mausrad, Daumentasten)
+    private static readonly (int Key, double X, double Y)[] MouseButtons = { (1, 0.25, 0.2), (2, 0.75, 0.2), (4, 0.5, 0.25), (5, 0.05, 0.6), (6, 0.05, 0.4) };
+    private bool _clicksReady;
+
+    /// <summary>
+    /// Mausklicks fürs Wärmebild. Nur abgefragt, solange der Effekt läuft, und ohne sich in die Maus einzuklinken –
+    /// so kann der Zeiger nicht ruckeln. Es zählt nur, welche Maustaste es war, nicht wohin geklickt wurde.
+    /// </summary>
+    private void UpdateClicks()
+    {
+        if (EffectiveMode != LightMode.Heatmap) { _clicksReady = false; return; }
+        foreach (var (key, x, y) in MouseButtons)
+            if ((GetAsyncKeyState(key) & 1) != 0 && _clicksReady)   // seit dem letzten Bild gedrückt
+                AddKey(new KeyPress(0, 0, RealTime, null, -1) { Click = (x, y) });
+        _clicksReady = true;   // beim ersten Mal nur alte Klicks verwerfen
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
     /// <summary>Für die Vorschau in der App: dieselben Zutaten wie für die echten Geräte.</summary>
     public EffectContext Context()
@@ -689,7 +709,7 @@ public sealed class LightingEngine : IDisposable
                 var p = new LedPoint(pos.X, pos.Y, entry.LedX[i], entry.LedY[i],
                                      index * 1000 + i, flat, n, entry.LedCount,
                                      i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
-                                     entry.Id, places[entry].H / places[entry].W);
+                                     entry.Id, places[entry].H / places[entry].W, entry.Heat);
                 var (r, g, b) = Effects.Final(p, ctx);
                 entry.SetColor(i, ToByte(r * level), ToByte(g * level), ToByte(b * level));
             }

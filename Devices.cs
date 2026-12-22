@@ -21,6 +21,9 @@ public abstract class DeviceEntry
     /// <summary>Für den Fehlerbericht: Gerätetyp laut Hersteller und woher die LED-Positionen kommen.</summary>
     public string TypeName { get; init; } = "";
     public string PositionSource { get; init; } = "vom Hersteller";
+    /// <summary>Womit sich das Gerät im Wärmebild aufheizt.</summary>
+    public HeatKind Heat => IsKeyboard ? HeatKind.Keys
+        : TypeName.StartsWith("Mouse") && !TypeName.StartsWith("Mousepad") ? HeatKind.Clicks : HeatKind.Everything;
     /// <summary>Welche Taste jede LED ist (nur bei Geräten über RGB.NET bekannt, sonst leer).</summary>
     public LedId[] LedIds { get; init; } = Array.Empty<LedId>();
     public int LedCount => LedX.Length;
