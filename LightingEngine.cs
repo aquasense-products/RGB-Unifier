@@ -670,6 +670,7 @@ public sealed class LightingEngine : IDisposable
         var (places, bounds) = ActivePlaces(active);
         double aspect = DeviceLayout.Aspect(bounds);
         var ctx = Context();
+        ctx.ForLeds = true;
         double brightness = Off || Dark || IdleDark ? 0 : Math.Clamp(EffectiveBrightness, 0, 1);
         if (IsNight) brightness = Math.Min(brightness, NightBrightness);
         if (ctx.Ringing || ctx.TestT >= 0) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"

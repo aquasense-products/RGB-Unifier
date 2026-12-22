@@ -444,6 +444,23 @@ public partial class MainWindow
         FeedbackBox.Focus();
     }
 
+    // Inhalt des Fehlercodes: bleibt bis zum Abschicken gleich, damit „Inhalt ansehen“ genau das zeigt, was mitgeht
+    private string? _feedbackReport;
+    private string FeedbackReport() => _feedbackReport ??= DiagnosticReport.Build(_engine, _settings, forPublic: true);
+
+    private void FeedbackBug_Changed(object sender, RoutedEventArgs e)
+    {
+        if (FeedbackReportRow != null) FeedbackReportRow.Visibility = FeedbackBug.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void FeedbackReport_Click(object sender, RoutedEventArgs e) => _feedbackReport = null;   // frisch angehakt = frischer Stand
+
+    private void FeedbackReportShow_Click(object sender, RoutedEventArgs e)
+    {
+        try { new ErrorCodeWindow(FeedbackReport()) { Owner = this }.ShowDialog(); }
+        catch (Exception ex) { FeedbackStatus.Text = Loc.T("Fehlercode ging nicht: ") + ex.Message; }
+    }
+
     private (string Title, string Body)? FeedbackText()
     {
         string text = FeedbackBox.Text.Trim();
@@ -455,6 +472,16 @@ public partial class MainWindow
             var devices = _engine.Devices.Select(d => $"{d.Manufacturer} {d.Name}").Distinct().ToList();
             text += $"\n\n---\nRGB Unifier {Installer.Version}, Windows {Environment.OSVersion.Version.Build}"
                   + (devices.Count > 0 ? Loc.T("\nGeräte: ") + string.Join(", ", devices) : "");
+        }
+        if (FeedbackBug.IsChecked == true && FeedbackReportCheck.IsChecked == true)
+        {
+            try { text += $"\n\n{Loc.T("Fehlercode:")}\n```\n{ErrorCode.Create(FeedbackReport())}\n```"; }
+            catch (Exception ex)
+            {
+                DiagLog.Add("Fehlercode", ex);
+                FeedbackStatus.Text = Loc.T("Fehlercode ging nicht: ") + ex.Message;
+                return null;
+            }
         }
         return (title, text);
     }
@@ -472,6 +499,7 @@ public partial class MainWindow
                 url = GitHubProject.FeedbackUrl(title, Loc.T("(Text ist kopiert: hier mit Strg+V einfügen)"));
             }
             GitHubProject.Open(url);
+            _feedbackReport = null;
             FeedbackStatus.Text = tooLong
                 ? Loc.T("GitHub ist im Browser offen. Dein Text war zu lang für den Link und ist kopiert: dort mit Strg+V einfügen und auf „Create“ klicken.")
                 : Loc.T("GitHub ist im Browser offen. Dort auf „Create“ klicken, dann ist dein Feedback da.");

@@ -28,6 +28,7 @@ Starten → „Installieren“. Ab Version 1.7 meldet die App neue Versionen sel
 
 In der App unter „Einstellungen“ → „Feedback“ oder hier unter [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (Titel beginnt mit `[Feedback]`).
 Die Einträge sind öffentlich, zum Abschicken braucht man ein GitHub-Konto.
+Bei „Problem“ lässt sich ein Fehlercode (`RGBF1-…`) mitschicken: der Fehlerbericht ohne Namen, Ordner und Adressen. Lesen: Code kopieren und `tools/Fehlercode-lesen.ps1` starten.
 
 ## Selbst bauen
 

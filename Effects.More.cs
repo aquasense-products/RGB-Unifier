@@ -13,7 +13,7 @@ public static partial class Effects
 
     /// <summary>
     /// Polarlicht: zwei Vorhänge mit gewelltem, scharfem Saum. Über dem Saum strahlt es hellgrün, nach oben läuft es
-    /// über Türkis in Violett aus. Feine senkrechte Strahlen wandern im Vorhang, dazwischen bleibt Nachthimmel.
+    /// über Türkis in kräftiges Violett und Magenta aus. Feine senkrechte Strahlen wandern im Vorhang, dazwischen bleibt Nachthimmel.
     /// </summary>
     private static (double R, double G, double B) AuroraColor(in LedPoint p, double t)
     {
@@ -27,7 +27,7 @@ public static partial class Effects
             double fold = x + 0.55 * Math.Sin(x * 1.3 + t * 0.35) + 0.25 * Math.Sin(x * 3.1 - t * 0.5);
             double edge = 0.80 - 0.18 * k + 0.16 * Math.Sin(fold * 1.1 + t * 0.22);          // Höhe des Saums (1 = unten)
             double above = edge - y;                                                        // > 0: über dem Saum
-            double body = above < 0 ? Bell(above, 0.10) : Math.Exp(-above * (k == 0 ? 1.7 : 2.3));
+            double body = above < 0 ? Bell(above, 0.10) : Math.Exp(-above * (k == 0 ? 0.75 : 1.3));
 
             double rays = 0.45 + 0.55 * Noise(fold * 5.5, t * 0.55, 20 + k * 7);
             double patches = Smooth(0.28, 0.72, Noise(x * 0.75 + drift, t * 0.09, 4 + k * 9)); // helle und dunkle Abschnitte
@@ -35,14 +35,106 @@ public static partial class Effects
             double light = body * rays * (0.12 + 0.88 * patches) * shimmer * (k == 0 ? 1.25 : 0.85);
 
             // Farbe nach Höhe über dem Saum; auf flachen Geräten übernimmt das langsames Rauschen
-            double h = p.Flat ? Noise(x * 0.9, t * 0.12, 31) : Math.Clamp(above / 0.75, 0, 1);
+            double h = p.Flat ? Noise(x * 0.9, t * 0.12, 31) : Math.Clamp(above / 0.62, 0, 1);
             h = Math.Clamp(h + 0.22 * (Noise(x * 0.8, t * 0.07, 50 + k) - 0.5), 0, 1);
-            var col = h < 0.35 ? MixRaw((70, 255, 110), (0, 235, 150), h / 0.35)
-                    : h < 0.65 ? MixRaw((0, 235, 150), (40, 130, 255), (h - 0.35) / 0.3)
-                    : MixRaw((40, 130, 255), (190, 40, 255), (h - 0.65) / 0.35);
+            // Rot liegt im Violett früh und hoch an: LEDs zeigen sonst nur Blau
+            var col = h < 0.30 ? MixRaw((60, 255, 90), (0, 225, 150), h / 0.30)
+                    : h < 0.48 ? MixRaw((0, 225, 150), (70, 80, 255), (h - 0.30) / 0.18)
+                    : h < 0.68 ? MixRaw((70, 80, 255), (175, 25, 255), (h - 0.48) / 0.20)
+                    : MixRaw((175, 25, 255), (235, 20, 215), (h - 0.68) / 0.32);
             sum = Add(sum, Scale(col, light));
         }
         return sum;
+    }
+
+    /// <summary>
+    /// Gewitter: dunkle Wolken, aus denen einzelne gezackte Blitze einschlagen. Jeder Blitz ist nur etwa eine Taste breit und
+    /// schießt von oben nach unten; der Rest bleibt dunkel. Jedes Gerät hat eigene Blitze, damit man sie überall erkennt.
+    /// </summary>
+    private static (double R, double G, double B) ThunderColor(in LedPoint p, double t)
+    {
+        double y = Y(p), cloud = Noise(p.GX * 3 + t * 0.12, y * 1.5, t * 0.15);
+        (double R, double G, double B) color = MixRaw((2, 3, 14), (20, 22, 62), cloud * cloud);
+        int device = p.Device == "" ? 0 : p.Device.GetHashCode() & 0xFFFF;
+        // je weniger LEDs ein Gerät hat, desto breiter der Blitz – sonst schlüge er zwischen den LEDs ein
+        double width = p.Flat ? Math.Max(0.05, 0.6 / Math.Max(1, p.LedsInDevice)) : Math.Max(0.030, 0.27 / Math.Sqrt(Math.Max(1, p.LedsInDevice)));
+
+        for (int lane = 0; lane < 2; lane++)   // zwei Folgen mit eigenem Takt, dadurch ab und zu zwei Blitze zugleich
+        {
+            double period = lane == 0 ? 2.3 : 3.7, slot = t / period + Hash(device * 3 + lane * 17);
+            int n = (int)Math.Floor(slot), seed = device * 131 + n * 977 + lane * 50021;
+            double age = (slot - n) * period - Hash(seed) * (period - 1.3);
+            if (age < 0 || age > 1.2) continue;
+
+            double power = StrikePower(age), x0 = 0.12 + 0.76 * Hash(seed + 1);
+            double main, branch = 0;
+            if (p.Flat) main = Math.Abs(p.LX - x0);
+            else
+            {
+                main = BoltDistance(p, seed, x0, 0, BoltNodes, age / 0.10);
+                // ein bis zwei kurze Äste, die schräg nach außen abzweigen
+                int branches = 1 + (Hash(seed + 2) > 0.5 ? 1 : 0);
+                double near = 9;
+                for (int b = 0; b < branches; b++)
+                {
+                    int from = 1 + b * 2;
+                    double side = (Hash(seed + 3) > 0.5 ? 1 : -1) * (b == 0 ? 1 : -1);
+                    near = Math.Min(near, BranchDistance(p, seed, x0, from, side, age / 0.10));
+                }
+                branch = Smooth(width * 1.25, width * 0.6, near) * power * Math.Exp(-age * 2.5) * 0.55;
+            }
+            double bolt = Smooth(width * 1.25, width * 0.6, main) * power;
+            double glow = Bell(main, width * 2.4) * power * 0.25;   // schwacher Schein direkt am Blitz
+            color = Add(color, Scale((70d, 80d, 255d), glow));
+            color = MixRaw(color, (120, 130, 255), branch);
+            color = MixRaw(color, (235, 240, 255), bolt);
+        }
+        return color;
+    }
+
+    /// <summary>Helligkeit eines Blitzes: Einschlag, kurzes Absacken, zweiter Stoß, Nachglühen (höchstens zwei Stöße – kein Stroboskop).</summary>
+    private static double StrikePower(double age) =>
+        age < 0.20 ? 1 : age < 0.30 ? 0.35 : age < 0.38 ? 1 : Math.Exp(-(age - 0.38) * 5);
+
+    private const int BoltNodes = 6;
+
+    /// <summary>Knickpunkt eines Blitzes: Höhe gleichmäßig von oben nach unten, seitlich im Zickzack.</summary>
+    private static (double X, double Y) BoltNode(int seed, double x0, int i)
+    {
+        double zig = (i % 2 == 0 ? 1 : -1) * (0.025 + 0.05 * Hash(seed + 20 + i)), lean = (Hash(seed + 4) - 0.5) * 0.3;
+        double f = i / (double)BoltNodes;
+        return (x0 + zig + lean * f, -0.05 + 1.1 * f);
+    }
+
+    /// <summary>Abstand zum Hauptblitz (Einheit: Gerätebreite), soweit er schon herabgeschossen ist (front: 0 = oben, 1 = unten).</summary>
+    private static double BoltDistance(in LedPoint p, int seed, double x0, int from, int to, double front)
+    {
+        double best = 9;
+        var a = BoltNode(seed, x0, from);
+        for (int i = from + 1; i <= to; i++)
+        {
+            var b = BoltNode(seed, x0, i);
+            if (a.Y <= front) best = Math.Min(best, SegmentDistance(p, a, b));
+            a = b;
+        }
+        return best;
+    }
+
+    private static double BranchDistance(in LedPoint p, int seed, double x0, int from, double side, double front)
+    {
+        var a = BoltNode(seed, x0, from);
+        var b = (X: a.X + side * (0.07 + 0.04 * Hash(seed + 40 + from)), Y: a.Y + 0.17);
+        var c = (X: b.X + side * (0.03 + 0.06 * Hash(seed + 50 + from)), Y: b.Y + 0.20);
+        return a.Y > front ? 9 : b.Y > front ? SegmentDistance(p, a, b) : Math.Min(SegmentDistance(p, a, b), SegmentDistance(p, b, c));
+    }
+
+    private static double SegmentDistance(in LedPoint p, (double X, double Y) a, (double X, double Y) b)
+    {
+        double asp = p.OwnAspect > 0 ? p.OwnAspect : 0.33;
+        double dx = b.X - a.X, dy = (b.Y - a.Y) * asp, px = p.LX - a.X, py = (p.LY - a.Y) * asp;
+        double f = Math.Clamp((px * dx + py * dy) / Math.Max(1e-9, dx * dx + dy * dy), 0, 1);
+        px -= dx * f; py -= dy * f;
+        return Math.Sqrt(px * px + py * py);
     }
 
     private static (double R, double G, double B) MoreEffects(in LedPoint p, EffectContext c)
@@ -209,20 +301,7 @@ public static partial class Effects
             }
 
             case LightMode.Thunder:
-            {
-                double cloud = Noise(p.GX * 3 + t * 0.12, y * 1.5, t * 0.15);
-                (double R, double G, double B) sky = MixRaw((3, 5, 18), (34, 40, 78), cloud * cloud);
-                double slot = t / 3.4;
-                int n = (int)Math.Floor(slot);
-                double age = (slot - n) * 3.4 - Hash(n * 7) * 1.6;
-                if (age < 0 || age > 1.2) return sky;
-                // höchstens zwei Lichtstöße je Blitz – hell, aber kein Stroboskop
-                double glow = Math.Exp(-age * 5) + (age > 0.38 ? 0.6 * Math.Exp(-(age - 0.38) * 4) : 0);
-                double x0 = 0.1 + 0.8 * Hash(n * 13 + 1), path = x0 + 0.05 * (Noise(y * 5, n * 3.7, 1) - 0.5) * 2 + 0.05 * (y - 0.5);
-                double bolt = Bell(p.GX - path, 0.018) * Math.Exp(-age * 3.5);
-                double sheet = 0.55 * glow * Math.Exp(-Math.Abs(p.GX - x0) * 2.6);
-                return Add(sky, Add(Scale((150d, 165d, 255d), Math.Min(1, sheet)), Scale((255d, 250d, 235d), Math.Min(1, bolt))));
-            }
+                return ThunderColor(p, t);
 
             case LightMode.Candle:
             {

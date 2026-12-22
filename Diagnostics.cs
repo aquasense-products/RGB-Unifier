@@ -66,6 +66,17 @@ public static class DiagnosticReport
 
     public static string Write(LightingEngine engine, Settings settings, string? folder = null)
     {
+        string path = Path.Combine(folder ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RGB Unifier Fehlerbericht.txt");
+        File.WriteAllText(path, Build(engine, settings), new UTF8Encoding(true));
+        return path;
+    }
+
+    /// <summary>
+    /// Text des Berichts, ohne Namen, Ordner und Adressen. forPublic = fürs öffentliche Feedback: zusätzlich ohne
+    /// das Sitzungsprotokoll, denn das zeigt, wann der PC gesperrt war oder schlief.
+    /// </summary>
+    public static string Build(LightingEngine engine, Settings settings, bool forPublic = false)
+    {
         var sb = new StringBuilder();
         void L(string s = "") => sb.AppendLine(s);
 
@@ -138,7 +149,7 @@ public static class DiagnosticReport
         try
         {
             string core = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SteelSeries", "SteelSeries Engine 3", "coreProps.json");
-            L(File.Exists(core) ? "  coreProps.json gefunden: " + File.ReadAllText(core).Replace("\r", "").Replace("\n", " ") : "  coreProps.json nicht gefunden (SteelSeries GG nicht installiert oder nicht gestartet)");
+            L(File.Exists(core) ? "  coreProps.json gefunden" + (forPublic ? "" : ": " + File.ReadAllText(core).Replace("\r", "").Replace("\n", " ")) : "  coreProps.json nicht gefunden (SteelSeries GG nicht installiert oder nicht gestartet)");
         }
         catch (Exception ex) { L("  nicht lesbar: " + ex.Message); }
         L();
@@ -161,6 +172,8 @@ public static class DiagnosticReport
         foreach (var e in errors) L("  " + e);
         L();
 
+        if (forPublic) return Privacy.Clean(sb.ToString().TrimEnd());
+
         L("SITZUNGSPROTOKOLL (Sperren, iCUE)");
         try
         {
@@ -170,9 +183,7 @@ public static class DiagnosticReport
         }
         catch { L("  nicht lesbar"); }
 
-        string path = Path.Combine(folder ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RGB Unifier Fehlerbericht.txt");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
-        return path;
+        return Privacy.Clean(sb.ToString());
     }
 
     private static string WindowsName()

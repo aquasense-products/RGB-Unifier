@@ -1,5 +1,5 @@
-﻿RGB Unifier 1.9.0
-=================
+﻿RGB Unifier 1.10.0
+==================
 (English: see "Read me.txt")
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,

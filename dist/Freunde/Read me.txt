@@ -1,5 +1,5 @@
-﻿RGB Unifier 1.9.0
-=================
+﻿RGB Unifier 1.10.0
+==================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
 Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 and many more through OpenRGB

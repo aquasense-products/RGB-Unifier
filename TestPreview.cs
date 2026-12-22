@@ -269,6 +269,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.V19Steps(dir);
         }
+        // UPDATETEST_NUR=fehlercode: Fehlercode im Feedback, Ergebnis in fehlercode.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "fehlercode")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.ErrorCodeSteps(dir);
+        }
         int i = 0;
         // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch
         var only = (Environment.GetEnvironmentVariable("UPDATETEST_NUR") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);

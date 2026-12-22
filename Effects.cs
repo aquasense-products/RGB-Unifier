@@ -34,6 +34,7 @@ public sealed record MusicTarget(MusicSpread Spread, string Device)
 public sealed class EffectContext
 {
     public LightMode Mode;
+    public bool ForLeds;             // Farben gehen an echte LEDs, nicht auf den Bildschirm (siehe Effects.LedTone)
     public double T;                 // Animationszeit (läuft mit der eingestellten Geschwindigkeit)
     public double RealTime;          // echte Sekunden (für Tastendrücke)
     public (byte R, byte G, byte B) C1, C2;
@@ -104,7 +105,7 @@ public static partial class Effects
         new(LightMode.Fireworks, Loc.T("Feuerwerk"), "\u2739", EffectCategory.Animated, Loc.T("Raketen platzen in bunten Farben.")),
         new(LightMode.Confetti, Loc.T("Konfetti"), "\u2059", EffectCategory.Animated, Loc.T("Bunte Punkte tauchen überall auf und verblassen.")),
         new(LightMode.Snow, Loc.T("Schneefall"), "\u2744", EffectCategory.Animated, Loc.T("Weiße Flocken sinken langsam herab.")),
-        new(LightMode.Thunder, Loc.T("Gewitter"), "\u26A1", EffectCategory.Animated, Loc.T("Dunkle Wolken, ab und zu ein Blitz.")),
+        new(LightMode.Thunder, Loc.T("Gewitter"), "\u26A1", EffectCategory.Animated, Loc.T("Dunkle Wolken, aus denen einzelne gezackte Blitze einschlagen.")),
         new(LightMode.Candle, Loc.T("Kerzenlicht"), "\uE793", EffectCategory.Animated, Loc.T("Warmes, leises Flackern.")),
         new(LightMode.Sunset, Loc.T("Sonnenuntergang"), "\u2600", EffectCategory.Animated, Loc.T("Der Himmel wandert langsam von Gold über Pink zu Nachtblau.")),
         new(LightMode.Neon, Loc.T("Neonschild"), "\uE781", EffectCategory.Animated, Loc.T("Zwei Neonröhren, die manchmal flackern."), true, true),
@@ -296,6 +297,7 @@ public static partial class Effects
     {
         if (c.TestT >= 0) return TestPattern(p, c.TestT);
         var color = Placed(p, c);
+        if (c.ForLeds && c.Mode is (LightMode.Aurora or LightMode.Thunder)) color = LedTone(color);
         if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
 
         if (p.Key != RGB.NET.Core.LedId.Invalid)
@@ -324,6 +326,16 @@ public static partial class Effects
             color = MixRaw(color, (f.R, f.G, f.B), v * 0.9);
         }
         return c.Ringing ? CallOverlay(p, c, color) : color;
+    }
+
+    /// <summary>
+    /// Bildschirm → LED: Ein Bildschirm zeigt halbe Werte sehr dunkel (Gamma 2,2), eine LED leuchtet damit halb so hell wie voll.
+    /// Ohne Umrechnung werden dunkle Stellen auf der Tastatur hell und Mischfarben blass – Violett sah aus wie Hellblau.
+    /// </summary>
+    private static (double R, double G, double B) LedTone((double R, double G, double B) c)
+    {
+        static double Tone(double v) => 255 * Math.Pow(Math.Clamp(v / 255, 0, 1), 2.0);
+        return (Tone(c.R), Tone(c.G), Tone(c.B));
     }
 
     /// <summary>
