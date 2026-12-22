@@ -187,6 +187,8 @@ public partial class MainWindow
         };
         // UPDATETEST_NUR=start: nur öffnen und schließen (z. B. alte Einstellungen einlesen)
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "start") steps = new() { ("start", () => { }) };
+        // UPDATETEST_NUR=sprache: auf Deutsch umstellen – die App schließt sich und startet sich neu (Eintrag „läuft“ in updatetest.log)
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "sprache") steps = new() { ("sprache", () => w.LanguageGerman.IsChecked = true) };
         // UPDATETEST_NUR=gk61: Einschalten mit erfundener GK61 – einmal ablaufen lassen, einmal bestätigen (ca. 20 s)
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "gk61")
         {

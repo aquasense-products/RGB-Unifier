@@ -64,7 +64,7 @@ public sealed class AsusAuraDevice : DeviceEntry
         var type = Type.GetTypeFromProgID("aura.sdk.1");
         if (type == null)
         {
-            status = "nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?";
+            status = Loc.T("nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?");
             return result;
         }
 
@@ -147,10 +147,10 @@ public sealed class AsusAuraDevice : DeviceEntry
 
         Step($"{result.Count} Geräte mit {totalLeds} LEDs ausgelesen");
         status = result.Count > 0
-            ? $"verbunden ({result.Count} {(result.Count == 1 ? "Gerät" : "Geräte")}, {totalLeds} LEDs)"
+            ? Loc.F($"verbunden ({result.Count} {(result.Count == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))}, {totalLeds} LEDs)")
             : devList.Count == 0
-                ? "Armoury Crate meldet keine Aura-Geräte – sind sie in Armoury Crate unter „Aura Sync“ zu sehen? Sonst Armoury Crate neu starten oder OpenRGB nutzen"
-                : $"Armoury Crate meldet {devList.Count} Geräte, aber ohne steuerbare LEDs";
+                ? Loc.T("Armoury Crate meldet keine Aura-Geräte – sind sie in Armoury Crate unter „Aura Sync“ zu sehen? Sonst Armoury Crate neu starten oder OpenRGB nutzen")
+                : Loc.F($"Armoury Crate meldet {devList.Count} Geräte, aber ohne steuerbare LEDs");
         return result;
     }
 

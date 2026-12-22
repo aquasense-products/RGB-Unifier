@@ -79,7 +79,7 @@ public partial class MainWindow
                 Style = (Style)FindResource("EffectTile"),
                 Tag = EffectIcon(mode, id, info, 22),
                 Content = TileText(info.Name),
-                ToolTip = Tip(mode == LightMode.Custom ? info.Description + "\nRechtsklick: bearbeiten, kopieren oder löschen" : info.Description),
+                ToolTip = Tip(mode == LightMode.Custom ? info.Description + Loc.T("\nRechtsklick: bearbeiten, kopieren oder löschen") : info.Description),
                 IsChecked = LightLook.Key(mode, id) == CurrentKey,
             };
             tile.Checked += (_, _) => SelectEffect(mode, id);
@@ -90,7 +90,7 @@ public partial class MainWindow
         var add = new RadioButton
         {
             Style = (Style)FindResource("EffectTile"), GroupName = "EffectAdd", Tag = IconText("\uE710", 20),
-            Content = TileText("Selbst bauen"), ToolTip = Tip("Eigenen Effekt aus Farben und Muster bauen"),
+            Content = TileText(Loc.T("Selbst bauen")), ToolTip = Tip(Loc.T("Eigenen Effekt aus Farben und Muster bauen")),
         };
         add.Click += (_, _) => { add.IsChecked = false; NewCustom(); };
         _addTile = add;
@@ -159,16 +159,16 @@ public partial class MainWindow
 
     private string CenterText(EffectCenter c)
     {
-        if (c.Device == "") return _engine.MusicOn.Spread != MusicSpread.Across && Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? "Jetzt: Mitte des Geräts" : "Jetzt: Mitte aller Geräte";
+        if (c.Device == "") return _engine.MusicOn.Spread != MusicSpread.Across && Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? Loc.T("Jetzt: Mitte des Geräts") : Loc.T("Jetzt: Mitte aller Geräte");
         var dev = _engine.Devices.FirstOrDefault(d => d.Id == c.Device && d.Enabled);
-        return dev == null ? "Gerät gerade nicht verbunden, bis dahin gilt die Mitte." : $"Jetzt: eigener Punkt auf {dev.Name}";
+        return dev == null ? Loc.T("Gerät gerade nicht verbunden, bis dahin gilt die Mitte.") : Loc.F($"Jetzt: eigener Punkt auf {dev.Name}");
     }
 
     private void CenterPick_Click(object sender, RoutedEventArgs e)
     {
         if (_picking) { SetPicking(false); return; }
         _markerCenter = _engine.Center;
-        StartPicking("die der Mittelpunkt sein soll", (id, x, y) => SetCenter(new EffectCenter(id, x, y)));
+        StartPicking(Loc.T("die der Mittelpunkt sein soll"), (id, x, y) => SetCenter(new EffectCenter(id, x, y)));
     }
 
     private void CenterReset_Click(object sender, RoutedEventArgs e) => SetCenter(EffectCenter.Middle);
@@ -260,19 +260,19 @@ public partial class MainWindow
         var dev = active.FirstOrDefault(d => d.Id == id);
         MusicSpreadHint.Text = spread switch
         {
-            MusicSpread.Each => "Jedes Gerät zeigt den ganzen Effekt, alle im selben Takt.",
-            MusicSpread.One => dev != null ? $"Nur {dev.Name} zeigt den Effekt, die anderen Geräte bleiben dunkel."
-                : "Gerät gerade nicht verbunden oder aus, bis dahin läuft der Effekt über alle.",
-            _ => "Ein großes Bild über alle Geräte: links Bass, rechts Höhen.",
+            MusicSpread.Each => Loc.T("Jedes Gerät zeigt den ganzen Effekt, alle im selben Takt."),
+            MusicSpread.One => dev != null ? Loc.F($"Nur {dev.Name} zeigt den Effekt, die anderen Geräte bleiben dunkel.")
+                : Loc.T("Gerät gerade nicht verbunden oder aus, bis dahin läuft der Effekt über alle."),
+            _ => Loc.T("Ein großes Bild über alle Geräte: links Bass, rechts Höhen."),
         };
         _loading = was;
     }
 
     private void UpdateMusicHint() => MusicHint.Text = _settings.MusicSource switch
     {
-        MusicSource.MusicOnly => "Nur Musik-Programme und Browser, zum Beispiel Spotify, Apple Music oder YouTube.",
-        MusicSource.Everything => "Alles, was aus den Lautsprechern kommt, auch Stimmen im Anruf.",
-        _ => "Alles außer Discord, Teams, WhatsApp und anderen Anruf-Programmen.",
+        MusicSource.MusicOnly => Loc.T("Nur Musik-Programme und Browser, zum Beispiel Spotify, Apple Music oder YouTube."),
+        MusicSource.Everything => Loc.T("Alles, was aus den Lautsprechern kommt, auch Stimmen im Anruf."),
+        _ => Loc.T("Alles außer Discord, Teams, WhatsApp und anderen Anruf-Programmen."),
     };
 
     // ======================================================================
@@ -283,8 +283,8 @@ public partial class MainWindow
     {
         CloseEditor();
         int n = _settings.CustomEffects.Count + 1;
-        while (_settings.CustomEffects.Any(c => c.Name == $"Mein Effekt {n}")) n++;
-        var effect = new CustomEffect { Name = $"Mein Effekt {n}" };
+        while (_settings.CustomEffects.Any(c => c.Name == Loc.F($"Mein Effekt {n}"))) n++;
+        var effect = new CustomEffect { Name = Loc.F($"Mein Effekt {n}") };
         string back = CurrentKey;
         _settings.CustomEffects.Add(effect);
         OpenEditor(effect, null, back);
@@ -303,24 +303,24 @@ public partial class MainWindow
         if (_settings.CustomEffects.FirstOrDefault(c => c.Id == id) is not { } effect) return;
         ShowPicker(anchor, new List<(string, Action)>
         {
-            ("Bearbeiten", () => EditCustom(effect)),
-            ("Kopieren", () =>
+            (Loc.T("Bearbeiten"), () => EditCustom(effect)),
+            (Loc.T("Kopieren"), () =>
             {
                 CloseEditor();
                 var copy = JsonSerializer.Deserialize<CustomEffect>(JsonSerializer.Serialize(effect))!;
                 copy.Id = new CustomEffect().Id;
-                copy.Name = Shorten(effect.Name, 16) + " Kopie";
+                copy.Name = Shorten(effect.Name, 16) + Loc.T(" Kopie");
                 string back = CurrentKey;
                 _settings.CustomEffects.Add(copy);
                 OpenEditor(copy, null, back);
             }),
-            ("Löschen", () => DeleteCustom(effect)),
+            (Loc.T("Löschen"), () => DeleteCustom(effect)),
         }, "");
     }
 
     private void DeleteCustom(CustomEffect c)
     {
-        if (MessageBox.Show(this, $"Effekt „{c.Name}“ löschen?", "RGB Unifier", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, Loc.F($"Effekt „{c.Name}“ löschen?"), "RGB Unifier", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         CloseEditor();
         RemoveCustom(c, LightMode.RainbowWave.ToString());
         SaveSettings();
@@ -371,7 +371,7 @@ public partial class MainWindow
             else if (i >= 0) _settings.CustomEffects[i] = JsonSerializer.Deserialize<CustomEffect>(_editBackup)!;
             SelectKey(_editReturnKey);
         }
-        if (effect.Name.Trim().Length == 0) effect.Name = "Mein Effekt";
+        if (effect.Name.Trim().Length == 0) effect.Name = Loc.T("Mein Effekt");
         BuildEffectTiles();
         UpdateEffectUi();
         RefreshLookEditors();
@@ -384,9 +384,9 @@ public partial class MainWindow
 
         // Kopf: Name, Fertig, Abbrechen
         var head = new DockPanel { Margin = new Thickness(0, -4, 0, 12) };
-        var done = new Button { Style = (Style)FindResource("Knopf"), Content = "Fertig", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var done = new Button { Style = (Style)FindResource("Knopf"), Content = Loc.T("Fertig"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
         done.Click += (_, _) => CloseEditor();
-        var cancel = new Button { Style = (Style)FindResource("KnopfLeise"), Content = "Abbrechen", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var cancel = new Button { Style = (Style)FindResource("KnopfLeise"), Content = Loc.T("Abbrechen"), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => CloseEditor(keep: false);
         DockPanel.SetDock(done, Dock.Right);
         DockPanel.SetDock(cancel, Dock.Right);
@@ -411,7 +411,7 @@ public partial class MainWindow
         }
 
         // Muster
-        body.Children.Add(Small("Muster"));
+        body.Children.Add(Small(Loc.T("Muster")));
         var patterns = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
         var hint = new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 0, 0, 12) };
         foreach (var (pattern, title, text) in CustomEffect.Patterns)
@@ -431,7 +431,7 @@ public partial class MainWindow
         body.Children.Add(hint);
 
         // Farben
-        body.Children.Add(Small("Farben"));
+        body.Children.Add(Small(Loc.T("Farben")));
         var colors = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         void BuildColors()
         {
@@ -440,8 +440,8 @@ public partial class MainWindow
             {
                 int index = i;
                 var cell = new Grid();
-                var sw = new Button { Style = (Style)FindResource("Swatch"), Width = 38, Height = 38, Background = new SolidColorBrush(WpfOf(effect.Colors[i])), ToolTip = Tip("Farbe ändern") };
-                sw.Click += (_, _) => ShowColorPicker(sw, $"Farbe {index + 1}", effect.Colors[index], hex =>
+                var sw = new Button { Style = (Style)FindResource("Swatch"), Width = 38, Height = 38, Background = new SolidColorBrush(WpfOf(effect.Colors[i])), ToolTip = Tip(Loc.T("Farbe ändern")) };
+                sw.Click += (_, _) => ShowColorPicker(sw, Loc.F($"Farbe {index + 1}"), effect.Colors[index], hex =>
                 {
                     if (index >= effect.Colors.Count) return;
                     effect.Colors[index] = hex;
@@ -453,7 +453,7 @@ public partial class MainWindow
                 {
                     var x = new Button
                     {
-                        Template = BareButton, Cursor = Cursors.Hand, ToolTip = Tip("Farbe entfernen"), HorizontalAlignment = HorizontalAlignment.Right,
+                        Template = BareButton, Cursor = Cursors.Hand, ToolTip = Tip(Loc.T("Farbe entfernen")), HorizontalAlignment = HorizontalAlignment.Right,
                         VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -7, 0, 0), Opacity = 0,
                         Content = new Border
                         {
@@ -471,7 +471,7 @@ public partial class MainWindow
                 colors.Children.Add(cell);
             }
             if (effect.Colors.Count >= CustomEffect.MaxColors) return;
-            var add = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "+ Farbe", Height = 38, Margin = new Thickness(0, 0, 0, 8) };
+            var add = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("+ Farbe"), Height = 38, Margin = new Thickness(0, 0, 0, 8) };
             add.Click += (_, _) =>
             {
                 effect.Colors.Add(Presets[(effect.Colors.Count * 5 + 2) % 14]);
@@ -484,13 +484,13 @@ public partial class MainWindow
         body.Children.Add(colors);
 
         // Regler
-        body.Children.Add(Small("Feinheiten"));
-        body.Children.Add(SliderRow("Größe", 0, 100, effect.Size * 100, v => $"{v:0} %", v => { effect.Size = v / 100; Changed(); }));
-        body.Children.Add(SliderRow("Weichheit", 0, 100, effect.Softness * 100, v => $"{v:0} %", v => { effect.Softness = v / 100; Changed(); }));
-        angleRow.Content = SliderRow("Richtung", 0, 345, effect.Angle, v => $"{v:0}°", v => { effect.Angle = v; Changed(); }, 15);
+        body.Children.Add(Small(Loc.T("Feinheiten")));
+        body.Children.Add(SliderRow(Loc.T("Größe"), 0, 100, effect.Size * 100, v => $"{v:0} %", v => { effect.Size = v / 100; Changed(); }));
+        body.Children.Add(SliderRow(Loc.T("Weichheit"), 0, 100, effect.Softness * 100, v => $"{v:0} %", v => { effect.Softness = v / 100; Changed(); }));
+        angleRow.Content = SliderRow(Loc.T("Richtung"), 0, 345, effect.Angle, v => $"{v:0}°", v => { effect.Angle = v; Changed(); }, 15);
         body.Children.Add(angleRow);
-        body.Children.Add(SliderRow("Funken", 0, 100, effect.Sparkle * 100, v => v < 1 ? "aus" : $"{v:0} %", v => { effect.Sparkle = v / 100; Changed(); }));
-        body.Children.Add(Check("Im Takt der Musik", effect.Music, on => { effect.Music = on; Changed(); UpdateEffectUi(); }));
+        body.Children.Add(SliderRow(Loc.T("Funken"), 0, 100, effect.Sparkle * 100, v => v < 1 ? Loc.T("aus") : $"{v:0} %", v => { effect.Sparkle = v / 100; Changed(); }));
+        body.Children.Add(Check(Loc.T("Im Takt der Musik"), effect.Music, on => { effect.Music = on; Changed(); UpdateEffectUi(); }));
 
         int current = Array.FindIndex(CustomEffect.Patterns, p => p.Pattern == effect.Pattern);
         ((RadioButton)patterns.Children[Math.Max(0, current)]).IsChecked = true;
@@ -540,10 +540,10 @@ public partial class MainWindow
 
         // Leiste mit Suche
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var search = new TextBox { Tag = "Effekt suchen", Width = 170 };
+        var search = new TextBox { Tag = Loc.T("Effekt suchen"), Width = 170 };
         DockPanel.SetDock(search, Dock.Right);
         head.Children.Add(search);
-        var title = Small("Effekt");
+        var title = Small(Loc.T("Effekt"));
         title.Margin = new Thickness(0);
         title.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(title);
@@ -556,7 +556,7 @@ public partial class MainWindow
             Tag = SmoothScroll.Strip, Margin = new Thickness(0, 0, 0, 12), Focusable = false,
         };
         stripScroll.PreviewMouseWheel += (_, e) => { stripScroll.ScrollToHorizontalOffset(stripScroll.HorizontalOffset - e.Delta); e.Handled = true; };
-        var none = new TextBlock { Text = "Kein Effekt gefunden", FontSize = 12, Foreground = (Brush)FindResource("Muted"), Visibility = Visibility.Collapsed, Margin = new Thickness(4, 6, 0, 6) };
+        var none = new TextBlock { Text = Loc.T("Kein Effekt gefunden"), FontSize = 12, Foreground = (Brush)FindResource("Muted"), Visibility = Visibility.Collapsed, Margin = new Thickness(4, 6, 0, 6) };
 
         var details = new StackPanel();
         void Apply() { changed(); SaveSoon(); }
@@ -570,23 +570,23 @@ public partial class MainWindow
             if (info.UsesColor1 || info.UsesColor2)
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-                row.Children.Add(new TextBlock { Text = "Farben", Width = 104, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 0, 0, 8) });
+                row.Children.Add(new TextBlock { Text = Loc.T("Farben"), Width = 104, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 0, 0, 8) });
                 void ColorButton(string label, Func<string> get, Action<string> set)
                 {
-                    var sw = new Button { Style = (Style)FindResource("Swatch"), Background = new SolidColorBrush(WpfOf(get())), ToolTip = Tip(label + " ändern") };
+                    var sw = new Button { Style = (Style)FindResource("Swatch"), Background = new SolidColorBrush(WpfOf(get())), ToolTip = Tip(Loc.F($"{label} ändern")) };
                     sw.Click += (_, _) => ShowColorPicker(sw, label, get(), hex => { set(hex); sw.Background = new SolidColorBrush(WpfOf(hex)); Apply(); });
                     row.Children.Add(sw);
                 }
-                if (info.UsesColor1) ColorButton("Farbe 1", () => look.Color1, h => look.Color1 = h);
-                if (info.UsesColor2) ColorButton("Farbe 2", () => look.Color2, h => look.Color2 = h);
+                if (info.UsesColor1) ColorButton(Loc.T("Farbe 1"), () => look.Color1, h => look.Color1 = h);
+                if (info.UsesColor2) ColorButton(Loc.T("Farbe 2"), () => look.Color2, h => look.Color2 = h);
                 details.Children.Add(row);
             }
-            if (info.UsesSpeed) details.Children.Add(SliderRow("Tempo", 0.1, 3, look.Speed, v => $"{v:0.0}×", v => { look.Speed = v; Apply(); }));
-            details.Children.Add(SliderRow("Helligkeit", 0, 100, look.Brightness * 100, v => $"{v:0} %", v => { look.Brightness = v / 100; Apply(); }));
+            if (info.UsesSpeed) details.Children.Add(SliderRow(Loc.T("Tempo"), 0.1, 3, look.Speed, v => $"{v:0.0}×", v => { look.Speed = v; Apply(); }));
+            details.Children.Add(SliderRow(Loc.T("Helligkeit"), 0, 100, look.Brightness * 100, v => $"{v:0} %", v => { look.Brightness = v / 100; Apply(); }));
 
             var switches = new WrapPanel();
-            if (info.UsesSpeed) switches.Children.Add(Check("Richtung umkehren", look.Reverse, on => { look.Reverse = on; Apply(); }));
-            switches.Children.Add(Check("60%-Keyboard", look.ShortcutKeys, on => { look.ShortcutKeys = on; Apply(); }));
+            if (info.UsesSpeed) switches.Children.Add(Check(Loc.T("Richtung umkehren"), look.Reverse, on => { look.Reverse = on; Apply(); }));
+            switches.Children.Add(Check(Loc.T("60%-Keyboard"), look.ShortcutKeys, on => { look.ShortcutKeys = on; Apply(); }));
             details.Children.Add(switches);
 
             if (info.UsesCenter)
@@ -595,15 +595,15 @@ public partial class MainWindow
                 var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
                 var status = new TextBlock { Text = CenterText(look.CenterOf(look.Mode, look.CustomId)), FontSize = 11, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center };
                 void Set(EffectCenter c) { StoreCenter(look, key, c); status.Text = CenterText(c); ShowMarker(c); Apply(); }
-                var pick = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "Mittelpunkt wählen", Margin = new Thickness(0, 0, 6, 0) };
+                var pick = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mittelpunkt wählen"), Margin = new Thickness(0, 0, 6, 0) };
                 pick.Click += (_, _) =>
                 {
                     if (_picking) { SetPicking(false); return; }
                     _markerCenter = look.CenterOf(look.Mode, look.CustomId);
-                    StartPicking("die der Mittelpunkt sein soll", (id, x, y) => Set(new EffectCenter(id, x, y)));
+                    StartPicking(Loc.T("die der Mittelpunkt sein soll"), (id, x, y) => Set(new EffectCenter(id, x, y)));
                     if (!_picking) status.Text = CenterStatus.Text;   // keine Geräte da
                 };
-                var reset = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "Mitte", Margin = new Thickness(0, 0, 10, 0) };
+                var reset = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mitte"), Margin = new Thickness(0, 0, 10, 0) };
                 reset.Click += (_, _) => Set(EffectCenter.Middle);
                 row.Children.Add(pick);
                 row.Children.Add(reset);
@@ -613,18 +613,18 @@ public partial class MainWindow
 
             if (look is AppProfile app)
             {
-                var label = Small("Anzeigen in diesem Programm");
+                var label = Small(Loc.T("Anzeigen in diesem Programm"));
                 label.Margin = new Thickness(0, 12, 0, 4);
                 details.Children.Add(label);
                 var shows = new WrapPanel();
                 CheckBox? split = null;
                 // Wächter für Mikrofon und Benachrichtigungen laufen nur, wenn sie jemand braucht
                 void Show(string text, bool? value, Action<bool> set) => shows.Children.Add(Check(text, value == true, on => { set(on); Apply(); ApplyExtras(); }));
-                Show("Mikrofon stumm", app.MicIndicator, on => app.MicIndicator = on);
-                Show("Tastenkürzel-Helfer", app.ModifierHelp, on => app.ModifierHelp = on);
-                Show("Benachrichtigungen", app.NotifyFlash, on => app.NotifyFlash = on);
-                Show("PC-Auslastung", app.LoadBar, on => { app.LoadBar = on; if (split != null) split.IsEnabled = on; });
-                split = Check("CPU und Grafik getrennt", app.LoadSplit == true, on => { app.LoadSplit = on; Apply(); });
+                Show(Loc.T("Mikrofon stumm"), app.MicIndicator, on => app.MicIndicator = on);
+                Show(Loc.T("Tastenkürzel-Helfer"), app.ModifierHelp, on => app.ModifierHelp = on);
+                Show(Loc.T("Benachrichtigungen"), app.NotifyFlash, on => app.NotifyFlash = on);
+                Show(Loc.T("PC-Auslastung"), app.LoadBar, on => { app.LoadBar = on; if (split != null) split.IsEnabled = on; });
+                split = Check(Loc.T("CPU und Grafik getrennt"), app.LoadSplit == true, on => { app.LoadSplit = on; Apply(); });
                 split.IsEnabled = app.LoadBar == true;
                 shows.Children.Add(split);
                 details.Children.Add(shows);

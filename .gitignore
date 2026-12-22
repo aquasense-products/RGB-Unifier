@@ -6,6 +6,7 @@ dist/*
 !dist/Freunde/
 dist/Freunde/*
 !dist/Freunde/Lies mich.txt
+!dist/Freunde/Read me.txt
 
 # Visual Studio / Rider
 .vs/

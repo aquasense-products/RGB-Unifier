@@ -171,9 +171,9 @@ public sealed class RoccatKoneAimo : DeviceEntry, IDisposable
                 .Where(d => d.GetMaxFeatureReportLength() >= ColorPacketLength)
                 .OrderBy(d => d.GetMaxFeatureReportLength())
                 .FirstOrDefault();
-            if (device == null) { status = "keine Maus gefunden"; return null; }
+            if (device == null) { status = Loc.T("keine Maus gefunden"); return null; }
 
-            if (!device.TryOpen(out HidStream stream)) { status = "Maus gefunden, lässt sich aber nicht öffnen – läuft Roccat Swarm?"; return null; }
+            if (!device.TryOpen(out HidStream stream)) { status = Loc.T("Maus gefunden, lässt sich aber nicht öffnen – läuft Roccat Swarm?"); return null; }
             stream.ReadTimeout = 500;
             stream.WriteTimeout = 500;
 
@@ -189,12 +189,12 @@ public sealed class RoccatKoneAimo : DeviceEntry, IDisposable
                 _buffer = new byte[device.GetMaxFeatureReportLength()],
             };
             mouse.SendInit();
-            status = "verbunden (1 Gerät)";
+            status = Loc.T("verbunden (1 Gerät)");
             return mouse;
         }
         catch (Exception ex)
         {
-            status = "Fehler: " + ex.Message;
+            status = Loc.T("Fehler: ") + ex.Message;
             return null;
         }
     }

@@ -24,12 +24,12 @@ public static class DeviceIcons
 {
     public static readonly (DeviceKind Kind, string Name)[] Names =
     {
-        (DeviceKind.Keyboard100, "Tastatur 100 %"), (DeviceKind.Keyboard96, "Tastatur 96 %"), (DeviceKind.Keyboard80, "Tastatur 80 % (TKL)"),
-        (DeviceKind.Keyboard75, "Tastatur 75 %"), (DeviceKind.Keyboard65, "Tastatur 65 %"), (DeviceKind.Keyboard60, "Tastatur 60 %"),
-        (DeviceKind.Mouse, "Maus"), (DeviceKind.Mousepad, "Mauspad"), (DeviceKind.Headset, "Headset"),
-        (DeviceKind.HeadsetStand, "Headset-Ständer"), (DeviceKind.Fan, "Lüfter"), (DeviceKind.Cooler, "Wasserkühlung"), (DeviceKind.Ram, "Arbeitsspeicher"),
-        (DeviceKind.Gpu, "Grafikkarte"), (DeviceKind.Mainboard, "Mainboard"), (DeviceKind.Strip, "LED-Streifen"), (DeviceKind.Speaker, "Lautsprecher"),
-        (DeviceKind.Monitor, "Monitor"), (DeviceKind.Gamepad, "Controller"), (DeviceKind.Other, "Sonstiges"),
+        (DeviceKind.Keyboard100, Loc.T("Tastatur 100 %")), (DeviceKind.Keyboard96, Loc.T("Tastatur 96 %")), (DeviceKind.Keyboard80, Loc.T("Tastatur 80 % (TKL)")),
+        (DeviceKind.Keyboard75, Loc.T("Tastatur 75 %")), (DeviceKind.Keyboard65, Loc.T("Tastatur 65 %")), (DeviceKind.Keyboard60, Loc.T("Tastatur 60 %")),
+        (DeviceKind.Mouse, Loc.T("Maus")), (DeviceKind.Mousepad, Loc.T("Mauspad")), (DeviceKind.Headset, "Headset"),
+        (DeviceKind.HeadsetStand, Loc.T("Headset-Ständer")), (DeviceKind.Fan, Loc.T("Lüfter")), (DeviceKind.Cooler, Loc.T("Wasserkühlung")), (DeviceKind.Ram, Loc.T("Arbeitsspeicher")),
+        (DeviceKind.Gpu, Loc.T("Grafikkarte")), (DeviceKind.Mainboard, "Mainboard"), (DeviceKind.Strip, Loc.T("LED-Streifen")), (DeviceKind.Speaker, Loc.T("Lautsprecher")),
+        (DeviceKind.Monitor, "Monitor"), (DeviceKind.Gamepad, "Controller"), (DeviceKind.Other, Loc.T("Sonstiges")),
     };
 
     /// <summary>Art eines Geräts erkennen: erst der Name (genauer), dann der Typ, den der Hersteller meldet.</summary>

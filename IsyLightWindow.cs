@@ -28,7 +28,7 @@ public sealed class IsyLightWindow : Window
         var light = new IsyLight { Effect = saved.Effect, Color = Math.Clamp(saved.Color, 0, IsyMouse.AppColor), Speed = saved.Speed, Brightness = saved.Brightness };
         if (IsyMouse.AllEffects.All(e => e.Id != light.Effect)) light.Effect = 2;
 
-        Title = "Licht der ISY-Maus";
+        Title = Loc.T("Licht der ISY-Maus");
         Width = 540;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -39,16 +39,16 @@ public sealed class IsyLightWindow : Window
         FontFamily = new FontFamily("Segoe UI");
 
         var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
-        panel.Children.Add(new TextBlock { Text = "Licht der ISY IGM 5000", FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
-        panel.Children.Add(Hint("Diese Maus speichert jede Änderung. Darum läuft sie nicht mit den Live-Effekten mit, sondern bekommt hier ihr eigenes Licht. „Übernehmen“ ersetzt das bisherige Licht, DPI und Tasten bleiben gleich."));
+        panel.Children.Add(new TextBlock { Text = Loc.T("Licht der ISY IGM 5000"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(Hint(Loc.T("Diese Maus speichert jede Änderung. Darum läuft sie nicht mit den Live-Effekten mit, sondern bekommt hier ihr eigenes Licht. „Übernehmen“ ersetzt das bisherige Licht, DPI und Tasten bleiben gleich.")));
 
         var effects = new WrapPanel { Margin = new Thickness(0, 4, 0, 10) };
         var colors = new WrapPanel();
         var colorRow = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-        colorRow.Children.Add(Label("Farbe"));
+        colorRow.Children.Add(Label(Loc.T("Farbe")));
         colorRow.Children.Add(colors);
-        var speedRow = Level("Tempo", "Isy", 3, light.Speed - 1, v => light.Speed = v + 1);
-        var brightRow = Level("Helligkeit", "Isy", 4, light.Brightness - 1, v => light.Brightness = v + 1);
+        var speedRow = Level(Loc.T("Tempo"), "Isy", 3, light.Speed - 1, v => light.Speed = v + 1);
+        var brightRow = Level(Loc.T("Helligkeit"), "Isy", 4, light.Brightness - 1, v => light.Brightness = v + 1);
         var colorButtons = new List<RadioButton>();
 
         void ShowOptions()
@@ -65,7 +65,7 @@ public sealed class IsyLightWindow : Window
         for (int i = 0; i <= Gk61LightWindow.Colors.Length; i++)
         {
             int index = i;
-            object content = i < Gk61LightWindow.Colors.Length ? ColorLabel(i) : "Farbe der App";
+            object content = i < Gk61LightWindow.Colors.Length ? ColorLabel(i) : Loc.T("Farbe der App");
             var b = Choice(content, "IsyColor", i == light.Color);
             b.Checked += (_, _) => light.Color = index;
             colorButtons.Add(b);
@@ -78,7 +78,7 @@ public sealed class IsyLightWindow : Window
             EffectButtons[e.Id] = b;
             effects.Children.Add(b);
         }
-        panel.Children.Add(Label("Effekt"));
+        panel.Children.Add(Label(Loc.T("Effekt")));
         panel.Children.Add(effects);
         panel.Children.Add(colorRow);
         panel.Children.Add(speedRow);
@@ -87,24 +87,24 @@ public sealed class IsyLightWindow : Window
         panel.Children.Add(State);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var close = new Button { Content = "Schließen", IsCancel = true, Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
-        ApplyButton = new Button { Content = "Übernehmen", Style = (Style)Application.Current.FindResource("Knopf") };
+        var close = new Button { Content = Loc.T("Schließen"), IsCancel = true, Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
+        ApplyButton = new Button { Content = Loc.T("Übernehmen"), Style = (Style)Application.Current.FindResource("Knopf") };
         ApplyButton.Click += async (_, _) =>
         {
             ApplyButton.IsEnabled = false;
-            State.Text = "Wird übertragen …";
+            State.Text = Loc.T("Wird übertragen …");
             var send = new IsyLight { Effect = light.Effect, Color = light.Color, Speed = light.Speed, Brightness = light.Brightness };
             var color = appColor();
             try
             {
                 await Task.Run(() => mouse.Apply(send, color));
                 applied(send);
-                State.Text = "Übernommen und in der Maus gespeichert.";
+                State.Text = Loc.T("Übernommen und in der Maus gespeichert.");
             }
             catch (Exception ex)
             {
                 DiagLog.Add("ISY-Maus Licht", ex);
-                State.Text = "Hat nicht geklappt: " + ex.Message;
+                State.Text = Loc.T("Hat nicht geklappt: ") + ex.Message;
             }
             ApplyButton.IsEnabled = true;
         };

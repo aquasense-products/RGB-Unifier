@@ -37,7 +37,7 @@ public abstract class LightLook
 /// <summary>Nutzungsprofil: kompletter Licht-Zustand mit eigenem Namen (z. B. „Zocken“, „Arbeit“).</summary>
 public sealed class UsageProfile : LightLook
 {
-    public string Name { get; set; } = "Standard";
+    public string Name { get; set; } = Loc.T("Standard");
 }
 
 /// <summary>

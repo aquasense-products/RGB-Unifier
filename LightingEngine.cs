@@ -212,7 +212,7 @@ public sealed class LightingEngine : IDisposable
             CorsairDeviceProvider.Instance.SessionStateChanged += (_, state) => OnCorsairState(state);
             Load("Corsair", "iCUE", () => CorsairDeviceProvider.Instance);
         }
-        else SetStatus(new BrandStatus("Corsair", false, "iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)"));
+        else SetStatus(new BrandStatus("Corsair", false, Loc.T("iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)")));
         LogitechModels.AddMissing();
         Load("Logitech", "G Hub", () => LogitechDeviceProvider.Instance);
         Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
@@ -240,7 +240,7 @@ public sealed class LightingEngine : IDisposable
 
         // GK61: auch direkt per USB, aber erst nach dem Einschalten in der App (siehe MainWindow.Gk61.cs)
         _gk61 = Gk61Keyboard.Find(out string gk61Status);
-        if (_gk61 != null && Gk61On) { _gk61.Start(); list.Add(_gk61); gk61Status = "verbunden (GK61)"; }
+        if (_gk61 != null && Gk61On) { _gk61.Start(); list.Add(_gk61); gk61Status = Loc.T("verbunden (GK61)"); }
         bool gk61Ok = _gk61 != null && Gk61On;
         if (_gk61 == null)
         {
@@ -271,7 +271,7 @@ public sealed class LightingEngine : IDisposable
         Gk61On = true;
         _gk61.Start();
         lock (_orderLock) _devices = _devices.Append(_gk61).ToList();
-        SetStatus(new BrandStatus("Skyloong", true, "verbunden (GK61)"));
+        SetStatus(new BrandStatus("Skyloong", true, Loc.T("verbunden (GK61)")));
         DevicesReplaced?.Invoke();
         return true;
     }
@@ -282,7 +282,7 @@ public sealed class LightingEngine : IDisposable
         Gk61On = false;
         lock (_orderLock) _devices = _devices.Where(d => d != _gk61).ToList();
         _gk61.Dispose();
-        SetStatus(new BrandStatus("Skyloong", false, "GK61 gefunden, aber nicht eingeschaltet"));
+        SetStatus(new BrandStatus("Skyloong", false, Loc.T("GK61 gefunden, aber nicht eingeschaltet")));
         DevicesReplaced?.Invoke();
     }
 
@@ -291,7 +291,7 @@ public sealed class LightingEngine : IDisposable
         if (!driverPresent)
         {
             // Diese Treiber-DLLs darf/kann die App nicht mitliefern (nur beim Hersteller-SDK erhältlich)
-            SetStatus(new BrandStatus(brand, false, "nicht eingebaut (Hersteller-Treiber nicht in der App) – Geräte dieser Marke über OpenRGB steuern"));
+            SetStatus(new BrandStatus(brand, false, Loc.T("nicht eingebaut (Hersteller-Treiber nicht in der App) – Geräte dieser Marke über OpenRGB steuern")));
             return;
         }
         try
@@ -304,7 +304,7 @@ public sealed class LightingEngine : IDisposable
             if (count > 0)
             {
                 _providers.Add(provider);
-                SetStatus(new BrandStatus(brand, true, $"verbunden ({count} {(count == 1 ? "Gerät" : "Geräte")})"));
+                SetStatus(new BrandStatus(brand, true, Loc.F($"verbunden ({count} {(count == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))})")));
                 return;
             }
 
@@ -313,17 +313,17 @@ public sealed class LightingEngine : IDisposable
             try { provider.Dispose(); } catch { }
             if (error?.Message.Contains("error code 126") == true)
             {
-                SetStatus(new BrandStatus(brand, false, $"Treiber ließ sich nicht laden (Fehler 126: Windows-Datei fehlt) – {app} installiert?"));
+                SetStatus(new BrandStatus(brand, false, Loc.F($"Treiber ließ sich nicht laden (Fehler 126: Windows-Datei fehlt) – {app} installiert?")));
                 return;
             }
             bool asusLibMissing = brand == "ASUS" && (error is FileNotFoundException || error?.Message.Contains("AuraServiceLib") == true);
             SetStatus(asusLibMissing
-                ? new BrandStatus(brand, false, "noch nicht direkt unterstützt – ASUS-Geräte über OpenRGB steuern")
-                : new BrandStatus(brand, false, $"nicht gefunden – {app} installiert und gestartet?"));
+                ? new BrandStatus(brand, false, Loc.T("noch nicht direkt unterstützt – ASUS-Geräte über OpenRGB steuern"))
+                : new BrandStatus(brand, false, Loc.F($"nicht gefunden – {app} installiert und gestartet?")));
         }
         catch (Exception ex)
         {
-            SetStatus(new BrandStatus(brand, false, "Fehler: " + Short(ex.Message)));
+            SetStatus(new BrandStatus(brand, false, Loc.T("Fehler: ") + Short(ex.Message)));
         }
     }
 
@@ -337,10 +337,10 @@ public sealed class LightingEngine : IDisposable
     {
         if (Type.GetTypeFromProgID("aura.sdk.1") == null)
         {
-            SetStatus(new BrandStatus("ASUS", false, "nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?"));
+            SetStatus(new BrandStatus("ASUS", false, Loc.T("nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?")));
             return;
         }
-        SetStatus(new BrandStatus("ASUS", false, "verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)"));
+        SetStatus(new BrandStatus("ASUS", false, Loc.T("verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)")));
         var started = Stopwatch.StartNew();
         var task = AsusAuraDevice.LoadAsync();
 
@@ -348,7 +348,7 @@ public sealed class LightingEngine : IDisposable
         _ = Task.Delay(TimeSpan.FromSeconds(60)).ContinueWith(_ =>
         {
             if (!task.IsCompleted)
-                SetStatus(new BrandStatus("ASUS", false, "Armoury Crate antwortet seit über 1 Minute nicht – läuft Armoury Crate richtig?"));
+                SetStatus(new BrandStatus("ASUS", false, Loc.T("Armoury Crate antwortet seit über 1 Minute nicht – läuft Armoury Crate richtig?")));
             StatusesChanged?.Invoke();
         });
 
@@ -358,7 +358,7 @@ public sealed class LightingEngine : IDisposable
             {
                 var ex = t.Exception!.InnerException ?? t.Exception;
                 DiagLog.Add("ASUS", ex);
-                SetStatus(new BrandStatus("ASUS", false, "Fehler bei Armoury Crate: " + Short(ex.Message)));
+                SetStatus(new BrandStatus("ASUS", false, Loc.T("Fehler bei Armoury Crate: ") + Short(ex.Message)));
                 StatusesChanged?.Invoke();
                 return;
             }
@@ -397,12 +397,12 @@ public sealed class LightingEngine : IDisposable
                 added++;
             }
             SetStatus(added > 0
-                ? new BrandStatus("OpenRGB", true, $"verbunden ({added} {(added == 1 ? "Gerät" : "Geräte")})")
-                : new BrandStatus("OpenRGB", false, provider.Devices.Any() ? "keine zusätzlichen Geräte" : "nicht gefunden – OpenRGB mit SDK-Server starten"));
+                ? new BrandStatus("OpenRGB", true, Loc.F($"verbunden ({added} {(added == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))})"))
+                : new BrandStatus("OpenRGB", false, provider.Devices.Any() ? Loc.T("keine zusätzlichen Geräte") : Loc.T("nicht gefunden – OpenRGB mit SDK-Server starten")));
         }
         catch (Exception ex)
         {
-            SetStatus(new BrandStatus("OpenRGB", false, "nicht gefunden – OpenRGB mit SDK-Server starten"));
+            SetStatus(new BrandStatus("OpenRGB", false, Loc.T("nicht gefunden – OpenRGB mit SDK-Server starten")));
             Debug.WriteLine(ex);
         }
     }

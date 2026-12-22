@@ -7,7 +7,7 @@ public enum CustomPattern { Wave, Rings, Spiral, Flow, Comet, Sparkle, Breathe }
 public sealed class CustomEffect
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
-    public string Name { get; set; } = "Mein Effekt";
+    public string Name { get; set; } = Loc.T("Mein Effekt");
     public CustomPattern Pattern { get; set; }
     public List<string> Colors { get; set; } = new() { "#00AAFF", "#A000FF", "#FF008C" };
     public double Size { get; set; } = 0.5;       // 0 = fein, 1 = groß
@@ -20,13 +20,13 @@ public sealed class CustomEffect
 
     public static readonly (CustomPattern Pattern, string Name, string Hint)[] Patterns =
     {
-        (CustomPattern.Wave, "Welle", "Farben ziehen in eine Richtung"),
-        (CustomPattern.Rings, "Ringe", "Kreise laufen vom Mittelpunkt nach außen"),
-        (CustomPattern.Spiral, "Spirale", "Farben drehen sich um den Mittelpunkt"),
-        (CustomPattern.Flow, "Fließend", "Farben laufen weich ineinander"),
-        (CustomPattern.Comet, "Komet", "Lichtpunkte mit Schweif"),
-        (CustomPattern.Sparkle, "Funkeln", "Jede LED blinkt für sich"),
-        (CustomPattern.Breathe, "Atmen", "Alles wechselt gemeinsam die Farbe"),
+        (CustomPattern.Wave, Loc.T("Welle"), Loc.T("Farben ziehen in eine Richtung")),
+        (CustomPattern.Rings, Loc.T("Ringe"), Loc.T("Kreise laufen vom Mittelpunkt nach außen")),
+        (CustomPattern.Spiral, Loc.T("Spirale"), Loc.T("Farben drehen sich um den Mittelpunkt")),
+        (CustomPattern.Flow, Loc.T("Fließend"), Loc.T("Farben laufen weich ineinander")),
+        (CustomPattern.Comet, Loc.T("Komet"), Loc.T("Lichtpunkte mit Schweif")),
+        (CustomPattern.Sparkle, Loc.T("Funkeln"), Loc.T("Jede LED blinkt für sich")),
+        (CustomPattern.Breathe, Loc.T("Atmen"), Loc.T("Alles wechselt gemeinsam die Farbe")),
     };
 
     public bool UsesCenter => Pattern is CustomPattern.Rings or CustomPattern.Spiral;

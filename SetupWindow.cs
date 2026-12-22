@@ -13,7 +13,7 @@ public sealed class SetupWindow : Window
 
     public SetupWindow(bool update)
     {
-        Title = "RGB Unifier einrichten";
+        Title = Loc.T("RGB Unifier einrichten");
         Width = 470;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -25,21 +25,21 @@ public sealed class SetupWindow : Window
         var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
         panel.Children.Add(new TextBlock
         {
-            Text = update ? $"RGB Unifier {Installer.Version} aktualisieren" : "Willkommen bei RGB Unifier",
+            Text = update ? Loc.F($"RGB Unifier {Installer.Version} aktualisieren") : Loc.T("Willkommen bei RGB Unifier"),
             FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10),
         });
         panel.Children.Add(Hint(update
-            ? "RGB Unifier ist auf diesem PC schon installiert. „Aktualisieren“ ersetzt die installierte Version durch diese – deine Einstellungen bleiben erhalten."
-            : "Eine App für die RGB-Beleuchtung aller Marken. Beim Installieren landet RGB Unifier im Startmenü und kann mit Windows starten. Adminrechte braucht es nicht."));
-        panel.Children.Add(Hint("Damit deine Geräte gefunden werden, muss die Software deiner Marke laufen – z. B. iCUE (dort „SDK aktivieren“), G Hub oder Razer Synapse."));
+            ? Loc.T("RGB Unifier ist auf diesem PC schon installiert. „Aktualisieren“ ersetzt die installierte Version durch diese – deine Einstellungen bleiben erhalten.")
+            : Loc.T("Eine App für die RGB-Beleuchtung aller Marken. Beim Installieren landet RGB Unifier im Startmenü und kann mit Windows starten. Adminrechte braucht es nicht.")));
+        panel.Children.Add(Hint(Loc.T("Damit deine Geräte gefunden werden, muss die Software deiner Marke laufen – z. B. iCUE (dort „SDK aktivieren“), G Hub oder Razer Synapse.")));
 
-        _desktop = new CheckBox { Content = "Verknüpfung auf dem Desktop", IsChecked = true, Margin = new Thickness(0, 6, 0, 18) };
+        _desktop = new CheckBox { Content = Loc.T("Verknüpfung auf dem Desktop"), IsChecked = true, Margin = new Thickness(0, 6, 0, 18) };
         if (!update) panel.Children.Add(_desktop);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, update ? 12 : 0, 0, 0) };
-        var later = new Button { Content = "Ohne Installation starten", Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
+        var later = new Button { Content = Loc.T("Ohne Installation starten"), Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
         later.Click += (_, _) => { Install = false; DialogResult = true; };
-        var install = new Button { Content = update ? "Aktualisieren" : "Installieren", Style = (Style)Application.Current.FindResource("Knopf"), IsDefault = true };
+        var install = new Button { Content = update ? Loc.T("Aktualisieren") : Loc.T("Installieren"), Style = (Style)Application.Current.FindResource("Knopf"), IsDefault = true };
         install.Click += (_, _) => { Install = true; DialogResult = true; };
         buttons.Children.Add(later);
         buttons.Children.Add(install);

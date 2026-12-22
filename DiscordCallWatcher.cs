@@ -21,7 +21,7 @@ public sealed class DiscordCallWatcher : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly string _logPath;
     public event Action<bool>? RingingChanged;   // true = klingelt, false = vorbei
-    public string Status { get; private set; } = "startet …";
+    public string Status { get; private set; } = Loc.T("startet …");
 
     public DiscordCallWatcher(string logPath)
     {
@@ -191,16 +191,16 @@ public sealed class DiscordCallWatcher : IDisposable
             var access = await listener.RequestAccessAsync();
             if (access != UserNotificationListenerAccessStatus.Allowed)
             {
-                Status = "aktiv – hört auf den Discord-Klingelton";
+                Status = Loc.T("aktiv – hört auf den Discord-Klingelton");
                 return;
             }
         }
         catch (Exception ex)
         {
-            Status = "aktiv – hört auf den Discord-Klingelton"; _ = ex;
+            Status = Loc.T("aktiv – hört auf den Discord-Klingelton"); _ = ex;
             return;
         }
-        Status = "aktiv – hört auf den Discord-Klingelton";
+        Status = Loc.T("aktiv – hört auf den Discord-Klingelton");
 
         HashSet<uint>? seen = null;
         var ringing = new HashSet<uint>();

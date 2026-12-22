@@ -28,13 +28,14 @@ public partial class App : Application
     {
         // Fenster (Einrichtung, Hauptfenster) sollen die App nicht von selbst beenden – das macht nur "Beenden"
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Loc.Init();
         Themes.Apply(new Settings());   // Grundfarben; das Hauptfenster setzt danach die gewählten
 #if UPDATETEST
         if (e.Args.Length == 2 && e.Args[0] == "--hilfe-png") { HelpWindow.RenderPreview(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length >= 2 && e.Args[0] == "--effekte-png") { RgbZentrale.MainWindow.RenderEffects(e.Args[1], e.Args.Length > 2 ? e.Args[2] : null); Shutdown(); return; }
         if (e.Args.Length >= 2 && e.Args[0] == "--update-test") { Task.Run(() => RgbZentrale.MainWindow.UpdateTest(e.Args[1], e.Args.Length > 2)).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--ton-test") { Task.Run(() => RgbZentrale.MainWindow.AudioTest(e.Args[1])).Wait(); Shutdown(); return; }
-        if (e.Args.Length == 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
+        if (e.Args.Length >= 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
 #endif
         _mutex = new Mutex(true, MutexName, out bool first);
 
@@ -61,7 +62,7 @@ public partial class App : Application
         if (OfferInstall()) return;
         if (!EnsureOnlyCopy())
         {
-            MessageBox.Show("Die alte Version von RGB Unifier ließ sich nicht beenden. Bitte über das Symbol unten rechts › „Beenden“ schließen und diese Datei nochmal starten.",
+            MessageBox.Show(Loc.T("Die alte Version von RGB Unifier ließ sich nicht beenden. Bitte über das Symbol unten rechts › „Beenden“ schließen und diese Datei nochmal starten."),
                 "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown();
             return;
@@ -181,12 +182,12 @@ public partial class App : Application
         try
         {
             // Eine alte Kopie (z. B. im Infobereich) hält die installierte exe offen – erst beenden
-            if (!EnsureOnlyCopy()) throw new IOException("Die alte Version läuft noch und ließ sich nicht beenden.");
+            if (!EnsureOnlyCopy()) throw new IOException(Loc.T("Die alte Version läuft noch und ließ sich nicht beenden."));
             Installer.Install(desktopShortcut);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Installieren hat nicht geklappt:\n" + ex.Message + "\n\nRGB Unifier startet jetzt ohne Installation.",
+            MessageBox.Show(Loc.T("Installieren hat nicht geklappt:\n") + ex.Message + Loc.T("\n\nRGB Unifier startet jetzt ohne Installation."),
                 "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
@@ -195,11 +196,14 @@ public partial class App : Application
     }
 
     /// <summary>Die installierte Kopie starten und diese hier beenden.</summary>
-    public void RestartInstalled()
+    public void RestartInstalled() => Restart(Installer.InstalledExe, "");
+
+    /// <summary>Eine Kopie starten und diese hier beenden; das Hauptfenster muss vorher zu sein (Licht zurückgegeben).</summary>
+    public void Restart(string exe, string arguments)
     {
         // erst die Sperre freigeben, sonst hält sich die neue Kopie für die zweite
         try { if (_ownsMutex) _mutex?.ReleaseMutex(); _mutex?.Dispose(); _mutex = null; _ownsMutex = false; } catch { }
-        Process.Start(new ProcessStartInfo(Installer.InstalledExe) { UseShellExecute = true, WorkingDirectory = Installer.InstallDir });
+        Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! });
         Shutdown();
     }
 
@@ -207,17 +211,17 @@ public partial class App : Application
     {
         if (!noOtherCopy)
         {
-            MessageBox.Show("RGB Unifier läuft noch. Bitte zuerst über das Symbol unten rechts › „Beenden“ schließen und dann nochmal deinstallieren.",
-                "RGB Unifier deinstallieren", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Loc.T("RGB Unifier läuft noch. Bitte zuerst über das Symbol unten rechts › „Beenden“ schließen und dann nochmal deinstallieren."),
+                Loc.T("RGB Unifier deinstallieren"), MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
-        var answer = MessageBox.Show("RGB Unifier deinstallieren?\n\n„Ja“ entfernt auch deine Einstellungen, „Nein“ behält sie (z. B. für eine spätere Neuinstallation).",
-            "RGB Unifier deinstallieren", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        var answer = MessageBox.Show(Loc.T("RGB Unifier deinstallieren?\n\n„Ja“ entfernt auch deine Einstellungen, „Nein“ behält sie (z. B. für eine spätere Neuinstallation)."),
+            Loc.T("RGB Unifier deinstallieren"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Cancel)
         {
             Installer.Uninstall(removeSettings: answer == MessageBoxResult.Yes);
-            MessageBox.Show("RGB Unifier wurde entfernt.", "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Loc.T("RGB Unifier wurde entfernt."), "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Information);
             Installer.DeleteFilesAfterExit();   // erst nach dem OK – sonst ist die exe beim Löschen noch offen
         }
         Shutdown();

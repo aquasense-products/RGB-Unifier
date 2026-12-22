@@ -73,60 +73,60 @@ public static partial class Effects
 {
     public static readonly EffectInfo[] All =
     {
-        new(LightMode.Solid, "Eine Farbe", "\uEA3B", EffectCategory.Static, "Alle Geräte in einer Farbe.", UsesColor1: true, UsesSpeed: false),
-        new(LightMode.Gradient, "Verlauf", "\u25E7", EffectCategory.Static, "Fester Verlauf von Farbe 1 zu Farbe 2 über alle Geräte.", true, true, false),
+        new(LightMode.Solid, Loc.T("Eine Farbe"), "\uEA3B", EffectCategory.Static, Loc.T("Alle Geräte in einer Farbe."), UsesColor1: true, UsesSpeed: false),
+        new(LightMode.Gradient, Loc.T("Verlauf"), "\u25E7", EffectCategory.Static, Loc.T("Fester Verlauf von Farbe 1 zu Farbe 2 über alle Geräte."), true, true, false),
 
-        new(LightMode.Rainbow, "Regenbogen", "\uE790", EffectCategory.Animated, "Alle Geräte wechseln gemeinsam durch alle Farben."),
-        new(LightMode.RainbowWave, "Regenbogen-Welle", "\u223F", EffectCategory.Animated, "Ein Regenbogen wandert über alle Geräte."),
-        new(LightMode.SpiralRainbow, "Spiralregenbogen", "\u21BB", EffectCategory.Animated, "Ein Regenbogen dreht sich als Spirale um den Mittelpunkt.", UsesCenter: true),
-        new(LightMode.ColorShift, "Farbwechsel", "\uE8AB", EffectCategory.Animated, "Weicher Wechsel zwischen Farbe 1 und Farbe 2.", true, true),
-        new(LightMode.ColorWave, "Farbwelle", "\u224B", EffectCategory.Animated, "Zwei Farben wandern als Welle über alle Geräte.", true, true),
-        new(LightMode.ColorPulse, "Farbpulse", "\uE945", EffectCategory.Animated, "Farbige Pulse tauchen auf und breiten sich aus.", true, true),
-        new(LightMode.Breathing, "Atmen", "\uE706", EffectCategory.Animated, "Pulsiert langsam auf und ab.", UsesColor1: true),
-        new(LightMode.Heartbeat, "Herzschlag", "\uE95E", EffectCategory.Animated, "Doppelter Schlag wie ein Herz.", UsesColor1: true),
-        new(LightMode.Visor, "Visier", "\u27F7", EffectCategory.Animated, "Ein Lichtbalken fährt hin und her.", true, true),
-        new(LightMode.Ripple, "Kräuseln", "\uECCB", EffectCategory.Animated, "Ringe breiten sich vom Mittelpunkt aus.", true, true, UsesCenter: true),
-        new(LightMode.Rain, "Regen", "\uEB42", EffectCategory.Animated, "Tropfen fallen von oben nach unten.", true, true),
-        new(LightMode.Watercolor, "Wasserfarbe", "\uE771", EffectCategory.Animated, "Weiche, ineinanderlaufende Farben."),
-        new(LightMode.Plasma, "Plasma", "\u273A", EffectCategory.Animated, "Wabernde Farbmuster rund um den Mittelpunkt.", UsesCenter: true),
-        new(LightMode.Fire, "Feuer", "\uECAD", EffectCategory.Animated, "Flackernde Flammen."),
-        new(LightMode.Aurora, "Polarlicht", "\uE708", EffectCategory.Animated, "Leuchtende Vorhänge ziehen über den Nachthimmel: unten grün, oben violett."),
-        new(LightMode.Starfield, "Sternenhimmel", "\uE734", EffectCategory.Animated, "Einzelne LEDs funkeln wie Sterne.", UsesColor1: true),
-        new(LightMode.Comet, "Komet", "\u2604", EffectCategory.Animated, "Ein Lichtpunkt zieht mit langem Schweif vorbei.", true, true),
-        new(LightMode.Meteors, "Sternschnuppen", "\u2726", EffectCategory.Animated, "Sternschnuppen fallen schräg über alle Geräte.", UsesColor1: true),
-        new(LightMode.Radar, "Radar", "\uE701", EffectCategory.Animated, "Ein Strahl dreht sich um den Mittelpunkt, Punkte blitzen auf.", true, true, UsesCenter: true),
-        new(LightMode.Tunnel, "Tunnel", "\u25CE", EffectCategory.Animated, "Ringe in zwei Farben ziehen dich in den Mittelpunkt.", true, true, UsesCenter: true),
-        new(LightMode.Chase, "Lauflicht", "\u22EF", EffectCategory.Animated, "Lichtpunkte laufen hintereinander her wie an einer Kinoreklame.", true, true),
-        new(LightMode.Matrix, "Matrix", "\uE943", EffectCategory.Animated, "Grüner Code rieselt von oben nach unten."),
-        new(LightMode.Ocean, "Ozean", "\u2248", EffectCategory.Animated, "Ruhige Wellen in Blau und Türkis mit hellen Schaumkronen."),
-        new(LightMode.Lava, "Lavalampe", "\u25D5", EffectCategory.Animated, "Große, träge Blasen steigen auf und verschmelzen.", true, true),
-        new(LightMode.Bubbles, "Seifenblasen", "\u25CC", EffectCategory.Animated, "Schillernde Ringe wachsen und zerplatzen."),
-        new(LightMode.Fireworks, "Feuerwerk", "\u2739", EffectCategory.Animated, "Raketen platzen in bunten Farben."),
-        new(LightMode.Confetti, "Konfetti", "\u2059", EffectCategory.Animated, "Bunte Punkte tauchen überall auf und verblassen."),
-        new(LightMode.Snow, "Schneefall", "\u2744", EffectCategory.Animated, "Weiße Flocken sinken langsam herab."),
-        new(LightMode.Thunder, "Gewitter", "\u26A1", EffectCategory.Animated, "Dunkle Wolken, ab und zu ein Blitz."),
-        new(LightMode.Candle, "Kerzenlicht", "\uE793", EffectCategory.Animated, "Warmes, leises Flackern."),
-        new(LightMode.Sunset, "Sonnenuntergang", "\u2600", EffectCategory.Animated, "Der Himmel wandert langsam von Gold über Pink zu Nachtblau."),
-        new(LightMode.Neon, "Neonschild", "\uE781", EffectCategory.Animated, "Zwei Neonröhren, die manchmal flackern.", true, true),
-        new(LightMode.Police, "Blaulicht", "\uE7BA", EffectCategory.Animated, "Links und rechts blinken abwechselnd.", true, true),
+        new(LightMode.Rainbow, Loc.T("Regenbogen"), "\uE790", EffectCategory.Animated, Loc.T("Alle Geräte wechseln gemeinsam durch alle Farben.")),
+        new(LightMode.RainbowWave, Loc.T("Regenbogen-Welle"), "\u223F", EffectCategory.Animated, Loc.T("Ein Regenbogen wandert über alle Geräte.")),
+        new(LightMode.SpiralRainbow, Loc.T("Spiralregenbogen"), "\u21BB", EffectCategory.Animated, Loc.T("Ein Regenbogen dreht sich als Spirale um den Mittelpunkt."), UsesCenter: true),
+        new(LightMode.ColorShift, Loc.T("Farbwechsel"), "\uE8AB", EffectCategory.Animated, Loc.T("Weicher Wechsel zwischen Farbe 1 und Farbe 2."), true, true),
+        new(LightMode.ColorWave, Loc.T("Farbwelle"), "\u224B", EffectCategory.Animated, Loc.T("Zwei Farben wandern als Welle über alle Geräte."), true, true),
+        new(LightMode.ColorPulse, Loc.T("Farbpulse"), "\uE945", EffectCategory.Animated, Loc.T("Farbige Pulse tauchen auf und breiten sich aus."), true, true),
+        new(LightMode.Breathing, Loc.T("Atmen"), "\uE706", EffectCategory.Animated, Loc.T("Pulsiert langsam auf und ab."), UsesColor1: true),
+        new(LightMode.Heartbeat, Loc.T("Herzschlag"), "\uE95E", EffectCategory.Animated, Loc.T("Doppelter Schlag wie ein Herz."), UsesColor1: true),
+        new(LightMode.Visor, Loc.T("Visier"), "\u27F7", EffectCategory.Animated, Loc.T("Ein Lichtbalken fährt hin und her."), true, true),
+        new(LightMode.Ripple, Loc.T("Kräuseln"), "\uECCB", EffectCategory.Animated, Loc.T("Ringe breiten sich vom Mittelpunkt aus."), true, true, UsesCenter: true),
+        new(LightMode.Rain, Loc.T("Regen"), "\uEB42", EffectCategory.Animated, Loc.T("Tropfen fallen von oben nach unten."), true, true),
+        new(LightMode.Watercolor, Loc.T("Wasserfarbe"), "\uE771", EffectCategory.Animated, Loc.T("Weiche, ineinanderlaufende Farben.")),
+        new(LightMode.Plasma, "Plasma", "\u273A", EffectCategory.Animated, Loc.T("Wabernde Farbmuster rund um den Mittelpunkt."), UsesCenter: true),
+        new(LightMode.Fire, Loc.T("Feuer"), "\uECAD", EffectCategory.Animated, Loc.T("Flackernde Flammen.")),
+        new(LightMode.Aurora, Loc.T("Polarlicht"), "\uE708", EffectCategory.Animated, Loc.T("Leuchtende Vorhänge ziehen über den Nachthimmel: unten grün, oben violett.")),
+        new(LightMode.Starfield, Loc.T("Sternenhimmel"), "\uE734", EffectCategory.Animated, Loc.T("Einzelne LEDs funkeln wie Sterne."), UsesColor1: true),
+        new(LightMode.Comet, Loc.T("Komet"), "\u2604", EffectCategory.Animated, Loc.T("Ein Lichtpunkt zieht mit langem Schweif vorbei."), true, true),
+        new(LightMode.Meteors, Loc.T("Sternschnuppen"), "\u2726", EffectCategory.Animated, Loc.T("Sternschnuppen fallen schräg über alle Geräte."), UsesColor1: true),
+        new(LightMode.Radar, "Radar", "\uE701", EffectCategory.Animated, Loc.T("Ein Strahl dreht sich um den Mittelpunkt, Punkte blitzen auf."), true, true, UsesCenter: true),
+        new(LightMode.Tunnel, "Tunnel", "\u25CE", EffectCategory.Animated, Loc.T("Ringe in zwei Farben ziehen dich in den Mittelpunkt."), true, true, UsesCenter: true),
+        new(LightMode.Chase, Loc.T("Lauflicht"), "\u22EF", EffectCategory.Animated, Loc.T("Lichtpunkte laufen hintereinander her wie an einer Kinoreklame."), true, true),
+        new(LightMode.Matrix, "Matrix", "\uE943", EffectCategory.Animated, Loc.T("Grüner Code rieselt von oben nach unten.")),
+        new(LightMode.Ocean, Loc.T("Ozean"), "\u2248", EffectCategory.Animated, Loc.T("Ruhige Wellen in Blau und Türkis mit hellen Schaumkronen.")),
+        new(LightMode.Lava, Loc.T("Lavalampe"), "\u25D5", EffectCategory.Animated, Loc.T("Große, träge Blasen steigen auf und verschmelzen."), true, true),
+        new(LightMode.Bubbles, Loc.T("Seifenblasen"), "\u25CC", EffectCategory.Animated, Loc.T("Schillernde Ringe wachsen und zerplatzen.")),
+        new(LightMode.Fireworks, Loc.T("Feuerwerk"), "\u2739", EffectCategory.Animated, Loc.T("Raketen platzen in bunten Farben.")),
+        new(LightMode.Confetti, Loc.T("Konfetti"), "\u2059", EffectCategory.Animated, Loc.T("Bunte Punkte tauchen überall auf und verblassen.")),
+        new(LightMode.Snow, Loc.T("Schneefall"), "\u2744", EffectCategory.Animated, Loc.T("Weiße Flocken sinken langsam herab.")),
+        new(LightMode.Thunder, Loc.T("Gewitter"), "\u26A1", EffectCategory.Animated, Loc.T("Dunkle Wolken, ab und zu ein Blitz.")),
+        new(LightMode.Candle, Loc.T("Kerzenlicht"), "\uE793", EffectCategory.Animated, Loc.T("Warmes, leises Flackern.")),
+        new(LightMode.Sunset, Loc.T("Sonnenuntergang"), "\u2600", EffectCategory.Animated, Loc.T("Der Himmel wandert langsam von Gold über Pink zu Nachtblau.")),
+        new(LightMode.Neon, Loc.T("Neonschild"), "\uE781", EffectCategory.Animated, Loc.T("Zwei Neonröhren, die manchmal flackern."), true, true),
+        new(LightMode.Police, Loc.T("Blaulicht"), "\uE7BA", EffectCategory.Animated, Loc.T("Links und rechts blinken abwechselnd."), true, true),
 
-        new(LightMode.Keys, "Tastenbeleuchtung", "\uE765", EffectCategory.Reactive, "Gedrückte Tasten leuchten auf, Ringe laufen über die Geräte. Tasten werden nur für das Licht genutzt, nichts wird gespeichert.", true, true),
-        new(LightMode.Screen, "Bildschirm", "\uE7F4", EffectCategory.Reactive, "Spiegelt den Hauptbildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe.", UsesSpeed: false),
-        new(LightMode.Music, "Musik", "\uE8D6", EffectCategory.Reactive, "Säulen für Bass, Mitten und Höhen. Rechts wählst du, welche Programme zählen.", true, true, UsesSpeed: false),
-        new(LightMode.BassPulse, "Bass-Welle", "\uE93E", EffectCategory.Reactive, "Der Bass drückt einen Lichtkreis vom Mittelpunkt nach außen.", true, true, UsesSpeed: false, UsesCenter: true),
-        new(LightMode.Spectrum, "Farborgel", "\uE9E9", EffectCategory.Reactive, "Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist.", UsesSpeed: false),
-        new(LightMode.Heatmap, "Wärmebild", "\uE9CA", EffectCategory.Reactive, "Tasten werden heiß, je öfter du sie drückst, und kühlen langsam ab. Nichts wird gespeichert.", UsesSpeed: false),
-        new(LightMode.CpuLoad, "CPU-Auslastung", "\uE9D9", EffectCategory.Reactive, "Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll.", UsesSpeed: false),
+        new(LightMode.Keys, Loc.T("Tastenbeleuchtung"), "\uE765", EffectCategory.Reactive, Loc.T("Gedrückte Tasten leuchten auf, Ringe laufen über die Geräte. Tasten werden nur für das Licht genutzt, nichts wird gespeichert."), true, true),
+        new(LightMode.Screen, Loc.T("Bildschirm"), "\uE7F4", EffectCategory.Reactive, Loc.T("Spiegelt den Hauptbildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe."), UsesSpeed: false),
+        new(LightMode.Music, Loc.T("Musik"), "\uE8D6", EffectCategory.Reactive, Loc.T("Säulen für Bass, Mitten und Höhen. Rechts wählst du, welche Programme zählen."), true, true, UsesSpeed: false),
+        new(LightMode.BassPulse, Loc.T("Bass-Welle"), "\uE93E", EffectCategory.Reactive, Loc.T("Der Bass drückt einen Lichtkreis vom Mittelpunkt nach außen."), true, true, UsesSpeed: false, UsesCenter: true),
+        new(LightMode.Spectrum, Loc.T("Farborgel"), "\uE9E9", EffectCategory.Reactive, Loc.T("Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist."), UsesSpeed: false),
+        new(LightMode.Heatmap, Loc.T("Wärmebild"), "\uE9CA", EffectCategory.Reactive, Loc.T("Tasten werden heiß, je öfter du sie drückst, und kühlen langsam ab. Nichts wird gespeichert."), UsesSpeed: false),
+        new(LightMode.CpuLoad, Loc.T("CPU-Auslastung"), "\uE9D9", EffectCategory.Reactive, Loc.T("Zeigt, wie stark der Prozessor gerade arbeitet: grün = ruhig, rot = voll."), UsesSpeed: false),
     };
 
-    private static readonly EffectInfo CustomInfo = new(LightMode.Custom, "Eigener Effekt", "\uE771", EffectCategory.Animated, "Selbst gebaut.");
+    private static readonly EffectInfo CustomInfo = new(LightMode.Custom, Loc.T("Eigener Effekt"), "\uE771", EffectCategory.Animated, Loc.T("Selbst gebaut."));
 
     public static bool Exists(LightMode mode) => mode == LightMode.Custom || All.Any(e => e.Mode == mode);
     public static EffectInfo Info(LightMode mode) => All.FirstOrDefault(e => e.Mode == mode) ?? CustomInfo;
 
     /// <summary>Info mit dem Namen und den Möglichkeiten eines eigenen Effekts.</summary>
     public static EffectInfo Info(LightMode mode, CustomEffect? custom) => mode != LightMode.Custom || custom == null ? Info(mode)
-        : CustomInfo with { Name = custom.Name, Description = CustomEffect.Patterns.First(p => p.Pattern == custom.Pattern).Hint + " – selbst gebaut.", UsesCenter = custom.UsesCenter };
+        : CustomInfo with { Name = custom.Name, Description = CustomEffect.Patterns.First(p => p.Pattern == custom.Pattern).Hint + Loc.T(" – selbst gebaut."), UsesCenter = custom.UsesCenter };
 
     public static bool NeedsKeys(LightMode mode) => mode is LightMode.Keys or LightMode.Heatmap;
     public static bool NeedsAudio(LightMode mode, BakedEffect? custom) =>

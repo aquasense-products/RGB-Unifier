@@ -115,7 +115,7 @@ public sealed class MicMuteWatcher : IDisposable
 
     private readonly CancellationTokenSource _cts = new();
     public volatile bool Muted;
-    public string Status { get; private set; } = "startet …";
+    public string Status { get; private set; } = Loc.T("startet …");
     public event Action<bool>? Changed;
 
     public MicMuteWatcher() => _ = Task.Run(() => Loop(_cts.Token));
@@ -159,10 +159,10 @@ public sealed class MicMuteWatcher : IDisposable
             bool now = windows || discord;
             Status = (windows, discord, discordSeen) switch
             {
-                (true, _, _) => "stumm (Windows/Headset)",
-                (_, true, _) => "stumm (Discord)",
-                (_, _, true) => "aktiv – Windows und Discord",
-                _ => "aktiv – Windows (Discord-Fenster nicht offen)",
+                (true, _, _) => Loc.T("stumm (Windows/Headset)"),
+                (_, true, _) => Loc.T("stumm (Discord)"),
+                (_, _, true) => Loc.T("aktiv – Windows und Discord"),
+                _ => Loc.T("aktiv – Windows (Discord-Fenster nicht offen)"),
             };
             if (now != Muted) { Muted = now; Changed?.Invoke(now); }
 
@@ -246,7 +246,7 @@ public sealed class NotificationWatcher : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly Func<IReadOnlyList<NotifyRule>> _rules;
     public event Action<(byte R, byte G, byte B)>? Flash;
-    public string Status { get; private set; } = "startet …";
+    public string Status { get; private set; } = Loc.T("startet …");
     /// <summary>Apps, von denen gerade Meldungen im Info-Center liegen – zur Auswahl in der App.</summary>
     public IReadOnlyList<string> KnownApps { get; private set; } = Array.Empty<string>();
 
@@ -264,12 +264,12 @@ public sealed class NotificationWatcher : IDisposable
             listener = UserNotificationListener.Current;
             if (await listener.RequestAccessAsync() != UserNotificationListenerAccessStatus.Allowed)
             {
-                Status = "kein Zugriff – Windows-Einstellungen › Datenschutz › Benachrichtigungen erlauben";
+                Status = Loc.T("kein Zugriff – Windows-Einstellungen › Datenschutz › Benachrichtigungen erlauben");
                 return;
             }
         }
-        catch { Status = "Windows-Benachrichtigungen nicht verfügbar"; return; }
-        Status = "aktiv";
+        catch { Status = Loc.T("Windows-Benachrichtigungen nicht verfügbar"); return; }
+        Status = Loc.T("aktiv");
 
         HashSet<uint>? seen = null;
         while (!token.IsCancellationRequested)

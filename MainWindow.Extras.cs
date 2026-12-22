@@ -46,7 +46,7 @@ public partial class MainWindow
         NightToSlider.Value = Math.Clamp(_settings.NightTo, 0, 23);
         NightLevelSlider.Value = Math.Clamp(_settings.NightBrightness, 0, 1) * 100;
         HotkeyCheck.IsChecked = _settings.Hotkeys;
-        NotifyPickButton.ToolTip = Tip("Apps, die gerade Benachrichtigungen im Info-Center haben");
+        NotifyPickButton.ToolTip = Tip(Loc.T("Apps, die gerade Benachrichtigungen im Info-Center haben"));
 
         AutoUpdateCheck.IsChecked = _settings.AutoUpdateCheck;
         foreach (var p in _settings.Profiles) p.FillFrom(_settings);
@@ -117,7 +117,7 @@ public partial class MainWindow
     private void TestPattern_Click(object sender, RoutedEventArgs e)
     {
         _engine.StartTestPattern();
-        HelpStatus.Text = "Testbild läuft: 0–2 s rot, 2–4 s grün, 4–6 s blau, 6–10 s Balken links → rechts, 10–14 s Balken oben → unten, dann weiß.";
+        HelpStatus.Text = Loc.T("Testbild läuft: 0–2 s rot, 2–4 s grün, 4–6 s blau, 6–10 s Balken links → rechts, 10–14 s Balken oben → unten, dann weiß.");
     }
 
     private void Help_Click(object sender, RoutedEventArgs e) => OpenHelp(null);
@@ -137,12 +137,12 @@ public partial class MainWindow
         {
             SaveSettings();
             string path = DiagnosticReport.Write(_engine, _settings);
-            HelpStatus.Text = "Gespeichert auf dem Desktop: „RGB Unifier Fehlerbericht.txt“ – diese Datei verschicken.";
+            HelpStatus.Text = Loc.T("Gespeichert auf dem Desktop: „RGB Unifier Fehlerbericht.txt“ – diese Datei verschicken.");
             Process.Start("explorer.exe", $"/select,\"{path}\"");
         }
         catch (Exception ex)
         {
-            HelpStatus.Text = "Fehlerbericht ging nicht: " + ex.Message;
+            HelpStatus.Text = Loc.T("Fehlerbericht ging nicht: ") + ex.Message;
         }
     }
 
@@ -152,7 +152,7 @@ public partial class MainWindow
         try { Installer.Install(desktopShortcut: true); }
         catch (Exception ex)
         {
-            MessageBox.Show("Installieren hat nicht geklappt:\n" + ex.Message, "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Loc.T("Installieren hat nicht geklappt:\n") + ex.Message, "RGB Unifier", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         _reallyExit = true;
@@ -227,9 +227,9 @@ public partial class MainWindow
 
     private void UpdateExtraStatus()
     {
-        if (_mic != null) MicStatus.Text = "Esc und Headset leuchten rot, wenn du stummgeschaltet bist. Jetzt: " + _mic.Status;
-        else MicStatus.Text = "Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist.";
-        NotifyStatus.Text = _notify == null ? "aus" : _notify.Status == "aktiv" ? "aktiv – Farbpunkt anklicken öffnet die Farbauswahl." : _notify.Status;
+        if (_mic != null) MicStatus.Text = Loc.T("Esc und Headset leuchten rot, wenn du stummgeschaltet bist. Jetzt: ") + _mic.Status;
+        else MicStatus.Text = Loc.T("Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist.");
+        NotifyStatus.Text = _notify == null ? Loc.T("aus") : _notify.Status == Loc.T("aktiv") ? Loc.T("aktiv – Farbpunkt anklicken öffnet die Farbauswahl.") : _notify.Status;
     }
 
     // ======================================================================
@@ -248,8 +248,8 @@ public partial class MainWindow
 
     private void UpdateNightLabels()
     {
-        NightFromValue.Text = $"{NightFromSlider.Value:0} Uhr";
-        NightToValue.Text = $"{NightToSlider.Value:0} Uhr";
+        NightFromValue.Text = Loc.F($"{NightFromSlider.Value:0} Uhr");
+        NightToValue.Text = Loc.F($"{NightToSlider.Value:0} Uhr");
         NightLevelValue.Text = $"{NightLevelSlider.Value:0} %";
     }
 
@@ -328,15 +328,15 @@ public partial class MainWindow
         _hotkeysOn = false;
         if (!on)
         {
-            HotkeyStatus.Text = "Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus";
+            HotkeyStatus.Text = Loc.T("Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus");
             return;
         }
         var failed = new List<string>();
         foreach (var (id, vk, name) in HotkeyList)
-            if (!RegisterHotKey(_hwnd, id, 0x1 | 0x2, vk)) failed.Add("Strg+Alt+" + name);   // Alt + Strg
+            if (!RegisterHotKey(_hwnd, id, 0x1 | 0x2, vk)) failed.Add(Loc.T("Strg+Alt+") + name);   // Alt + Strg
         _hotkeysOn = failed.Count < HotkeyList.Length;
-        HotkeyStatus.Text = "Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus"
-            + (failed.Count > 0 ? $"\nBelegt von einem anderen Programm: {string.Join(", ", failed)}" : "");
+        HotkeyStatus.Text = Loc.T("Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus")
+            + (failed.Count > 0 ? Loc.F($"\nBelegt von einem anderen Programm: {string.Join(", ", failed)}") : "");
     }
 
     private void OnHotkey(int id)
@@ -404,7 +404,7 @@ public partial class MainWindow
     private FrameworkElement ListRow(UIElement? left, UIElement middle, Action remove)
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4), LastChildFill = true };
-        var x = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "×", Padding = new Thickness(8, 1, 8, 2), ToolTip = Tip("Entfernen") };
+        var x = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "×", Padding = new Thickness(8, 1, 8, 2), ToolTip = Tip(Loc.T("Entfernen")) };
         x.Click += (_, _) => remove();
         DockPanel.SetDock(x, Dock.Right);
         row.Children.Add(x);
@@ -449,9 +449,9 @@ public partial class MainWindow
             var dotButton = new Button
             {
                 Content = dot, Template = BareButton, Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = Tip("Farbe ändern"), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = Tip(Loc.T("Farbe ändern")), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
             };
-            System.Windows.Automation.AutomationProperties.SetName(dotButton, $"Farbe für {rule.App} ändern");
+            System.Windows.Automation.AutomationProperties.SetName(dotButton, Loc.F($"Farbe für {rule.App} ändern"));
             dotButton.Click += (_, _) => ShowColorPicker(dotButton, rule.App, rule.Color, hex =>
             {
                 rule.Color = hex;
@@ -570,13 +570,13 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = $"Farbe für {title}", FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = "Vorlage anklicken oder eigene Farbe mischen", FontSize = 11, Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = Loc.F($"Farbe für {title}"), FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = Loc.T("Vorlage anklicken oder eigene Farbe mischen"), FontSize = 11, Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap },
             },
         });
 
         var codeRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-        var ok = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "Fertig", Margin = new Thickness(8, 0, 0, 0) };
+        var ok = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Fertig"), Margin = new Thickness(8, 0, 0, 0) };
         ok.Click += (_, _) => popup.IsOpen = false;
         DockPanel.SetDock(ok, Dock.Right);
         codeRow.Children.Add(ok);
@@ -586,11 +586,11 @@ public partial class MainWindow
         var panel = new StackPanel { Width = 8 * 28 };
         panel.Children.Add(head);
         panel.Children.Add(swatches);
-        panel.Children.Add(Label("Eigene Farbe: Farbton", 4));
+        panel.Children.Add(Label(Loc.T("Eigene Farbe: Farbton"), 4));
         panel.Children.Add(hue);
-        panel.Children.Add(Label("Sättigung"));
+        panel.Children.Add(Label(Loc.T("Sättigung")));
         panel.Children.Add(sat);
-        panel.Children.Add(Label("Helligkeit"));
+        panel.Children.Add(Label(Loc.T("Helligkeit")));
         panel.Children.Add(light);
         panel.Children.Add(codeRow);
 
@@ -649,8 +649,8 @@ public partial class MainWindow
             .Where(a => !_settings.NotifyRules.Any(r => r.App.Equals(a, StringComparison.OrdinalIgnoreCase)))
             .Select(a => (a, (Action)(() => AddNotifyApp(a)))).ToList();
         ShowPicker((FrameworkElement)sender, apps,
-            _notify == null ? "Erst „Aufblitzen bei Benachrichtigungen“ einschalten."
-                            : "Gerade liegen keine Benachrichtigungen im Info-Center. Namen einfach links eintippen.");
+            _notify == null ? Loc.T("Erst „Aufblitzen bei Benachrichtigungen“ einschalten.")
+                            : Loc.T("Gerade liegen keine Benachrichtigungen im Info-Center. Namen einfach links eintippen."));
     }
 
     // ======================================================================
@@ -680,7 +680,7 @@ public partial class MainWindow
         var items = running
             .Where(r => !_settings.Profiles.Any(p => p.Process.Equals(r.Name, StringComparison.OrdinalIgnoreCase)))
             .Select(r => ($"{r.Name}  ·  {Shorten(r.Title, 40)}", (Action)(() => AddProfile(r.Name)))).ToList();
-        ShowPicker(anchor, items, "Kein passendes Programm offen. Starte das Programm (z. B. dein Spiel) und versuch es nochmal.");
+        ShowPicker(anchor, items, Loc.T("Kein passendes Programm offen. Starte das Programm (z. B. dein Spiel) und versuch es nochmal."));
     }
 
     private static string Shorten(string s, int max) => s.Length > max ? s[..max] + "…" : s;
@@ -700,7 +700,7 @@ public partial class MainWindow
     private void TimerStop_Click(object sender, RoutedEventArgs e) => StopTimer(finished: false);
 
     private void StartPomodoro() =>
-        StartTimers((25, (255, 70, 60), "Arbeitszeit"), (5, (0, 220, 110), "Pause"));
+        StartTimers((25, (255, 70, 60), Loc.T("Arbeitszeit")), (5, (0, 220, 110), Loc.T("Pause")));
 
     private void StartMinutes(double minutes) => StartTimers((minutes, (60, 170, 255), $"Timer {minutes:0} min"));
 
@@ -733,7 +733,7 @@ public partial class MainWindow
         if (DateTime.Now >= _timerEnd)
         {
             _engine.Flash(_timerColor, 4);
-            _tray?.ShowBalloonTip(4000, "RGB Unifier · Timer", $"{_timerLabel} ist vorbei.", System.Windows.Forms.ToolTipIcon.Info);
+            _tray?.ShowBalloonTip(4000, "RGB Unifier · Timer", Loc.F($"{_timerLabel} ist vorbei."), System.Windows.Forms.ToolTipIcon.Info);
             NextTimerStep();
             return;
         }
@@ -744,8 +744,8 @@ public partial class MainWindow
     {
         var left = _timerEnd - DateTime.Now;
         if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-        string next = _timerSteps.Count > 0 ? $", danach {_timerSteps.Peek().Label}" : "";
-        TimerStatus.Text = $"{_timerLabel}: noch {(int)left.TotalMinutes}:{left.Seconds:00}{next}";
+        string next = _timerSteps.Count > 0 ? Loc.F($", danach {_timerSteps.Peek().Label}") : "";
+        TimerStatus.Text = Loc.F($"{_timerLabel}: noch {(int)left.TotalMinutes}:{left.Seconds:00}{next}");
         if (_tray?.ContextMenuStrip?.Items["timer"] is System.Windows.Forms.ToolStripMenuItem menu)
             menu.Text = $"Timer ({(int)left.TotalMinutes}:{left.Seconds:00})";
     }
@@ -755,7 +755,7 @@ public partial class MainWindow
         _timerSteps.Clear();
         _timerTick?.Stop();
         _engine.ClearTimer();
-        TimerStatus.Text = finished ? "Fertig! Nächster Timer?" : "Kein Timer aktiv.";
+        TimerStatus.Text = finished ? Loc.T("Fertig! Nächster Timer?") : Loc.T("Kein Timer aktiv.");
         if (_tray?.ContextMenuStrip?.Items["timer"] is System.Windows.Forms.ToolStripMenuItem menu) menu.Text = "Timer";
     }
 
@@ -789,7 +789,7 @@ public partial class MainWindow
                 timer.DropDownItems.Add($"{m} min", null, (_, _) => Dispatcher.Invoke(() => StartMinutes(minutes)));
             }
             timer.DropDownItems.Add(new System.Windows.Forms.ToolStripSeparator());
-            timer.DropDownItems.Add("Timer stoppen", null, (_, _) => Dispatcher.Invoke(() => StopTimer(false)));
+            timer.DropDownItems.Add(Loc.T("Timer stoppen"), null, (_, _) => Dispatcher.Invoke(() => StopTimer(false)));
         }
     }
 }

@@ -1,0 +1,61 @@
+﻿RGB Unifier 1.8.0
+=================
+
+One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
+Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 and many more through OpenRGB
+(HyperX, Turtle Beach, NZXT ...). 42 effects and a builder for your own, screen mirroring,
+music, key lighting, waves on Discord calls and many extras.
+
+
+Getting started
+---------------
+1. Extract "RGB Unifier.exe" from the ZIP (e.g. to Downloads) and double-click it.
+   No other files are needed, and .NET does not have to be installed.
+2. Windows may warn you ("Windows protected your PC") because the app is not signed by
+   a company: "More info" > "Run anyway".
+3. "Welcome to RGB Unifier" appears:
+   - "Install" (recommended): adds RGB Unifier to the Start menu (and the desktop if you like)
+     and lets it start with Windows. No admin rights needed.
+     You can delete the downloaded exe afterwards.
+   - "Start without installing": just runs it. You can still install it later
+     ("Settings" > "General" > "Install as a program").
+
+Language: the app follows your Windows language. Change it under "Settings" > "General".
+New version? The app tells you: click "Update" at the top. Your settings are kept.
+Remove: Windows Settings > Apps > Installed apps > RGB Unifier > Uninstall.
+
+
+So that your devices are found
+------------------------------
+Your brand's software must be installed and running:
+- Corsair:      iCUE (turn on "Enable SDK" in the iCUE settings)
+- Logitech:     G Hub
+- Razer:        Razer Synapse
+- SteelSeries:  SteelSeries GG
+- ASUS:         Armoury Crate (often slow at startup, the devices then appear a little later)
+- Other brands (MSI, Wooting, Cooler Master ...): install and start OpenRGB and turn on its "SDK Server"
+- Roccat Kone Aimo 16K: works directly, but Roccat Swarm must not be running
+- Skyloong GK61 / SK61 with cable (new) and ISY IGM 5000 (new): work directly, the
+  manufacturer's program must be closed. Click the entry on the left to set them up.
+
+The left side of the app shows which brands are connected. Hover over "Not found" to see why.
+
+
+Good to know
+------------
+- The X at the top right does not close the app, it keeps running in the background
+  (icon at the bottom right next to the clock).
+- To quit: right-click that icon > "Quit".
+- Arrange your devices in the preview at the top with the mouse. Effects run across them that way.
+- DPI, macros and equalizer are still set in the manufacturer's software.
+- Profiles: "+" at the top adds one. Double-click to rename, right-click to rename or delete.
+- Hotkeys: Ctrl+Alt+Up/Down = brightness, Left/Right = effect, Ctrl+Alt+Enter = on/off.
+
+
+If something does not light up correctly
+----------------------------------------
+"Settings" > "Help":
+- "Guides (ASUS, OpenRGB ...)": step-by-step help for every brand with download links.
+- "Test pattern (16 s)": red, green, blue, then a white bar from left to right and top to bottom.
+- "Create problem report": saves "RGB Unifier Fehlerbericht.txt" on your desktop
+  (devices, connections, errors - no personal data, written in German). Send this file to the developer.

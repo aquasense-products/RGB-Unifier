@@ -61,6 +61,8 @@ public sealed class Settings
     public MusicSpread MusicSpread { get; set; } = MusicSpread.Across;
     public string MusicDevice { get; set; } = "";
     public bool AutoUpdateCheck { get; set; } = true;
+    /// <summary>"de", "en" oder leer = wie Windows (seit 1.8).</summary>
+    public string Language { get; set; } = "";
 
     /// <summary>GK61: eingeschaltet und mit dem Tipp-Test bestätigt (seit 1.7.1).</summary>
     public bool Gk61On { get; set; }
@@ -83,6 +85,18 @@ public sealed class Settings
     private static string FilePath => Path.Combine(AppData, "RGB Unifier", "settings.json");
 #endif
     private static string OldFilePath => Path.Combine(AppData, "RGB-Zentrale", "settings.json");   // Name bis Dezember 2026
+
+    /// <summary>Nur die Sprache lesen – sie muss feststehen, bevor irgendein Text entsteht (auch vor <see cref="Load"/>).</summary>
+    public static string ReadLanguage()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return "";
+            using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
+            return doc.RootElement.TryGetProperty(nameof(Language), out var l) ? l.GetString() ?? "" : "";
+        }
+        catch { return ""; }
+    }
 
     public static Settings Load()
     {

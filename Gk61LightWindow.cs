@@ -13,7 +13,7 @@ public partial class MainWindow
     {
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = "Eigenes Licht · hier klicken zum Einstellen", Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
+        text.Children.Add(new TextBlock { Text = Loc.T("Eigenes Licht · hier klicken zum Einstellen"), Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
         var tile = new Border
         {
             Child = text, CornerRadius = new CornerRadius(11), Padding = new Thickness(12, 9, 9, 9), Margin = new Thickness(0, 0, 0, 8),
@@ -38,8 +38,8 @@ public sealed class Gk61LightWindow : Window
 {
     internal static readonly (string Name, WpfColor Color)[] Colors =
     {
-        ("Bunt", WpfColor.FromRgb(200, 200, 200)), ("Rot", WpfColor.FromRgb(255, 40, 40)), ("Grün", WpfColor.FromRgb(40, 220, 80)), ("Blau", WpfColor.FromRgb(50, 90, 255)),
-        ("Gelb", WpfColor.FromRgb(255, 220, 40)), ("Pink", WpfColor.FromRgb(255, 50, 220)), ("Türkis", WpfColor.FromRgb(40, 230, 240)), ("Weiß", WpfColor.FromRgb(255, 255, 255)),
+        (Loc.T("Bunt"), WpfColor.FromRgb(200, 200, 200)), (Loc.T("Rot"), WpfColor.FromRgb(255, 40, 40)), (Loc.T("Grün"), WpfColor.FromRgb(40, 220, 80)), (Loc.T("Blau"), WpfColor.FromRgb(50, 90, 255)),
+        (Loc.T("Gelb"), WpfColor.FromRgb(255, 220, 40)), ("Pink", WpfColor.FromRgb(255, 50, 220)), (Loc.T("Türkis"), WpfColor.FromRgb(40, 230, 240)), (Loc.T("Weiß"), WpfColor.FromRgb(255, 255, 255)),
     };
 
     public readonly Button ApplyButton;
@@ -51,7 +51,7 @@ public sealed class Gk61LightWindow : Window
         var light = new Gk61Light { Effect = saved.Effect, Color = saved.Color, Speed = saved.Speed, Brightness = saved.Brightness };
         if (Gk61Oem.AllEffects.All(e => e.Id != light.Effect)) light.Effect = Gk61Oem.AppColor;
 
-        Title = "Licht der GK61";
+        Title = Loc.T("Licht der GK61");
         Width = 540;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -62,18 +62,18 @@ public sealed class Gk61LightWindow : Window
         FontFamily = new FontFamily("Segoe UI");
 
         var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
-        panel.Children.Add(new TextBlock { Text = "Licht der GK61", FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
-        panel.Children.Add(Hint("Diese GK61 speichert jede Änderung dauerhaft. Darum läuft sie nicht mit den Live-Effekten mit, sondern bekommt hier ihr eigenes Licht. „Übernehmen“ ersetzt das bisherige Licht der Tastatur."));
+        panel.Children.Add(new TextBlock { Text = Loc.T("Licht der GK61"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(Hint(Loc.T("Diese GK61 speichert jede Änderung dauerhaft. Darum läuft sie nicht mit den Live-Effekten mit, sondern bekommt hier ihr eigenes Licht. „Übernehmen“ ersetzt das bisherige Licht der Tastatur.")));
 
         var effects = new WrapPanel { Margin = new Thickness(0, 4, 0, 10) };
         var colors = new WrapPanel();
         var colorRow = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-        colorRow.Children.Add(Label("Farbe"));
+        colorRow.Children.Add(Label(Loc.T("Farbe")));
         colorRow.Children.Add(colors);
-        var speedRow = Level("Tempo", "Gk61", 5, light.Speed, v => light.Speed = v);
-        var brightRow = Level("Helligkeit", "Gk61", 5, light.Brightness, v => light.Brightness = v);
+        var speedRow = Level(Loc.T("Tempo"), "Gk61", 5, light.Speed, v => light.Speed = v);
+        var brightRow = Level(Loc.T("Helligkeit"), "Gk61", 5, light.Brightness, v => light.Brightness = v);
         var colorButtons = new List<RadioButton>();
-        var appHint = Hint("Nimmt die Farben, die im Hauptfenster rechts unter „Farben“ stehen (z. B. beim Effekt „Eine Farbe“ oder „Verlauf“). Änderst du sie dort, hier nochmal „Übernehmen“ drücken.");
+        var appHint = Hint(Loc.T("Nimmt die Farben, die im Hauptfenster rechts unter „Farben“ stehen (z. B. beim Effekt „Eine Farbe“ oder „Verlauf“). Änderst du sie dort, hier nochmal „Übernehmen“ drücken."));
 
         void ShowOptions()
         {
@@ -102,34 +102,34 @@ public sealed class Gk61LightWindow : Window
             EffectButtons[e.Id] = b;
             effects.Children.Add(b);
         }
-        panel.Children.Add(Label("Effekt"));
+        panel.Children.Add(Label(Loc.T("Effekt")));
         panel.Children.Add(effects);
         panel.Children.Add(appHint);
         panel.Children.Add(colorRow);
         panel.Children.Add(speedRow);
         panel.Children.Add(brightRow);
-        State = Hint(keyboard.Supported ? "" : $"Die Tastatur wurde gefunden, aber ihre Ausführung ({keyboard.Signature}) ist der App noch nicht bekannt. Bitte einen Fehlerbericht schicken.");
+        State = Hint(keyboard.Supported ? "" : Loc.F($"Die Tastatur wurde gefunden, aber ihre Ausführung ({keyboard.Signature}) ist der App noch nicht bekannt. Bitte einen Fehlerbericht schicken."));
         panel.Children.Add(State);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var close = new Button { Content = "Schließen", IsCancel = true, Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
-        ApplyButton = new Button { Content = "Übernehmen", IsEnabled = keyboard.Supported, Style = (Style)Application.Current.FindResource("Knopf") };
+        var close = new Button { Content = Loc.T("Schließen"), IsCancel = true, Style = (Style)Application.Current.FindResource("KnopfLeise"), Margin = new Thickness(0, 0, 10, 0) };
+        ApplyButton = new Button { Content = Loc.T("Übernehmen"), IsEnabled = keyboard.Supported, Style = (Style)Application.Current.FindResource("Knopf") };
         ApplyButton.Click += async (_, _) =>
         {
             ApplyButton.IsEnabled = false;
-            State.Text = "Wird übertragen …";
+            State.Text = Loc.T("Wird übertragen …");
             var send = new Gk61Light { Effect = light.Effect, Color = light.Color, Speed = light.Speed, Brightness = light.Brightness };
             var (c1, c2) = appColors();
             try
             {
                 await Task.Run(() => keyboard.Apply(send, c1, c2));
                 applied(send);
-                State.Text = "Übernommen und in der Tastatur gespeichert.";
+                State.Text = Loc.T("Übernommen und in der Tastatur gespeichert.");
             }
             catch (Exception ex)
             {
                 DiagLog.Add("GK61 (OEM) Licht", ex);
-                State.Text = "Hat nicht geklappt: " + ex.Message;
+                State.Text = Loc.T("Hat nicht geklappt: ") + ex.Message;
             }
             ApplyButton.IsEnabled = true;
         };

@@ -19,13 +19,13 @@ public partial class MainWindow
     private bool _buildingTabs, _buildingRing;
     private bool _picking;         // Pipette aktiv
     private Ellipse? _ringMarker;
-    private const string DefaultPreviewHint = "  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein";
+    private static readonly string DefaultPreviewHint = Loc.T("  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein");
 
     private void InitProfilesUi()
     {
         BuildProfileTabs();
         BuildRingOptions();
-        AddProfileButton.ToolTip = Tip("Neues Profil – übernimmt das Licht, das gerade läuft");
+        AddProfileButton.ToolTip = Tip(Loc.T("Neues Profil – übernimmt das Licht, das gerade läuft"));
         PreviewKeyDown += (_, e) => { if (_picking && e.Key == Key.Escape) { SetPicking(false); e.Handled = true; } };
     }
 
@@ -43,7 +43,7 @@ public partial class MainWindow
         {
             list.Add(new UsageProfile
             {
-                Name = "Standard", Mode = _settings.Mode, Color1 = _settings.Color1, Color2 = _settings.Color2,
+                Name = Loc.T("Standard"), Mode = _settings.Mode, Color1 = _settings.Color1, Color2 = _settings.Color2,
                 Speed = _settings.Speed, Brightness = _settings.Brightness, Reverse = _settings.Reverse, ShortcutKeys = _settings.ShortcutKeys,
             });
             foreach (var sc in _settings.Scenes)
@@ -107,7 +107,7 @@ public partial class MainWindow
                 Content = list[i].Name,
                 Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0),
                 IsChecked = i == _settings.ActiveUsageProfile,
-                ToolTip = Tip("Doppelklick: umbenennen · Rechtsklick: umbenennen oder löschen"),
+                ToolTip = Tip(Loc.T("Doppelklick: umbenennen · Rechtsklick: umbenennen oder löschen")),
             };
             tab.Checked += (_, _) => { if (!_buildingTabs) SwitchProfile(index); };
             tab.MouseDoubleClick += (_, e) => { RenameProfile(index, tab); e.Handled = true; };
@@ -148,8 +148,8 @@ public partial class MainWindow
         SaveSettings();
         var list = _settings.UsageProfiles;
         int n = list.Count + 1;
-        while (list.Any(p => p.Name.Equals($"Profil {n}", StringComparison.OrdinalIgnoreCase))) n++;
-        var copy = new UsageProfile { Name = $"Profil {n}", Centers = new Dictionary<string, EffectCenter>(ActiveProfile.Centers) };
+        while (list.Any(p => p.Name.Equals(Loc.F($"Profil {n}"), StringComparison.OrdinalIgnoreCase))) n++;
+        var copy = new UsageProfile { Name = Loc.F($"Profil {n}"), Centers = new Dictionary<string, EffectCenter>(ActiveProfile.Centers) };
         list.Add(copy);
         _settings.ActiveUsageProfile = list.Count - 1;
         StoreActiveProfile();   // neues Profil startet mit dem Licht, das gerade läuft
@@ -164,8 +164,8 @@ public partial class MainWindow
 
     private void ShowProfileMenu(int index, FrameworkElement anchor)
     {
-        var items = new List<(string, Action)> { ("Umbenennen …", () => RenameProfile(index, anchor)) };
-        if (_settings.UsageProfiles.Count > 1) items.Add(("Löschen", () => DeleteProfile(index)));
+        var items = new List<(string, Action)> { (Loc.T("Umbenennen …"), () => RenameProfile(index, anchor)) };
+        if (_settings.UsageProfiles.Count > 1) items.Add((Loc.T("Löschen"), () => DeleteProfile(index)));
         ShowPicker(anchor, items, "");
     }
 
@@ -173,7 +173,7 @@ public partial class MainWindow
     {
         if (index < 0 || index >= _settings.UsageProfiles.Count) return;
         var profile = _settings.UsageProfiles[index];
-        var box = new TextBox { Text = profile.Name, Width = 190, MaxLength = 20, Tag = "Name, z. B. Zocken" };
+        var box = new TextBox { Text = profile.Name, Width = 190, MaxLength = 20, Tag = Loc.T("Name, z. B. Zocken") };
         var ok = new Button { Style = (Style)FindResource("KnopfKlein"), Content = "OK", Margin = new Thickness(8, 0, 0, 0) };
         var popup = new Popup
         {
@@ -210,7 +210,7 @@ public partial class MainWindow
             {
                 Children =
                 {
-                    new TextBlock { Text = "Profil umbenennen", FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) },
+                    new TextBlock { Text = Loc.T("Profil umbenennen"), FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) },
                     row,
                 },
             },
@@ -223,7 +223,7 @@ public partial class MainWindow
     {
         var list = _settings.UsageProfiles;
         if (list.Count <= 1 || index < 0 || index >= list.Count) return;
-        if (MessageBox.Show(this, $"Profil „{list[index].Name}“ löschen?", "RGB Unifier", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(this, Loc.F($"Profil „{list[index].Name}“ löschen?"), "RGB Unifier", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         SaveSettings();
         int active = _settings.ActiveUsageProfile;
@@ -246,8 +246,8 @@ public partial class MainWindow
     private void UpdateProfileNote()
     {
         if (ProfileNote == null || _settings.UsageProfiles.Count == 0) return;
-        ProfileNote.Text = $"Profil „{ActiveProfile.Name}“";
-        ProfileNote.ToolTip = Tip("Farben, Effekt und Regler gehören zum gewählten Profil oben und werden darin automatisch gespeichert.");
+        ProfileNote.Text = Loc.F($"Profil „{ActiveProfile.Name}“");
+        ProfileNote.ToolTip = Tip(Loc.T("Farben, Effekt und Regler gehören zum gewählten Profil oben und werden darin automatisch gespeichert."));
     }
 
     // ======================================================================
@@ -261,7 +261,7 @@ public partial class MainWindow
         SettingsViewCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         LightView.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SettingsIcon.Text = on ? "\uE72B" : "\uE713";   // Zurück-Pfeil / Zahnrad
-        SettingsLabel.Text = on ? "Zurück zum Licht" : "Einstellungen";
+        SettingsLabel.Text = on ? Loc.T("Zurück zum Licht") : Loc.T("Einstellungen");
         if (on) { Reveal(new FrameworkElement[] { SettingsViewCard }); SettingsScroll.ScrollToTop(); }
         else { Reveal(new FrameworkElement[] { DevicesCard, EffectsCard, SettingsCard }); SetPicking(false); }
         RefreshOverride();
@@ -305,7 +305,7 @@ public partial class MainWindow
             rb.Checked += (_, _) => { if (!_buildingRing) SetRingOrigin(id, 0.5, 0.5); };
             RingOriginPanel.Children.Add(rb);
         }
-        Option("Mitte aller Geräte", "");
+        Option(Loc.T("Mitte aller Geräte"), "");
         foreach (var d in _engine.Devices.Where(d => d.Enabled))
             Option(d.Name.Length > 28 ? d.Name[..28] + "…" : d.Name, d.Id);
         _buildingRing = false;
@@ -330,10 +330,10 @@ public partial class MainWindow
     {
         string id = _settings.RingDevice ?? "";
         var dev = _engine.Devices.FirstOrDefault(d => d.Id == id && d.Enabled);
-        RingOriginStatus.Text = id == "" ? "Start: Mitte aller Geräte"
-            : dev == null ? "Gerät gerade nicht verbunden – bis dahin starten die Wellen in der Mitte."
-            : RingAtCenter ? $"Start: Mitte von {dev.Name}"
-            : $"Start: eigener Punkt auf {dev.Name}";
+        RingOriginStatus.Text = id == "" ? Loc.T("Start: Mitte aller Geräte")
+            : dev == null ? Loc.T("Gerät gerade nicht verbunden – bis dahin starten die Wellen in der Mitte.")
+            : RingAtCenter ? Loc.F($"Start: Mitte von {dev.Name}")
+            : Loc.F($"Start: eigener Punkt auf {dev.Name}");
     }
 
     private void Pipette_Click(object sender, RoutedEventArgs e)
@@ -342,7 +342,7 @@ public partial class MainWindow
         else
         {
             _markerCenter = null;
-            StartPicking("an der die Anruf-Wellen starten sollen", SetRingOrigin);
+            StartPicking(Loc.T("an der die Anruf-Wellen starten sollen"), SetRingOrigin);
         }
     }
 
@@ -359,15 +359,15 @@ public partial class MainWindow
     {
         if (on && !_bubbles.Any(b => !b.Demo))
         {
-            RingOriginStatus.Text = CenterStatus.Text = "Noch keine Geräte verbunden – erst dann lässt sich ein Punkt wählen.";
+            RingOriginStatus.Text = CenterStatus.Text = Loc.T("Noch keine Geräte verbunden – erst dann lässt sich ein Punkt wählen.");
             on = false;
         }
         _picking = on;
-        PipetteLabel.Text = on ? "Abbrechen" : "Punkt selbst wählen";
+        PipetteLabel.Text = on ? Loc.T("Abbrechen") : Loc.T("Punkt selbst wählen");
         foreach (var b in _bubbles)
             if (!b.Demo) b.Body.Cursor = on ? Cursors.Cross : Cursors.SizeAll;
         PreviewCanvas.Cursor = on ? Cursors.Cross : null;
-        PreviewHint.Text = on ? "  ·  Pipette: auf die Stelle klicken, " + what + " (Esc bricht ab)" : DefaultPreviewHint;
+        PreviewHint.Text = on ? Loc.T("  ·  Pipette: auf die Stelle klicken, ") + what + Loc.T(" (Esc bricht ab)") : DefaultPreviewHint;
         PreviewHint.Foreground = (Brush)FindResource(on ? "Accent" : "Muted");
     }
 

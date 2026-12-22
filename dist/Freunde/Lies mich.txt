@@ -1,5 +1,6 @@
-﻿RGB Unifier 1.7.6
+﻿RGB Unifier 1.8.0
 =================
+(English: see "Read me.txt")
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
 ASUS, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
@@ -92,6 +93,7 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
 - Programm-Profile: eigener Effekt pro Programm (z. B. Discord, ein Spiel). Er läuft nur, solange
   genau dieses Programm vorne ist. Jedes Programm hat seine eigenen Farben, Regler und Anzeigen.
 - Ruhemodus (unter "Automatik"): nach einer Zeit ohne Maus und Tastatur Licht aus oder ein eigener Effekt.
+- Sprache: Deutsch oder Englisch (unter "Allgemein"). Beim ersten Start gilt die Sprache von Windows.
 - Aussehen: Farben der App, Geräte als Symbole oder klassisch. Falsches Symbol oder falsche Tastatur-Größe? Rechtsklick auf das Gerät.
 - Feedback: Idee oder Problem schreiben. Es landet öffentlich auf GitHub (dafür braucht man ein GitHub-Konto),
   "Text kopieren" geht auch ohne.

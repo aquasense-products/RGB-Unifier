@@ -50,15 +50,15 @@ public sealed class IsyMouse
 
     public static readonly Effect[] AllEffects =
     {
-        new(2, "Feste Farbe", 0x40, false, true, ColorChoice.Fixed),
-        new(3, "Atmen", 0x44, true, false, ColorChoice.FixedOrRainbow),
-        new(7, "Flimmern", 0x7C, false, false, ColorChoice.Fixed),
-        new(1, "Farbstrom", 0x3E, true, false, ColorChoice.None),
-        new(5, "Farbwechsel", 0x5C, true, false, ColorChoice.None),
-        new(9, "Welle", 0x84, true, false, ColorChoice.None),
-        new(4, "Rücklicht", 0x5B, true, false, ColorChoice.None),
-        new(8, "Sterne", 0x83, true, false, ColorChoice.None),
-        new(0, "Aus", 0, false, false, ColorChoice.None),
+        new(2, Loc.T("Feste Farbe"), 0x40, false, true, ColorChoice.Fixed),
+        new(3, Loc.T("Atmen"), 0x44, true, false, ColorChoice.FixedOrRainbow),
+        new(7, Loc.T("Flimmern"), 0x7C, false, false, ColorChoice.Fixed),
+        new(1, Loc.T("Farbstrom"), 0x3E, true, false, ColorChoice.None),
+        new(5, Loc.T("Farbwechsel"), 0x5C, true, false, ColorChoice.None),
+        new(9, Loc.T("Welle"), 0x84, true, false, ColorChoice.None),
+        new(4, Loc.T("Rücklicht"), 0x5B, true, false, ColorChoice.None),
+        new(8, Loc.T("Sterne"), 0x83, true, false, ColorChoice.None),
+        new(0, Loc.T("Aus"), 0, false, false, ColorChoice.None),
     };
 
     private static readonly (byte R, byte G, byte B)[] Palette =
@@ -82,16 +82,16 @@ public sealed class IsyMouse
         try
         {
             using var link = connect();
-            if (link == null) { status = "keine ISY IGM 5000 gefunden"; return null; }
+            if (link == null) { status = Loc.T("keine ISY IGM 5000 gefunden"); return null; }
             mouse.Read(link);
-            status = "IGM 5000 (eigenes Licht)";
+            status = Loc.T("IGM 5000 (eigenes Licht)");
         }
         catch (Exception ex)
         {
             // Funkmaus schläft vielleicht nur: trotzdem anzeigen, „Übernehmen“ prüft noch einmal
             DiagLog.Add("ISY-Maus suchen", ex);
             mouse.Info = "nicht lesbar: " + ex.Message;
-            status = "IGM 5000 gefunden, antwortet aber noch nicht – Maus kurz bewegen";
+            status = Loc.T("IGM 5000 gefunden, antwortet aber noch nicht – Maus kurz bewegen");
         }
         return mouse;
     }
@@ -111,9 +111,9 @@ public sealed class IsyMouse
             var r = link.ReadSettings();
             Info = r.Length >= SettingsLength ? $"Platz {link.Profile}, Kopf {Convert.ToHexString(r, 0, Start)}, Sensor {r[Start + 1]:X2}, Rate {r[Start + 2]:X2}, DPI {r[Start + 3]:X2}, Effekt {r[EffectAt]:X2}" : $"nur {r.Length} Byte";
             // dieselben Prüfungen wie das Hersteller-Programm, dazu ein bekannter Effekt und mindestens eine DPI-Stufe
-            if (r.Length < SettingsLength || r[0] != 4) problem = "unerwartete Antwort";
-            else if ((r[Start + 1] & 0x3F) is 0 or > 0x17 || r[Start + 3] == 0) problem = "leere Antwort – Maus kurz bewegen und nochmal versuchen";
-            else if ((r[Start + 2] & 0x0F) is < 1 or > 4 || r[EffectAt] > 0x0B || r.AsSpan(Start + 5, 16).IndexOfAnyExcept((byte)0) < 0) problem = "unbekannte Einstellungen in der Maus";
+            if (r.Length < SettingsLength || r[0] != 4) problem = Loc.T("unerwartete Antwort");
+            else if ((r[Start + 1] & 0x3F) is 0 or > 0x17 || r[Start + 3] == 0) problem = Loc.T("leere Antwort – Maus kurz bewegen und nochmal versuchen");
+            else if ((r[Start + 2] & 0x0F) is < 1 or > 4 || r[EffectAt] > 0x0B || r.AsSpan(Start + 5, 16).IndexOfAnyExcept((byte)0) < 0) problem = Loc.T("unbekannte Einstellungen in der Maus");
             else return r;
         }
         throw new IsyException(problem);
@@ -122,10 +122,10 @@ public sealed class IsyMouse
     /// <summary>Licht einstellen. Schreibt dauerhaft in die Maus – nur auf ausdrücklichen Wunsch des Nutzers aufrufen.</summary>
     public void Apply(IsyLight light, (byte R, byte G, byte B) appColor)
     {
-        using var link = _connect() ?? throw new IsyException("Maus nicht gefunden – steckt der USB-Empfänger?");
+        using var link = _connect() ?? throw new IsyException(Loc.T("Maus nicht gefunden – steckt der USB-Empfänger?"));
         var before = Read(link);
         // Zweimal gleich gelesen? Über Funk kann eine Antwort unvollständig sein.
-        if (!Read(link).AsSpan(Start, Used).SequenceEqual(before.AsSpan(Start, Used))) throw new IsyException("Verbindung unsicher – nichts geändert, bitte nochmal versuchen");
+        if (!Read(link).AsSpan(Start, Used).SequenceEqual(before.AsSpan(Start, Used))) throw new IsyException(Loc.T("Verbindung unsicher – nichts geändert, bitte nochmal versuchen"));
 
         var report = Change(before, light, appColor, link.Profile);
         link.WriteSettings(report);
@@ -136,7 +136,7 @@ public sealed class IsyMouse
         {
             for (int i = 0; i < Used; i++)
                 if (after[Start + i] != report[Start + i]) DiagLog.Add("ISY-Maus Licht", new IsyException($"Byte {i:X2}: gesendet {report[Start + i]:X2}, gelesen {after[Start + i]:X2}"));
-            if (after[EffectAt] != report[EffectAt]) throw new IsyException("die Maus hat das Licht nicht übernommen");
+            if (after[EffectAt] != report[EffectAt]) throw new IsyException(Loc.T("die Maus hat das Licht nicht übernommen"));
         }
     }
 
@@ -186,8 +186,8 @@ public sealed class IsyMouse
             var devices = DeviceList.Local.GetHidDevices(VendorId, ProductIds[i]).ToList();
             HidDevice? With(int length) => devices.FirstOrDefault(d => { try { return d.GetMaxFeatureReportLength() == length; } catch { return false; } });
             if (With(CommandLength) is not { } commands || With(SettingsLength) is not { } settings) continue;
-            if (!commands.TryOpen(out HidStream c)) throw new IsyException("Maus lässt sich nicht öffnen – läuft das Hersteller-Programm noch?");
-            if (!settings.TryOpen(out HidStream s)) { c.Dispose(); throw new IsyException("Maus lässt sich nicht öffnen – läuft das Hersteller-Programm noch?"); }
+            if (!commands.TryOpen(out HidStream c)) throw new IsyException(Loc.T("Maus lässt sich nicht öffnen – läuft das Hersteller-Programm noch?"));
+            if (!settings.TryOpen(out HidStream s)) { c.Dispose(); throw new IsyException(Loc.T("Maus lässt sich nicht öffnen – läuft das Hersteller-Programm noch?")); }
             return new UsbLink(c, s, i + 1);
         }
         return null;

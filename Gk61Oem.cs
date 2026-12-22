@@ -34,24 +34,24 @@ public sealed class Gk61Oem
     /// <summary>Auswahl im Fenster. Nummern ab 2 = eingebaute Effekte der Tastatur.</summary>
     public static readonly Effect[] AllEffects =
     {
-        new(AppColor, "Farbe der App", false, ColorChoice.None),
-        new(AppGradient, "Verlauf der App", false, ColorChoice.None),
-        new(7, "Feste Farbe", false, ColorChoice.Fixed),
-        new(5, "Atmen", true, ColorChoice.FixedOrRainbow),
-        new(8, "Welle", true, ColorChoice.FixedOrRainbow),
-        new(3, "Regenbogen-Welle", true, ColorChoice.None),
-        new(9, "Welle aus der Mitte", true, ColorChoice.None),
-        new(17, "Kreuz-Welle", true, ColorChoice.None),
-        new(18, "Farbwechsel", true, ColorChoice.None),
-        new(2, "Wirbel", true, ColorChoice.None),
-        new(4, "Leuchten beim Tippen", true, ColorChoice.FixedOrRainbow),
-        new(6, "Kräuseln beim Tippen", true, ColorChoice.FixedOrRainbow),
-        new(10, "Lauflicht", true, ColorChoice.None),
-        new(15, "Schlange", true, ColorChoice.None),
-        new(12, "Herz", true, ColorChoice.None),
-        new(13, "Springbrunnen", true, ColorChoice.None),
-        new(16, "Wilder Tanz", true, ColorChoice.FixedOrRainbow),
-        new(1, "Aus", false, ColorChoice.None),
+        new(AppColor, Loc.T("Farbe der App"), false, ColorChoice.None),
+        new(AppGradient, Loc.T("Verlauf der App"), false, ColorChoice.None),
+        new(7, Loc.T("Feste Farbe"), false, ColorChoice.Fixed),
+        new(5, Loc.T("Atmen"), true, ColorChoice.FixedOrRainbow),
+        new(8, Loc.T("Welle"), true, ColorChoice.FixedOrRainbow),
+        new(3, Loc.T("Regenbogen-Welle"), true, ColorChoice.None),
+        new(9, Loc.T("Welle aus der Mitte"), true, ColorChoice.None),
+        new(17, Loc.T("Kreuz-Welle"), true, ColorChoice.None),
+        new(18, Loc.T("Farbwechsel"), true, ColorChoice.None),
+        new(2, Loc.T("Wirbel"), true, ColorChoice.None),
+        new(4, Loc.T("Leuchten beim Tippen"), true, ColorChoice.FixedOrRainbow),
+        new(6, Loc.T("Kräuseln beim Tippen"), true, ColorChoice.FixedOrRainbow),
+        new(10, Loc.T("Lauflicht"), true, ColorChoice.None),
+        new(15, Loc.T("Schlange"), true, ColorChoice.None),
+        new(12, Loc.T("Herz"), true, ColorChoice.None),
+        new(13, Loc.T("Springbrunnen"), true, ColorChoice.None),
+        new(16, Loc.T("Wilder Tanz"), true, ColorChoice.FixedOrRainbow),
+        new(1, Loc.T("Aus"), false, ColorChoice.None),
     };
 
     private readonly Func<IGk61Link?> _connect;
@@ -71,14 +71,14 @@ public sealed class Gk61Oem
         try
         {
             using var link = connect();
-            if (link == null) { status = "keine GK61 gefunden"; return null; }
+            if (link == null) { status = Loc.T("keine GK61 gefunden"); return null; }
             kb.Check(link);
-            status = kb.Supported ? "GK61 (eigenes Licht)" : $"GK61 gefunden, aber die Ausführung {kb.Signature} kennt die App noch nicht";
+            status = kb.Supported ? Loc.T("GK61 (eigenes Licht)") : Loc.F($"GK61 gefunden, aber die Ausführung {kb.Signature} kennt die App noch nicht");
         }
         catch (Exception ex)
         {
             DiagLog.Add("GK61 (OEM) suchen", ex);
-            status = "GK61 gefunden, antwortet aber nicht – läuft das Hersteller-Programm noch?";
+            status = Loc.T("GK61 gefunden, antwortet aber nicht – läuft das Hersteller-Programm noch?");
         }
         return kb;
     }
@@ -94,9 +94,9 @@ public sealed class Gk61Oem
     public void Apply(Gk61Light light, (byte R, byte G, byte B) color1, (byte R, byte G, byte B) color2)
     {
         var packets = Packets(light, color1, color2);
-        using var link = _connect() ?? throw new Gk61Exception("Tastatur nicht gefunden – ist sie angesteckt?");
+        using var link = _connect() ?? throw new Gk61Exception(Loc.T("Tastatur nicht gefunden – ist sie angesteckt?"));
         Check(link);
-        if (!Supported) throw new Gk61Exception($"diese Ausführung ({Signature}) kennt die App noch nicht");
+        if (!Supported) throw new Gk61Exception(Loc.F($"diese Ausführung ({Signature}) kennt die App noch nicht"));
         foreach (var p in packets)
         {
             Request(link, p);
@@ -169,7 +169,7 @@ public sealed class Gk61Oem
         long end = Environment.TickCount64 + 2000;
         for (int left = 2000; left > 0; left = (int)(end - Environment.TickCount64))
             if (link.Read(left) is { } r && r[0] == command[0]) return r;
-        throw new Gk61Exception($"keine Antwort auf {command[0]:X2}");
+        throw new Gk61Exception(Loc.F($"keine Antwort auf {command[0]:X2}"));
     }
 
     // ---------- USB ----------
@@ -184,7 +184,7 @@ public sealed class Gk61Oem
     {
         var device = FindUsb();
         if (device == null) return null;
-        if (!device.TryOpen(out HidStream stream)) throw new InvalidOperationException("Tastatur lässt sich nicht öffnen");
+        if (!device.TryOpen(out HidStream stream)) throw new InvalidOperationException(Loc.T("Tastatur lässt sich nicht öffnen"));
         return new UsbLink(stream, device.GetMaxInputReportLength(), device.GetMaxOutputReportLength());
     }
 

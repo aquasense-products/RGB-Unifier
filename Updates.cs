@@ -44,7 +44,7 @@ public static class GitHubProject
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var answer = await Http.GetAsync($"{Api}/{path}", stop.Token);
         if (answer.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
-            throw new IOException("GitHub lässt gerade keine weiteren Anfragen zu – in einer Stunde nochmal versuchen.");
+            throw new IOException(Loc.T("GitHub lässt gerade keine weiteren Anfragen zu – in einer Stunde nochmal versuchen."));
         answer.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await answer.Content.ReadAsStringAsync(stop.Token));
     }
@@ -83,8 +83,8 @@ public static class GitHubProject
     {
         // nur vom eigenen Projekt laden, und nur, wenn GitHub eine Prüfsumme dazu nennt
         if (!update.DownloadUrl.StartsWith(Page + "/releases/download/", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Unerwartete Download-Adresse.");
-        if (update.Sha256.Length != 64) throw new InvalidDataException("GitHub nennt keine Prüfsumme für diese Datei.");
+            throw new InvalidDataException(Loc.T("Unerwartete Download-Adresse."));
+        if (update.Sha256.Length != 64) throw new InvalidDataException(Loc.T("GitHub nennt keine Prüfsumme für diese Datei."));
 
         string dir = Path.Combine(Path.GetTempPath(), "RGB Unifier Update");
         Directory.CreateDirectory(dir);
@@ -110,7 +110,7 @@ public static class GitHubProject
                 progress(update.Size > 0 ? Math.Min(1, done / (double)update.Size) : 0);
             }
             if (done != update.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Die Datei kam nicht vollständig an.");
+                throw new InvalidDataException(Loc.T("Die Datei kam nicht vollständig an."));
         }
         File.Move(part, path, overwrite: true);
         return path;

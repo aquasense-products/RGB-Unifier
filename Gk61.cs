@@ -55,12 +55,12 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
         try
         {
             using var link = connect();
-            if (link == null) { status = "keine GK61 gefunden"; return null; }
+            if (link == null) { status = Loc.T("keine GK61 gefunden"); return null; }
             uint model = ReadModel(link);
             var layout = LayoutOf(model);
             DiagLog.Add($"GK61: Modell {model}{(layout == null ? " (unbekannt)" : "")}");
-            if (layout == null) { status = $"Tastatur gefunden, aber Modell {model} kennt die App noch nicht"; return null; }
-            status = "GK61 gefunden";
+            if (layout == null) { status = Loc.F($"Tastatur gefunden, aber Modell {model} kennt die App noch nicht"); return null; }
+            status = Loc.T("GK61 gefunden");
             return new Gk61Keyboard(connect, model, layout) { Id = "Skyloong|GK61|1", Name = "GK61", Manufacturer = "Skyloong",
                 IsKeyboard = true, TypeName = "Keyboard (direkt per USB)", PositionSource = "aus der Tastenlage",
                 LedX = layout.X, LedY = layout.Y, LedIds = layout.Ids };
@@ -68,7 +68,7 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
         catch (Exception ex)
         {
             DiagLog.Add("GK61 suchen", ex);
-            status = "Tastatur gefunden, antwortet aber nicht – läuft das GK6X-Programm noch?";
+            status = Loc.T("Tastatur gefunden, antwortet aber nicht – läuft das GK6X-Programm noch?");
             return null;
         }
     }
@@ -85,7 +85,7 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
     private static uint ReadModel(IGk61Link link)
     {
         var reply = Request(link, Packet(OpInfo, 8), 1000);
-        if (reply[2] != 1) throw new Gk61Exception("Modell-Abfrage abgelehnt");
+        if (reply[2] != 1) throw new Gk61Exception(Loc.T("Modell-Abfrage abgelehnt"));
         return BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(8));
     }
 
@@ -160,7 +160,7 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
                     if (Problem != null || Environment.TickCount64 < nextTry) continue;
                     link = _connect();
                     if (link == null) { nextTry = Environment.TickCount64 + 3000; continue; }   // abgesteckt: später nochmal schauen
-                    if (ReadModel(link) != Model) throw new Gk61Exception("anderes Modell angesteckt");
+                    if (ReadModel(link) != Model) throw new Gk61Exception(Loc.T("anderes Modell angesteckt"));
                     Enter(link);
                     lock (_lock) _changed = true;
                 }
@@ -257,7 +257,7 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
     {
         link.Write(packet);
         return WaitFor(link, packet[0], timeoutMs, packet[0] == OpInfo ? packet[1] : -1)
-            ?? throw new Gk61Exception($"keine Antwort auf {packet[0]:X2} {packet[1]:X2}");
+            ?? throw new Gk61Exception(Loc.F($"keine Antwort auf {packet[0]:X2} {packet[1]:X2}"));
     }
 
     /// <summary>Wartet auf die Antwort; andere Meldungen (z. B. Profil an der Tastatur gewechselt) werden übersprungen.</summary>
@@ -411,7 +411,7 @@ public sealed class Gk61Keyboard : DeviceEntry, IDisposable
             try { return d.GetMaxInputReportLength() == 65 && d.GetMaxOutputReportLength() == 65; } catch { return false; }
         });
         if (device == null) return null;
-        if (!device.TryOpen(out HidStream stream)) throw new InvalidOperationException("Tastatur lässt sich nicht öffnen");
+        if (!device.TryOpen(out HidStream stream)) throw new InvalidOperationException(Loc.T("Tastatur lässt sich nicht öffnen"));
         return new UsbLink(stream);
     }
 

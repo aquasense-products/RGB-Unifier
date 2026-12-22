@@ -209,7 +209,7 @@ public static class Installer
         link.TargetPath = InstalledExe;
         link.WorkingDirectory = InstallDir;
         link.IconLocation = InstalledExe + ",0";
-        link.Description = "RGB-Beleuchtung aller Marken in einer App";
+        link.Description = Loc.T("RGB-Beleuchtung aller Marken in einer App");
         link.Save();
     }
 }

@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loc.Apply(this);
         Themes.Apply(_settings);
         Backdrop.Current = BackdropLayer;   // muss vor dem ersten Zeichnen der Glas-Karten stehen
         _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard, SettingsViewCard };
@@ -94,6 +95,7 @@ public partial class MainWindow : Window
             ((FrameworkElement)SettingsScroll.Content).RequestBringIntoView += (_, e) => { if (!SettingsScroll.IsKeyboardFocusWithin) e.Handled = true; };
             StartRendering();
             if (_startedByAutostart) HideToTray();   // beim Windows-Start nur im Infobereich
+            if (Environment.GetCommandLineArgs().Contains(SettingsFlag)) ShowSettings(true);   // nach dem Umstellen der Sprache
             ShowStatuses(connecting: true);
 
 #if UPDATETEST
@@ -122,7 +124,7 @@ public partial class MainWindow : Window
         BrandList.Children.Clear();
         if (connecting)
         {
-            BrandList.Children.Add(StatusLine("Suche Geräte aller Marken …", false, null));
+            BrandList.Children.Add(StatusLine(Loc.T("Suche Geräte aller Marken …"), false, null));
             return;
         }
         foreach (var s in _engine.Statuses.Where(s => s.Connected))
@@ -134,8 +136,8 @@ public partial class MainWindow : Window
         var missing = _engine.Statuses.Where(s => !s.Connected && !(gk61Waiting && s.Brand == "Skyloong")).ToList();
         if (missing.Count > 0)
         {
-            string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + "\n\nKlicken: Anleitungen öffnen";
-            var line = StatusLine("Nicht gefunden: " + string.Join(", ", missing.Select(s => s.Brand)), false, tip);
+            string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + Loc.T("\n\nKlicken: Anleitungen öffnen");
+            var line = StatusLine(Loc.T("Nicht gefunden: ") + string.Join(", ", missing.Select(s => s.Brand)), false, tip);
             line.Cursor = System.Windows.Input.Cursors.Hand;
             line.MouseLeftButtonUp += (_, _) => OpenHelp(null);
             BrandList.Children.Add(line);
@@ -148,7 +150,7 @@ public partial class MainWindow : Window
     {
         var link = new TextBlock
         {
-            Text = "Wie verbinde ich meine Marke? › Anleitung",
+            Text = Loc.T("Wie verbinde ich meine Marke? › Anleitung"),
             FontSize = 11, Margin = new Thickness(15, 2, 0, 0), Cursor = System.Windows.Input.Cursors.Hand,
             Foreground = (Brush)FindResource("Accent"),
         };
@@ -294,8 +296,8 @@ public partial class MainWindow : Window
             HideToTray();
             if (!_hintShown && _tray != null)
             {
-                _tray.ShowBalloonTip(4000, "RGB Unifier läuft weiter",
-                    "Das Licht bleibt an. Öffnen oder Beenden über das Symbol unten rechts.", System.Windows.Forms.ToolTipIcon.Info);
+                _tray.ShowBalloonTip(4000, Loc.T("RGB Unifier läuft weiter"),
+                    Loc.T("Das Licht bleibt an. Öffnen oder Beenden über das Symbol unten rechts."), System.Windows.Forms.ToolTipIcon.Info);
                 _hintShown = true;
             }
             return;
@@ -517,7 +519,7 @@ public partial class MainWindow : Window
         {
             DeviceList.Children.Add(new TextBlock
             {
-                Text = "Keine Geräte gefunden. Läuft die Software deiner Marke (z. B. iCUE, G Hub, Razer Synapse) oder OpenRGB?",
+                Text = Loc.T("Keine Geräte gefunden. Läuft die Software deiner Marke (z. B. iCUE, G Hub, Razer Synapse) oder OpenRGB?"),
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = (Brush)FindResource("Muted"),
                 FontSize = 12,
@@ -534,7 +536,7 @@ public partial class MainWindow : Window
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition());
 
-            var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 12, 0), ToolTip = Tip("Gerät an/aus") };
+            var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 12, 0), ToolTip = Tip(Loc.T("Gerät an/aus")) };
             toggle.Checked += (_, _) => { entry.Enabled = true; DeviceToggled(); };
             toggle.Unchecked += (_, _) => { entry.Enabled = false; DeviceToggled(); };
             row.Children.Add(toggle);
@@ -622,7 +624,7 @@ public partial class MainWindow : Window
         var active = _engine.Devices.Where(d => d.Enabled).ToList();
         if (active.Count == 0)
         {
-            _bubbles.Add(CreateBubble("demo", "(Beispiel: noch keine Geräte verbunden)", 6, demo: true));
+            _bubbles.Add(CreateBubble("demo", Loc.T("(Beispiel: noch keine Geräte verbunden)"), 6, demo: true));
         }
         else
         {
@@ -947,8 +949,8 @@ public partial class MainWindow : Window
         Color1Box.Opacity = info.UsesColor1 ? 1 : 0.35;
         Color2Box.Opacity = info.UsesColor2 ? 1 : 0.35;
         ColorHint.Text = !info.UsesColor1 && !info.UsesColor2
-            ? $"„{info.Name}“ wählt die Farben selbst."
-            : info.UsesColor2 ? "Klick auf Farbe 1 oder 2, dann unten aussuchen." : "Dieser Effekt nutzt Farbe 1.";
+            ? Loc.F($"„{info.Name}“ wählt die Farben selbst.")
+            : info.UsesColor2 ? Loc.T("Klick auf Farbe 1 oder 2, dann unten aussuchen.") : Loc.T("Dieser Effekt nutzt Farbe 1.");
     }
 
     private static Brush ReadableOn((byte R, byte G, byte B) c) =>
@@ -971,10 +973,10 @@ public partial class MainWindow : Window
     private void TogglePower()
     {
         _engine.Off = !_engine.Off;
-        PowerButton.Content = _engine.Off ? "Licht an" : "Licht aus";
+        PowerButton.Content = _engine.Off ? Loc.T("Licht an") : Loc.T("Licht aus");
         PowerButton.Style = (Style)FindResource(_engine.Off ? "KnopfLeise" : "Knopf");
         if (_tray?.ContextMenuStrip?.Items["power"] is System.Windows.Forms.ToolStripItem item)
-            item.Text = _engine.Off ? "Licht an" : "Licht aus";
+            item.Text = _engine.Off ? Loc.T("Licht an") : Loc.T("Licht aus");
     }
 
     // ---------- Infobereich (Symbol unten rechts) ----------
@@ -982,13 +984,13 @@ public partial class MainWindow : Window
     private void SetupTray()
     {
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("RGB Unifier öffnen", null, (_, _) => ShowFromTray());
-        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Licht aus", null, (_, _) => TogglePower()) { Name = "power" });
-        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Profile") { Name = "profiles" });
+        menu.Items.Add(Loc.T("RGB Unifier öffnen"), null, (_, _) => ShowFromTray());
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Licht aus"), null, (_, _) => TogglePower()) { Name = "power" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Profile")) { Name = "profiles" });
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Timer") { Name = "timer" });
-        menu.Items.Add("Discord-Anruf testen", null, (_, _) => TestRing());
+        menu.Items.Add(Loc.T("Discord-Anruf testen"), null, (_, _) => TestRing());
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        menu.Items.Add("Beenden", null, (_, _) => ExitApp());
+        menu.Items.Add(Loc.T("Beenden"), null, (_, _) => ExitApp());
         // Beim Herunterfahren von Windows wirklich beenden (und das Licht zurückgeben)
         Application.Current.SessionEnding += (_, _) => _reallyExit = true;
 
@@ -1079,7 +1081,7 @@ public partial class MainWindow : Window
             _discord = null;
             _engine.SetRinging(false);
         }
-        DiscordStatus.Text = on ? "startet …" : "aus – keine Wellen bei Anrufen";
+        DiscordStatus.Text = on ? Loc.T("startet …") : Loc.T("aus – keine Wellen bei Anrufen");
     }
 
     private async void UpdateDiscordStatusLater()

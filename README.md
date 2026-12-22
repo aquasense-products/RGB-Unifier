@@ -1,5 +1,7 @@
 # RGB Unifier
 
+*[English](#english) · Deutsch*
+
 Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – statt vieler Hersteller-Programme.
 
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
@@ -7,6 +9,7 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **42 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
 - **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
 - **Musik, wo du willst:** ein Bild über alle Geräte, auf jedem Gerät der ganze Effekt oder nur auf einem einzigen
+- **Sprache:** Deutsch oder Englisch, umschaltbar unter „Einstellungen“ → „Allgemein“
 - **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
 - **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile mit eigenen Einstellungen (nur fürs Fenster, das gerade vorne ist), Ruhemodus, Timer, Nachtdimmen
 - **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
@@ -37,6 +40,23 @@ dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:Ena
 `native/x64` enthält die Treiber-DLLs der Hersteller (iCUE SDK, Logitech LED SDK) und die Microsoft-Visual-C++-Laufzeit,
 die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
 
+Texte: Deutsch steht im Code (`Loc.T("…")`), Englisch in `English.cs`.
+
 Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio.
 USB-Protokoll der GK61: [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT) für `1EA7:0907`, Beschreibung aus [gk61-macos von ikabeee](https://github.com/ikabeee/gk61-macos) für `32E3:00F7` (nur eigenes Licht, keine Live-Effekte).
 ISY IGM 5000 (`258A:002E`): ebenfalls nur eigenes Licht, Ablauf aus dem Hersteller-Programm abgelesen, noch nicht an einer echten Maus getestet (siehe `IsyMouse.cs`).
+
+---
+
+## English
+
+A Windows app that controls the RGB lighting of all brands together, instead of one program per manufacturer.
+
+- **Brands:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura), Novation, Roccat Kone Aimo 16K, wired Skyloong GK61/SK61 and ISY IGM 5000 (directly over USB; GK61 and ISY are new and little tested), plus many more through the OpenRGB SDK server
+- **42 effects** including northern lights, fireworks, screen mirroring, music and key lighting, and a builder for your own
+- **Extras:** waves on Discord calls, microphone-muted indicator, shortcut helper, app profiles, idle mode, timer, night dimming
+- **Language:** English or German. The app follows your Windows language; change it under “Settings” → “General”
+
+**Download:** get `RGB Unifier.exe` from [Releases](https://github.com/aquasense-products/RGB-Unifier/releases/latest), start it and choose “Install”. More in [`dist/Freunde/Read me.txt`](dist/Freunde/Read%20me.txt).
+
+**Feedback:** in the app under “Settings” → “Feedback”, or here under [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (title starts with `[Feedback]`).

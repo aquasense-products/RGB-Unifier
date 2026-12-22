@@ -275,7 +275,19 @@
                             <!-- ===== Allgemein ===== -->
                             <StackPanel x:Name="PageGeneral">
                                 <TextBlock Text="Allgemein" Style="{StaticResource PageTitle}"/>
-                                <TextBlock Style="{StaticResource PageIntro}" Text="Updates, Start mit Windows, Tastatur und Tastenkürzel."/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Sprache, Updates, Start mit Windows, Tastatur und Tastenkürzel."/>
+                                <Border Style="{StaticResource Group}">
+                                    <DockPanel Margin="0,0,0,10">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <RadioButton x:Name="LanguageGerman" Style="{StaticResource SegButton}" GroupName="Language" Content="Deutsch" Checked="Language_Checked" Margin="0,0,6,0"/>
+                                            <RadioButton x:Name="LanguageEnglish" Style="{StaticResource SegButton}" GroupName="Language" Content="English" Checked="Language_Checked"/>
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Sprache / Language" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Zum Umstellen startet die App kurz neu." FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
                                 <Border Style="{StaticResource Group}">
                                     <StackPanel>
                                         <DockPanel>
