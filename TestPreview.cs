@@ -134,12 +134,31 @@ public partial class MainWindow
         };
         void Page(System.Windows.Controls.RadioButton tab) { w.ShowSettings(true); tab.IsChecked = true; }
         void Theme(string name) { w._settings.Theme = name; w.ApplyTheme(); w.BuildThemes(); }
+        // feste Musik (Bass laut, Höhen leise), damit die Bilder vergleichbar sind
+        void FakeMusic()
+        {
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var audio = new AudioMeter(MusicSource.NoCalls);
+            audio.Dispose();
+            var levels = (double[])typeof(AudioMeter).GetField("_levels", hidden)!.GetValue(audio)!;
+            for (int b = 0; b < levels.Length; b++) levels[b] = 1 - 0.8 * b / levels.Length;
+            typeof(AudioMeter).GetField("_lastData", hidden)!.SetValue(audio, long.MaxValue / 2);
+            typeof(LightingEngine).GetField("_audio", hidden)!.SetValue(w._engine, audio);
+        }
         var steps = new List<(string Name, Action Do)>
         {
             ("01-licht", () => w._tiles["Aurora"].IsChecked = true),
             ("01b-unten", () => ((System.Windows.Controls.ScrollViewer)w.EffectGrid.Parent).ScrollToEnd()),
             ("02-suche", () => { w.EffectSearch.Text = "stern"; w._tiles["Ripple"].IsChecked = true; w.SetCenter(new EffectCenter("hs", 0.5, 0.5)); }),
             ("03-musik", () => { w.EffectSearch.Text = ""; w._tiles["Music"].IsChecked = true; }),
+            ("03a-musik-alle", FakeMusic),
+            ("03b-musik-jedes", () => w.MusicEach.IsChecked = true),
+            ("03c-musik-eins", () => w.MusicOne.IsChecked = true),
+            ("03d-musik-headset", () => ((System.Windows.Controls.RadioButton)w.MusicDevices.Children[3]).IsChecked = true),
+            ("03e-musik-aus", () => { w._engine.Devices.First(d => d.Id == "hs").Enabled = false; w.DeviceToggled(); }),
+            ("03f-musik-wieder", () => { w._engine.Devices.First(d => d.Id == "hs").Enabled = true; w.DeviceToggled(); }),
+            ("03g-basspuls-jedes", () => { w._tiles["BassPulse"].IsChecked = true; w.MusicEach.IsChecked = true; }),
+            ("03h-anderer-effekt", () => { w.MusicOne.IsChecked = true; w._tiles["RainbowWave"].IsChecked = true; }),
             ("04-editor", () => w.NewCustom()),
             ("05-eigene", () => { w.CloseEditor(); w.CatOwn.IsChecked = true; }),
             ("06-klassisch", () => { w.CatAll.IsChecked = true; w._settings.DeviceIcons = false; w.RebuildPreview(); }),

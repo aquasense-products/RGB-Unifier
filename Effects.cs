@@ -18,7 +18,17 @@ public sealed record EffectInfo(LightMode Mode, string Name, string Icon, Effect
                                 bool UsesColor1 = false, bool UsesColor2 = false, bool UsesSpeed = true, bool UsesCenter = false);
 
 /// <summary>Eine LED zum Berechnen: GX/GY = Position im gesamten Aufbau, LX/LY = Position im eigenen Gerät.</summary>
-public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false);
+public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false,
+                                       string Device = "", double OwnAspect = 0);
+
+/// <summary>Musik-Effekte: ein großes Bild über alle Geräte, auf jedem Gerät das ganze Bild oder nur auf einem.</summary>
+public enum MusicSpread { Across, Each, One }
+
+/// <summary>Wo der Musik-Effekt läuft; Device zählt nur bei <see cref="MusicSpread.One"/>.</summary>
+public sealed record MusicTarget(MusicSpread Spread, string Device)
+{
+    public static readonly MusicTarget All = new(MusicSpread.Across, "");
+}
 
 /// <summary>Alles, was ein Effekt außer der LED-Position wissen muss.</summary>
 public sealed class EffectContext
@@ -34,6 +44,7 @@ public sealed class EffectContext
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
     public double CX = 0.5, CY = 0.5;           // Mittelpunkt des Effekts (0…1 im ganzen Aufbau)
+    public MusicTarget MusicOn = MusicTarget.All;   // nur bei Musik-Effekten etwas anderes als All
     public BakedEffect? Custom;                 // eigener Effekt (Mode = Custom)
     public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
     public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
@@ -270,11 +281,21 @@ public static partial class Effects
         return MoreEffects(p, c);
     }
 
+    /// <summary>Effekt-Farbe; läuft er je Gerät, zählt die Lage im eigenen Gerät. Anzeigen und Anruf-Wellen betrifft das nicht.</summary>
+    private static (double R, double G, double B) Placed(in LedPoint p, EffectContext c)
+    {
+        var on = c.MusicOn;
+        // ohne Device: Zierlicht der App, kein echtes Gerät
+        if (on.Spread == MusicSpread.Across || p.Device == "") return ColorAt(p, c);
+        if (on.Spread == MusicSpread.One && p.Device != on.Device) return (0, 0, 0);
+        return ColorAt(p with { GX = p.LX, GY = p.LY, Aspect = p.OwnAspect }, c);
+    }
+
     /// <summary>Endgültige Farbe einer LED: Effekt, bei einem Anruf mit den Anruf-Wellen darüber.</summary>
     public static (double R, double G, double B) Final(in LedPoint p, EffectContext c)
     {
         if (c.TestT >= 0) return TestPattern(p, c.TestT);
-        var color = ColorAt(p, c);
+        var color = Placed(p, c);
         if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
 
         if (p.Key != RGB.NET.Core.LedId.Invalid)

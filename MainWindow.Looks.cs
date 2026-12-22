@@ -154,11 +154,12 @@ public partial class MainWindow
         (_settings.MusicSource switch { MusicSource.MusicOnly => MusicOnly, MusicSource.Everything => MusicAll, _ => MusicNoCalls }).IsChecked = true;
         _loading = was;
         UpdateMusicHint();
+        UpdateMusicTarget();
     }
 
     private string CenterText(EffectCenter c)
     {
-        if (c.Device == "") return "Jetzt: Mitte aller Geräte";
+        if (c.Device == "") return _engine.MusicOn.Spread != MusicSpread.Across && Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? "Jetzt: Mitte des Geräts" : "Jetzt: Mitte aller Geräte";
         var dev = _engine.Devices.FirstOrDefault(d => d.Id == c.Device && d.Enabled);
         return dev == null ? "Gerät gerade nicht verbunden, bis dahin gilt die Mitte." : $"Jetzt: eigener Punkt auf {dev.Name}";
     }
@@ -205,6 +206,66 @@ public partial class MainWindow
         _engine.MusicSource = _settings.MusicSource;
         UpdateMusicHint();
         SaveSoon();
+    }
+
+    // ---------- Musik-Effekt: über alle Geräte, auf jedem gleich oder nur auf einem ----------
+
+    private void MusicSpread_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var spread = sender == MusicEach ? MusicSpread.Each : sender == MusicOne ? MusicSpread.One : MusicSpread.Across;
+        string id = _settings.MusicDevice ?? "";
+        if (spread == MusicSpread.One && id == "")
+        {
+            // noch nie gewählt: am besten sieht man den Effekt auf einer Tastatur
+            var active = _engine.Devices.Where(d => d.Enabled).ToList();
+            id = (active.FirstOrDefault(d => d.IsKeyboard) ?? active.FirstOrDefault())?.Id ?? "";
+        }
+        SetMusicTarget(spread, id);
+    }
+
+    private void SetMusicTarget(MusicSpread spread, string id)
+    {
+        _settings.MusicSpread = spread;
+        _settings.MusicDevice = id;
+        _engine.MusicOn = new MusicTarget(spread, id);
+        CenterStatus.Text = CenterText(_engine.Center);
+        UpdateMusicTarget();
+        SaveSoon();
+    }
+
+    /// <summary>Auswahl und Geräteliste zeigen; auch nötig, wenn Geräte dazukommen, wegfallen oder ausgeschaltet werden.</summary>
+    private void UpdateMusicTarget()
+    {
+        bool was = _loading;
+        _loading = true;
+        var spread = _settings.MusicSpread;
+        string id = _settings.MusicDevice ?? "";
+        (spread switch { MusicSpread.Each => MusicEach, MusicSpread.One => MusicOne, _ => MusicAcross }).IsChecked = true;
+
+        var active = _engine.Devices.Where(d => d.Enabled).ToList();
+        MusicDevices.Children.Clear();
+        MusicDevices.Visibility = spread == MusicSpread.One ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var d in active)
+        {
+            string target = d.Id;
+            var rb = new RadioButton
+            {
+                Style = (Style)FindResource("SegButton"), GroupName = "MusicDevice", IsChecked = target == id,
+                Content = d.Name.Length > 28 ? d.Name[..28] + "…" : d.Name, Margin = new Thickness(0, 0, 6, 6),
+            };
+            rb.Checked += (_, _) => { if (!_loading) SetMusicTarget(MusicSpread.One, target); };
+            MusicDevices.Children.Add(rb);
+        }
+        var dev = active.FirstOrDefault(d => d.Id == id);
+        MusicSpreadHint.Text = spread switch
+        {
+            MusicSpread.Each => "Jedes Gerät zeigt den ganzen Effekt, alle im selben Takt.",
+            MusicSpread.One => dev != null ? $"Nur {dev.Name} zeigt den Effekt, die anderen Geräte bleiben dunkel."
+                : "Gerät gerade nicht verbunden oder aus, bis dahin läuft der Effekt über alle.",
+            _ => "Ein großes Bild über alle Geräte: links Bass, rechts Höhen.",
+        };
+        _loading = was;
     }
 
     private void UpdateMusicHint() => MusicHint.Text = _settings.MusicSource switch

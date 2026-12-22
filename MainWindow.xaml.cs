@@ -203,6 +203,7 @@ public partial class MainWindow : Window
         BakeCustom();
         _engine.Mode = mode;
         _engine.MusicSource = _settings.MusicSource;
+        _engine.MusicOn = new MusicTarget(_settings.MusicSpread, _settings.MusicDevice ?? "");
         _engine.ShortcutKeys = _settings.ShortcutKeys;
         if (_settings.Mode == LightMode.SixtyPercent)
         {
@@ -573,6 +574,7 @@ public partial class MainWindow : Window
         if (!_devicesShownOnce) { Reveal(rows, 1); _devicesShownOnce = true; }
         RebuildPreview();
         BuildRingOptions();
+        UpdateMusicTarget();
     }
 
     /// <summary>Gerät an/aus: ein wieder eingeschaltetes Gerät darf keins überdecken.</summary>
@@ -583,6 +585,7 @@ public partial class MainWindow : Window
         _engine.SetLayout(_layout);
         RebuildPreview();
         BuildRingOptions();
+        UpdateMusicTarget();
     }
 
     // ---------- Vorschau: verschiebbare Geräte-Blasen mit Fäden ----------
@@ -742,7 +745,7 @@ public partial class MainWindow : Window
             {
                 var (lx, ly) = spots[k];
                 var g = DeviceLayout.Global(p, bounds, lx, ly);
-                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect);
+                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, p.H / p.W);
             }
             b.GlowOf = spots.Select(s => (int)Math.Round(s.Item1 * (GlowStops - 1))).ToArray();
         }

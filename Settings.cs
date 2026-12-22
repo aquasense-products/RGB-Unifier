@@ -57,6 +57,9 @@ public sealed class Settings
     /// <summary>Selbst gewähltes Symbol je Gerät (sonst automatisch erkannt).</summary>
     public Dictionary<string, DeviceKind> DeviceKinds { get; set; } = new();
     public MusicSource MusicSource { get; set; } = MusicSource.NoCalls;
+    /// <summary>Wo die Musik-Effekte laufen (seit 1.7.6).</summary>
+    public MusicSpread MusicSpread { get; set; } = MusicSpread.Across;
+    public string MusicDevice { get; set; } = "";
     public bool AutoUpdateCheck { get; set; } = true;
 
     /// <summary>GK61: eingeschaltet und mit dem Tipp-Test bestätigt (seit 1.7.1).</summary>

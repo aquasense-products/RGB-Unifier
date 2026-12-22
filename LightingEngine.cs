@@ -74,6 +74,7 @@ public sealed class LightingEngine : IDisposable
     public volatile BakedEffect? Custom;                        // eigener Effekt (Mode = Custom)
     public volatile EffectCenter Center = EffectCenter.Middle;  // Mittelpunkt des Effekts
     public volatile MusicSource MusicSource = MusicSource.NoCalls;
+    public volatile MusicTarget MusicOn = MusicTarget.All;      // auf welchen Geräten die Musik-Effekte laufen
     public volatile bool Off;          // "Licht aus" in der Kopfleiste
     public volatile bool Ringing;      // Discord-Anruf kommt rein
     public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
@@ -614,10 +615,13 @@ public sealed class LightingEngine : IDisposable
         var load = _load;
         var ring = Ringing ? Origin(RingDevice, RingX, RingY) : (0.5, 0.5);
         var center = over?.Center ?? Center;
-        var (cx, cy) = Origin(center.Device, center.X, center.Y);
+        var musicOn = CurrentMusicTarget();
+        // läuft der Effekt je Gerät, gilt der Mittelpunkt als dieselbe Stelle auf dem Gerät
+        var (cx, cy) = musicOn.Spread == MusicSpread.Across ? Origin(center.Device, center.X, center.Y) : (center.X, center.Y);
         return new EffectContext
         {
             Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
+            MusicOn = musicOn,
             Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
             MicMuted = (over?.MicIndicator ?? MicIndicator) && MicMuted,
             Highlight = _highlight, HighlightColor = _highlightColor,
@@ -626,6 +630,14 @@ public sealed class LightingEngine : IDisposable
             FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
             TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
         };
+    }
+
+    /// <summary>Andere Effekte laufen immer über alle Geräte. Ist das gewählte Gerät aus oder weg, der Musik-Effekt auch.</summary>
+    private MusicTarget CurrentMusicTarget()
+    {
+        var on = MusicOn;
+        if (!Effects.NeedsAudio(EffectiveMode, EffectiveCustom)) return MusicTarget.All;
+        return on.Spread == MusicSpread.One && !Devices.Any(d => d.Enabled && d.Id == on.Device) ? MusicTarget.All : on;
     }
 
     /// <summary>Stelle auf einem Gerät → Stelle im ganzen Aufbau (0…1). Kein Gerät, Gerät aus oder weg: Mitte.</summary>
@@ -674,7 +686,8 @@ public sealed class LightingEngine : IDisposable
                 var pos = DeviceLayout.Global(places[entry], bounds, entry.LedX[i], entry.LedY[i]);
                 var p = new LedPoint(pos.X, pos.Y, entry.LedX[i], entry.LedY[i],
                                      index * 1000 + i, flat, n, entry.LedCount,
-                                     i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset);
+                                     i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
+                                     entry.Id, places[entry].H / places[entry].W);
                 var (r, g, b) = Effects.Final(p, ctx);
                 entry.SetColor(i, ToByte(r * brightness), ToByte(g * brightness), ToByte(b * brightness));
             }

@@ -205,6 +205,14 @@
 
                         <!-- nur bei Musik-Effekten -->
                         <StackPanel x:Name="MusicPanel" Margin="0,14,0,0">
+                            <TextBlock Text="Wo läuft der Effekt?" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                            <WrapPanel>
+                                <RadioButton x:Name="MusicAcross" Style="{StaticResource SegButton}" GroupName="MusicSpread" Content="Über alle" Checked="MusicSpread_Checked"/>
+                                <RadioButton x:Name="MusicEach" Style="{StaticResource SegButton}" GroupName="MusicSpread" Content="Auf allen gleich" Checked="MusicSpread_Checked"/>
+                                <RadioButton x:Name="MusicOne" Style="{StaticResource SegButton}" GroupName="MusicSpread" Content="Nur ein Gerät" Checked="MusicSpread_Checked"/>
+                            </WrapPanel>
+                            <WrapPanel x:Name="MusicDevices" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="MusicSpreadHint" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
                             <TextBlock Text="Worauf hört der Effekt?" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
                             <WrapPanel>
                                 <RadioButton x:Name="MusicNoCalls" Style="{StaticResource SegButton}" GroupName="MusicSource" Content="Ohne Anrufe" Checked="MusicSource_Checked"/>
