@@ -13,7 +13,8 @@ using Size = System.Windows.Size;
 namespace RgbZentrale;
 
 /// <summary>Geräteart für das Symbol in der Vorschau. Neue immer hinten anhängen (Nummern stehen in den Einstellungen).</summary>
-public enum DeviceKind { Keyboard, Mouse, Mousepad, Headset, HeadsetStand, Fan, Ram, Gpu, Mainboard, Strip, Cooler, Speaker, Monitor, Gamepad, Other }
+public enum DeviceKind { Keyboard, Mouse, Mousepad, Headset, HeadsetStand, Fan, Ram, Gpu, Mainboard, Strip, Cooler, Speaker, Monitor, Gamepad, Other,
+    Keyboard100, Keyboard96, Keyboard80, Keyboard75, Keyboard65, Keyboard60 }
 
 /// <summary>
 /// Gezeichnete Geräte für die Vorschau. Jedes Symbol besteht aus einem dunklen Gehäuse und Leuchtflächen;
@@ -23,7 +24,9 @@ public static class DeviceIcons
 {
     public static readonly (DeviceKind Kind, string Name)[] Names =
     {
-        (DeviceKind.Keyboard, "Tastatur"), (DeviceKind.Mouse, "Maus"), (DeviceKind.Mousepad, "Mauspad"), (DeviceKind.Headset, "Headset"),
+        (DeviceKind.Keyboard100, "Tastatur 100 %"), (DeviceKind.Keyboard96, "Tastatur 96 %"), (DeviceKind.Keyboard80, "Tastatur 80 % (TKL)"),
+        (DeviceKind.Keyboard75, "Tastatur 75 %"), (DeviceKind.Keyboard65, "Tastatur 65 %"), (DeviceKind.Keyboard60, "Tastatur 60 %"),
+        (DeviceKind.Mouse, "Maus"), (DeviceKind.Mousepad, "Mauspad"), (DeviceKind.Headset, "Headset"),
         (DeviceKind.HeadsetStand, "Headset-Ständer"), (DeviceKind.Fan, "Lüfter"), (DeviceKind.Cooler, "Wasserkühlung"), (DeviceKind.Ram, "Arbeitsspeicher"),
         (DeviceKind.Gpu, "Grafikkarte"), (DeviceKind.Mainboard, "Mainboard"), (DeviceKind.Strip, "LED-Streifen"), (DeviceKind.Speaker, "Lautsprecher"),
         (DeviceKind.Monitor, "Monitor"), (DeviceKind.Gamepad, "Controller"), (DeviceKind.Other, "Sonstiges"),
@@ -32,14 +35,14 @@ public static class DeviceIcons
     /// <summary>Art eines Geräts erkennen: erst der Name (genauer), dann der Typ, den der Hersteller meldet.</summary>
     public static DeviceKind Detect(DeviceEntry d)
     {
-        if (d.IsKeyboard) return DeviceKind.Keyboard;
+        if (d.IsKeyboard) return KeyboardSize(d);
         string n = (d.Name + " ").ToLowerInvariant(), t = d.TypeName.ToLowerInvariant();
         bool Has(params string[] words) => words.Any(n.Contains);
         if (Has("st100", "headset stand", "headset-stand", "headsetstand") || t.Contains("headsetstand")) return DeviceKind.HeadsetStand;
         if (Has("mousepad", "mousemat", "mouse mat", "mouse pad", "powerplay", "polaris", "firefly", "goliathus", "qck", "mm700", "mm800") || t.Contains("mousepad")) return DeviceKind.Mousepad;
         if (d.IsHeadset || Has("headset")) return DeviceKind.Headset;
         if (t.StartsWith("mouse")) return DeviceKind.Mouse;
-        if (t.Contains("keypad")) return DeviceKind.Keyboard;
+        if (t.Contains("keypad")) return DeviceKind.Keyboard60;
         if (t.Contains("dram") || Has("dimm", "vengeance", "trident", "dominator", " ram ")) return DeviceKind.Ram;
         if (t.Contains("graphics") || Has("geforce", "radeon", "rtx", "gtx ")) return DeviceKind.Gpu;
         if (Has("aio", "kraken", "capellix", "ryujin", "ryuo", "pump", "liquid") || t.Contains("cooler")) return DeviceKind.Cooler;
@@ -52,6 +55,17 @@ public static class DeviceIcons
         return DeviceKind.Other;
     }
 
+    /// <summary>Bauform nach den Tasten, die das Gerät meldet. Ohne einzelne Tasten (nur Zonen): volle Größe.</summary>
+    private static DeviceKind KeyboardSize(DeviceEntry d)
+    {
+        bool Has(LedId key) => d.FindKey(key) >= 0;
+        bool wide = Has(LedId.Keyboard_ScrollLock) || Has(LedId.Keyboard_PauseBreak);
+        if (Has(LedId.Keyboard_Num5)) return wide || Has(LedId.Keyboard_Insert) ? DeviceKind.Keyboard100 : DeviceKind.Keyboard96;
+        if (Has(LedId.Keyboard_F1)) return wide ? DeviceKind.Keyboard80 : DeviceKind.Keyboard75;
+        if (Has(LedId.Keyboard_ArrowUp)) return DeviceKind.Keyboard65;
+        return Has(LedId.Keyboard_A) ? DeviceKind.Keyboard60 : DeviceKind.Keyboard100;
+    }
+
     /// <summary>Ein fertiges Symbol: Bild, Leuchtflächen und ihre Stelle im Gerät (0…1).</summary>
     public sealed record Icon(FrameworkElement View, List<Shape> Lights, List<(double X, double Y)> Spots);
 
@@ -60,7 +74,9 @@ public static class DeviceIcons
         var a = new Artist();
         switch (kind)
         {
-            case DeviceKind.Keyboard: Keyboard(a, device); break;
+            case DeviceKind.Keyboard: Keyboard(a, device == null ? DeviceKind.Keyboard100 : KeyboardSize(device)); break;
+            case DeviceKind.Keyboard100 or DeviceKind.Keyboard96 or DeviceKind.Keyboard80 or DeviceKind.Keyboard75 or DeviceKind.Keyboard65 or DeviceKind.Keyboard60:
+                Keyboard(a, kind); break;
             case DeviceKind.Mouse: Mouse(a); break;
             case DeviceKind.Mousepad: Mousepad(a); break;
             case DeviceKind.Headset: Headset(a); break;
@@ -155,13 +171,14 @@ public static class DeviceIcons
     // Geräte
     // ======================================================================
 
-    private static void Keyboard(Artist a, DeviceEntry? d)
+    private static void Keyboard(Artist a, DeviceKind size)
     {
-        // Bauform nach den Tasten, die das Gerät wirklich hat (ohne Angabe: 60 %)
-        bool fRow = d?.FindKey(LedId.Keyboard_F1) >= 0, num = d?.FindKey(LedId.Keyboard_Num5) >= 0;
-        double units = num ? 22.5 : fRow ? 18.25 : 15, rows = fRow ? 6.25 : 5, u = 288 / units;
+        bool full = size == DeviceKind.Keyboard100, tkl = size == DeviceKind.Keyboard80, k96 = size == DeviceKind.Keyboard96;
+        bool fRow = size is not (DeviceKind.Keyboard65 or DeviceKind.Keyboard60);
+        bool compact = size is DeviceKind.Keyboard96 or DeviceKind.Keyboard75 or DeviceKind.Keyboard65;   // Pfeiltasten direkt am Hauptblock
+        double units = full ? 22.5 : tkl ? 18.25 : k96 ? 19 : compact ? 16 : 15, u = 288 / units, top = fRow ? 1.25 : 0;
         a.W = 300;
-        a.H = rows * u + 12;
+        a.H = (top + 5) * u + 12;
         a.Body(Box(0.8, 0.8, a.W - 1.6, a.H - 1.6, 9));
 
         void Key(double x, double y, double w, double h = 1) =>
@@ -169,35 +186,42 @@ public static class DeviceIcons
         void Row(double x, double y, params double[] widths) { foreach (double w in widths) { Key(x, y, w); x += w; } }
         static double[] Keys(double first, int count, double last) => Enumerable.Repeat(1.0, count).Prepend(first).Append(last).ToArray();
 
-        double top = 0;
         if (fRow)
         {
             Key(0, 0, 1);
-            for (int i = 0; i < 12; i++) Key(2 + i + i / 4 * 0.5, 0, 1);
-            Row(15.25, 0, 1, 1, 1);
-            top = 1.25;
+            for (int i = 0; i < 12; i++) Key(compact ? 1.25 + i + i / 4 * 0.25 : 2 + i + i / 4 * 0.5, 0, 1);
+            if (compact) Row(14, 0, Enumerable.Repeat(1.0, k96 ? 5 : 2).ToArray()); else Row(15.25, 0, 1, 1, 1);
         }
+        // Hauptblock
         Row(0, top, Keys(1, 12, 2));
         Row(0, top + 1, Keys(1.5, 12, 1.5));
         Row(0, top + 2, Keys(1.75, 11, 2.25));
-        Row(0, top + 3, Keys(2.25, 10, 2.75));
-        Row(0, top + 4, 1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25);
-        if (fRow)
+        Row(0, top + 3, Keys(2.25, 10, compact ? 1.75 : 2.75));
+        if (compact)
+        {
+            Row(0, top + 4, 1.25, 1.25, 1.25, 6.25, 1, 1, 1);
+            Key(14, top + 3, 1);
+            Row(13, top + 4, 1, 1, 1);
+            if (!k96) for (int i = 0; i < 4; i++) Key(15, top + i, 1);
+        }
+        else Row(0, top + 4, 1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25);
+        if (full || tkl)
         {
             Row(15.25, top, 1, 1, 1);
             Row(15.25, top + 1, 1, 1, 1);
             Key(16.25, top + 3, 1);
             Row(15.25, top + 4, 1, 1, 1);
         }
-        if (num)
+        if (full || k96)
         {
-            Row(18.5, top, 1, 1, 1, 1);
-            Row(18.5, top + 1, 1, 1, 1);
-            Key(21.5, top + 1, 1, 2);
-            Row(18.5, top + 2, 1, 1, 1);
-            Row(18.5, top + 3, 1, 1, 1);
-            Key(21.5, top + 3, 1, 2);
-            Row(18.5, top + 4, 2, 1);
+            double n = full ? 18.5 : 15;
+            Row(n, top, 1, 1, 1, 1);
+            Row(n, top + 1, 1, 1, 1);
+            Key(n + 3, top + 1, 1, 2);
+            Row(n, top + 2, 1, 1, 1);
+            Row(n, top + 3, 1, 1, 1);
+            Key(n + 3, top + 3, 1, 2);
+            if (full) Row(n, top + 4, 2, 1); else Row(n + 1, top + 4, 1, 1);   // bei 96 % sitzt dort der Pfeil nach rechts
         }
     }
 
@@ -240,22 +264,24 @@ public static class DeviceIcons
         a.Light(Round(44, 95.6, 2.8));
     }
 
-    /// <summary>Headset-Ständer nach dem Vorbild des Corsair ST100: breiter Fuß mit umlaufender Lichtleiste, schlanke Säule, Bügel oben.</summary>
+    /// <summary>Headset-Ständer nach dem Vorbild des Corsair ST100: kantiger Fuß mit umlaufender Lichtleiste, schlanke Säule, Bügel oben.</summary>
     private static void HeadsetStand(Artist a)
     {
         a.W = 108;
         // Säule: leicht verjüngt, vorne eine Kante
-        a.Body(Draw("M46,14 L62,14 L64.5,78 L43.5,78 Z"));
-        a.EdgeLine(Draw("M54,17 L54,76"), 0.8);
-        // Bügel, auf dem das Headset liegt: vorne breit und nach oben gewölbt
-        a.Body(Draw("M22,15 C24,5 38,2 54,2 C70,2 84,5 86,15 C86.5,19 83,20.5 80,18 C72,13 64,12 54,12 C44,12 36,13 28,18 C25,20.5 21.5,19 22,15 Z"));
-        a.EdgeLine(Draw("M28,12 C36,6.5 44,6 54,6 C64,6 72,6.5 80,12"), 0.8);
-        // Fuß: flache Platte in leichter Perspektive
-        a.Body(Draw("M22,72 L86,72 Q90,72 92,75 L104,90 Q107,98.5 98,98.5 L10,98.5 Q1,98.5 4,90 L16,75 Q18,72 22,72 Z"));
-        a.EdgeLine(Draw("M24,75.5 L84,75.5 L95,88 L13,88 Z"), 0.7);
+        a.Body(Draw("M46,13 L62,13 L65,76 L43,76 Z"));
+        a.EdgeLine(Draw("M50.5,16 L49,74 M57.5,16 L59,74"), 0.8);
+        // Bügel, auf dem das Headset liegt: gerade Flächen mit abgeschrägten Enden
+        a.Body(Draw("M34,2 L74,2 L88,10 L88,19 L82,19 L71,13 L37,13 L26,19 L20,19 L20,10 Z"));
+        a.EdgeLine(Draw("M22,11 L35,5.5 L73,5.5 L86,11"), 0.8);
+        // Fuß: flache Platte in leichter Perspektive, Ecken abgeschrägt
+        a.Body(Draw("M23,71 L85,71 L106,90 L106,95 L102,98.8 L6,98.8 L2,95 L2,90 Z"));
+        a.EdgeLine(Draw("M26,75 L82,75 L95,87.5 L13,87.5 Z"), 0.7);
         // Lichtleiste rund um den Fuß und Logo vorne
-        a.LightPath(Draw("M20,75.5 L8.5,90 Q7,94 12,94 L96,94 Q101,94 99.5,90 L88,75.5"), 3.4, 9, 0.16);
-        a.Light(Draw("M48,86 L54,78.5 L60,86 L54,84 Z"));
+        a.LightPath(Draw("M21.5,75 L6,89.5"), 3.2, 2, 0.12, round: false);
+        a.LightPath(Draw("M6.5,94.4 L101.5,94.4"), 3.2, 7, 0.12, round: false);
+        a.LightPath(Draw("M102,89.5 L86.5,75"), 3.2, 2, 0.12, round: false);
+        a.Light(Draw("M48,85.5 L54,78 L60,85.5 L54,83.5 Z"));
     }
 
     private static void Fan(Artist a)

@@ -22,7 +22,7 @@ public sealed class FakeDevice : DeviceEntry
     {
         Id = id, Name = name, Manufacturer = maker, TypeName = type, IsKeyboard = keyboard, IsHeadset = type == "Headset",
         LedX = Enumerable.Range(0, 12).Select(i => i / 12.0).ToArray(), LedY = Enumerable.Range(0, 12).Select(i => i % 3 / 3.0).ToArray(),
-        Keys = !keyboard ? new() : full ? new() { LedId.Keyboard_F1, LedId.Keyboard_Num5 } : new() { LedId.Keyboard_F1 },
+        Keys = !keyboard ? new() : full ? new() { LedId.Keyboard_A, LedId.Keyboard_F1, LedId.Keyboard_Num5, LedId.Keyboard_PauseBreak } : new() { LedId.Keyboard_A },
     };
 }
 

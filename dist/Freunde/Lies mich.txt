@@ -87,7 +87,7 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
 - Programm-Profile: eigener Effekt pro Programm (z. B. Discord, ein Spiel). Er läuft nur, solange
   genau dieses Programm vorne ist. Jedes Programm hat seine eigenen Farben, Regler und Anzeigen.
 - Ruhemodus (unter "Automatik"): nach einer Zeit ohne Maus und Tastatur Licht aus oder ein eigener Effekt.
-- Aussehen: Farben der App, Geräte als Symbole oder klassisch. Falsches Symbol? Rechtsklick auf das Gerät.
+- Aussehen: Farben der App, Geräte als Symbole oder klassisch. Falsches Symbol oder falsche Tastatur-Größe? Rechtsklick auf das Gerät.
 - Feedback: Idee oder Problem schreiben. Es landet öffentlich auf GitHub (dafür braucht man ein GitHub-Konto),
   "Text kopieren" geht auch ohne.
 - Timer/Pomodoro auf der Tastatur.
@@ -102,4 +102,4 @@ Oben "Einstellungen" > "Hilfe":
 - "Testbild (16 s)": erst rot, grün, blau, dann ein weißer Balken von links nach rechts
   und von oben nach unten. So sieht man, ob jede LED reagiert und an der richtigen Stelle sitzt.
 - "Fehlerbericht erstellen": legt "RGB Unifier Fehlerbericht.txt" auf den Desktop
-  (Geräte, Verbindungen, Fehler – keine persönlichen Daten). Diese Datei einfach verschicken.
+  (Geräte, Verbindungen, Fehler – keine persönlichen Daten). Diese Datei einfach verschicken.
