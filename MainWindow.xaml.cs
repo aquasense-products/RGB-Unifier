@@ -512,7 +512,7 @@ public partial class MainWindow : Window
         DeviceList.Children.Clear();
         var devices = _engine.Devices.ToList();
 
-        if (devices.Count == 0 && _engine.Gk61Oem == null)
+        if (devices.Count == 0 && _engine.Gk61Oem == null && _engine.IsyMouse == null)
         {
             DeviceList.Children.Add(new TextBlock
             {
@@ -561,12 +561,14 @@ public partial class MainWindow : Window
             rows.Add(tile);
         }
 
-        if (_engine.Gk61Oem != null)
+        void OwnLight(string name, Action open)
         {
-            var tile = Gk61OemTile();
+            var tile = OwnLightTile(name, open);
             DeviceList.Children.Add(tile);
             rows.Add(tile);
         }
+        if (_engine.Gk61Oem != null) OwnLight("GK61", OpenGk61Light);
+        if (_engine.IsyMouse != null) OwnLight("ISY IGM 5000", OpenIsyLight);
 
         if (!_devicesShownOnce) { Reveal(rows, 1); _devicesShownOnce = true; }
         RebuildPreview();

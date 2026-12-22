@@ -1,8 +1,8 @@
-﻿RGB Unifier 1.7.3
+﻿RGB Unifier 1.7.4
 =================
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
-ASUS, Roccat (Kone Aimo 16K), Skyloong GK61 und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
+ASUS, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
 42 Effekte und ein Baukasten für eigene, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung,
 Wellen bei Discord-Anrufen und viele Extras.
 
@@ -43,6 +43,8 @@ Die Software deiner Marke muss installiert sein und laufen:
 - Skyloong GK61 / SK61 mit Kabel (neu): geht direkt, das Hersteller-Programm muss geschlossen sein.
   Je nach Bauart steht links "GK61 - Eigenes Licht" (anklicken, Effekt wählen, "Übernehmen";
   ohne Live-Effekte) oder "GK61 gefunden" (anklicken, kurz tippen, mit der Maus bestätigen).
+- ISY IGM 5000 (neu): geht direkt, das ISY-Programm muss geschlossen sein. Links "ISY IGM 5000 -
+  Eigenes Licht" anklicken, Effekt wählen, "Übernehmen" (ohne Live-Effekte).
 - MSI, Wooting, Cooler Master: die Treiber dieser Hersteller sind nicht in der App –
   diese Geräte über OpenRGB steuern.
 

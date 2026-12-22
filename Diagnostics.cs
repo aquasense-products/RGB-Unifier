@@ -111,6 +111,15 @@ public static class DiagnosticReport
             L();
         }
 
+        var isyUsb = IsyMouse.DescribeUsb().ToList();
+        if (isyUsb.Count > 0)
+        {
+            L("ISY-MAUS AM USB");
+            foreach (var line in isyUsb) L("  " + line);
+            L($"  {engine.IsyMouse?.Info ?? "Einstell-Kanal nicht gefunden"}   zuletzt übernommen: Effekt {settings.IsyLight.Effect}, Farbe {settings.IsyLight.Color}");
+            L();
+        }
+
         L("ZEICHNEN");
         L($"  {engine.Stats}");
         L($"  Effekt: {engine.EffectiveMode}{(engine.Idle != null ? " (Ruhemodus)" : engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");

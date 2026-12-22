@@ -8,11 +8,11 @@ namespace RgbZentrale;
 
 public partial class MainWindow
 {
-    /// <summary>Zeile unter den Geräten: Diese GK61 läuft nicht mit den Live-Effekten mit, sondern hat ein eigenes Fenster.</summary>
-    private FrameworkElement Gk61OemTile()
+    /// <summary>Zeile unter den Geräten für GK61 und ISY-Maus: laufen nicht mit den Live-Effekten mit, sondern haben ein eigenes Fenster.</summary>
+    private FrameworkElement OwnLightTile(string name, Action open)
     {
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = "GK61", FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = "Eigenes Licht · hier klicken zum Einstellen", Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
         var tile = new Border
         {
@@ -22,7 +22,7 @@ public partial class MainWindow
         };
         tile.MouseEnter += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x14, 255, 255, 255));
         tile.MouseLeave += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255));
-        tile.MouseLeftButtonUp += (_, _) => OpenGk61Light();
+        tile.MouseLeftButtonUp += (_, _) => open();
         return tile;
     }
 
@@ -36,7 +36,7 @@ public partial class MainWindow
 /// <summary>Licht der GK61 einstellen. Gesendet wird nur bei „Übernehmen“ – die Tastatur speichert jede Änderung.</summary>
 public sealed class Gk61LightWindow : Window
 {
-    private static readonly (string Name, WpfColor Color)[] Colors =
+    internal static readonly (string Name, WpfColor Color)[] Colors =
     {
         ("Bunt", WpfColor.FromRgb(200, 200, 200)), ("Rot", WpfColor.FromRgb(255, 40, 40)), ("Grün", WpfColor.FromRgb(40, 220, 80)), ("Blau", WpfColor.FromRgb(50, 90, 255)),
         ("Gelb", WpfColor.FromRgb(255, 220, 40)), ("Pink", WpfColor.FromRgb(255, 50, 220)), ("Türkis", WpfColor.FromRgb(40, 230, 240)), ("Weiß", WpfColor.FromRgb(255, 255, 255)),
@@ -70,8 +70,8 @@ public sealed class Gk61LightWindow : Window
         var colorRow = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         colorRow.Children.Add(Label("Farbe"));
         colorRow.Children.Add(colors);
-        var speedRow = Level("Tempo", light.Speed, v => light.Speed = v);
-        var brightRow = Level("Helligkeit", light.Brightness, v => light.Brightness = v);
+        var speedRow = Level("Tempo", "Gk61", 5, light.Speed, v => light.Speed = v);
+        var brightRow = Level("Helligkeit", "Gk61", 5, light.Brightness, v => light.Brightness = v);
         var colorButtons = new List<RadioButton>();
         var appHint = Hint("Nimmt die Farben, die im Hauptfenster rechts unter „Farben“ stehen (z. B. beim Effekt „Eine Farbe“ oder „Verlauf“). Änderst du sie dort, hier nochmal „Übernehmen“ drücken.");
 
@@ -90,12 +90,7 @@ public sealed class Gk61LightWindow : Window
         for (int i = 0; i < Colors.Length; i++)
         {
             int index = i;
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            Brush fill = i > 0 ? new SolidColorBrush(Colors[i].Color)
-                : new LinearGradientBrush(new GradientStopCollection { new(WpfColor.FromRgb(255, 60, 60), 0), new(WpfColor.FromRgb(60, 220, 90), 0.5), new(WpfColor.FromRgb(70, 100, 255), 1) }, 0);
-            content.Children.Add(new Ellipse { Width = 11, Height = 11, Fill = fill, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(new TextBlock { Text = Colors[i].Name });
-            var b = Choice(content, "Gk61Color", i == Math.Clamp(light.Color, 0, 7));
+            var b = Choice(ColorLabel(i), "Gk61Color", i == Math.Clamp(light.Color, 0, 7));
             b.Checked += (_, _) => light.Color = index;
             colorButtons.Add(b);
             colors.Children.Add(b);
@@ -145,20 +140,31 @@ public sealed class Gk61LightWindow : Window
         ShowOptions();
     }
 
-    private static RadioButton Choice(object content, string group, bool on) => new()
+    /// <summary>Farbpunkt mit Namen, 0 = bunt.</summary>
+    internal static StackPanel ColorLabel(int i)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        Brush fill = i > 0 ? new SolidColorBrush(Colors[i].Color)
+            : new LinearGradientBrush(new GradientStopCollection { new(WpfColor.FromRgb(255, 60, 60), 0), new(WpfColor.FromRgb(60, 220, 90), 0.5), new(WpfColor.FromRgb(70, 100, 255), 1) }, 0);
+        content.Children.Add(new Ellipse { Width = 11, Height = 11, Fill = fill, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = Colors[i].Name });
+        return content;
+    }
+
+    internal static RadioButton Choice(object content, string group, bool on) => new()
     {
         Content = content, GroupName = group, IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Style = (Style)Application.Current.FindResource("SegButton"),
     };
 
-    private static StackPanel Level(string name, int value, Action<int> changed)
+    internal static StackPanel Level(string name, string group, int count, int value, Action<int> changed)
     {
         var row = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         row.Children.Add(Label(name));
         var choices = new WrapPanel();
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < count; i++)
         {
             int level = i;
-            var b = Choice((i + 1).ToString(), "Gk61" + name, i == Math.Clamp(value, 0, 4));
+            var b = Choice((i + 1).ToString(), group + name, i == Math.Clamp(value, 0, count - 1));
             b.Checked += (_, _) => changed(level);
             choices.Children.Add(b);
         }
@@ -166,9 +172,9 @@ public sealed class Gk61LightWindow : Window
         return row;
     }
 
-    private static TextBlock Label(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
+    internal static TextBlock Label(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
 
-    private static TextBlock Hint(string text) => new()
+    internal static TextBlock Hint(string text) => new()
     {
         Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
         Foreground = (Brush)Application.Current.FindResource("Text2"),

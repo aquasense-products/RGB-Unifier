@@ -63,6 +63,7 @@ public sealed class Settings
     public bool Gk61On { get; set; }
     /// <summary>GK61 mit eigenem Licht: zuletzt übernommene Einstellung (seit 1.7.2).</summary>
     public Gk61Light Gk61Light { get; set; } = new();
+    public IsyLight IsyLight { get; set; } = new();
 
     // Ruhemodus
     public bool IdleOn { get; set; }

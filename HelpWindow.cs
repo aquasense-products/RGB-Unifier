@@ -129,6 +129,19 @@ public sealed class HelpWindow : Window
             Array.Empty<(string, string)>(),
             "Bei der Bauart mit Live-Effekten gelten eigene Tastenbelegungen nicht, solange RGB Unifier sie steuert. Bei der Bauart mit eigenem Licht bleiben Tasten und Makros unberührt. GK61 Pro und GK61 HE gehen nicht. Klappt es nicht: bitte einen Fehlerbericht schicken."),
 
+        new("isy", "ISY IGM 5000", new[] { "ISY" },
+            "Die Funkmaus ISY IGM 5000 steuert RGB Unifier direkt per USB – ohne Hersteller-Programm. Die Unterstützung ist neu.",
+            new[]
+            {
+                "USB-Empfänger der Maus einstecken und die Maus einschalten.",
+                "Das ISY-Programm schließen, auch im Infobereich unten rechts – sonst streiten sich beide um die Maus.",
+                "RGB Unifier beenden und neu starten.",
+                "Links auf „ISY IGM 5000 · Eigenes Licht“ klicken, Effekt und Farbe wählen und „Übernehmen“.",
+                "Antwortet die Maus nicht: kurz bewegen, damit sie aufwacht, und nochmal „Übernehmen“.",
+            },
+            Array.Empty<(string, string)>(),
+            "Die Maus speichert jede Änderung und läuft deshalb nicht mit den Live-Effekten mit. DPI und Tasten bleiben unberührt. Klappt es nicht: bitte einen Fehlerbericht schicken."),
+
         new("probleme", "Wenn etwas nicht geht", Array.Empty<string>(),
             "So findest du schnell heraus, woran es liegt.",
             new[]

@@ -3,7 +3,7 @@
 Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – statt vieler Hersteller-Programme.
 
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
-  Novation, Roccat Kone Aimo 16K und Skyloong GK61/SK61 mit Kabel (beide direkt per USB, GK61 neu und noch wenig getestet) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
+  Novation, Roccat Kone Aimo 16K, Skyloong GK61/SK61 mit Kabel und ISY IGM 5000 (alle direkt per USB, GK61 und ISY neu und noch wenig getestet) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
 - **42 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
 - **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
 - **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
@@ -38,3 +38,4 @@ die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
 
 Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio.
 USB-Protokoll der GK61: [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT) für `1EA7:0907`, Beschreibung aus [gk61-macos von ikabeee](https://github.com/ikabeee/gk61-macos) für `32E3:00F7` (nur eigenes Licht, keine Live-Effekte).
+ISY IGM 5000 (`258A:002E`): ebenfalls nur eigenes Licht, Ablauf aus dem Hersteller-Programm abgelesen, noch nicht an einer echten Maus getestet (siehe `IsyMouse.cs`).

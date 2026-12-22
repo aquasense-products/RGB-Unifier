@@ -73,6 +73,34 @@ public sealed class FakeGk61Oem
     }
 }
 
+/// <summary>Erfundene ISY IGM 5000: liefert einen Einstellungs-Block und nimmt geänderte an.</summary>
+public sealed class FakeIsyMouse
+{
+    public byte[] Memory = Default();
+    public List<byte[]> Written = new(), Commands = new();
+    public bool Unplugged, Asleep, Flaky, Ignore;
+    public int Profile = 1;
+    private int _reads;
+    public static byte[] Default()
+    {
+        var m = new byte[520];
+        for (int i = 8; i < 520; i++) m[i] = (byte)(i * 7 + 3);   // überall auffällige Werte, damit jede Änderung auffällt
+        m[0] = 4; m[1] = 0x11; m[8 + 1] = 0x0B; m[8 + 2] = 0x03; m[8 + 3] = 0x26; m[8 + 0x3D] = 1;
+        return m;
+    }
+    public IIsyLink? Open() => Unplugged ? null : new Link(this);
+    private sealed class Link : IIsyLink
+    {
+        private readonly FakeIsyMouse _m;
+        public Link(FakeIsyMouse m) => _m = m;
+        public int Profile => _m.Profile;
+        public void Command(byte[] r) => _m.Commands.Add((byte[])r.Clone());
+        public byte[] ReadSettings() { if (_m.Asleep) { var e = new byte[520]; e[0] = 4; return e; } var c = (byte[])_m.Memory.Clone(); if (_m.Flaky) c[8 + 0x30] = (byte)_m._reads++; return c; }
+        public void WriteSettings(byte[] r) { _m.Written.Add((byte[])r.Clone()); if (!_m.Ignore) Array.Copy(r, 8, _m.Memory, 8, 512); }
+        public void Dispose() { }
+    }
+}
+
 public partial class MainWindow
 {
     public static bool UiPreview;
@@ -187,6 +215,31 @@ public partial class MainWindow
                 ("oem5-atmen", () => { Shot("fenster2"); Press(); }),
                 ("oem6-weg", () => { Log("Atmen"); kb.Sent.Clear(); kb.Unplugged = true; Press(); }),
                 ("oem7-ende", () => { Log("abgesteckt"); Shot("fenster3"); Win().Close(); }),
+            };
+        }
+        // UPDATETEST_NUR=isy: Fenster „Licht der ISY-Maus“ mit erfundener Maus
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "isy")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            var mouse = new FakeIsyMouse();
+            var log = new List<string>();
+            IsyLightWindow Win() => Application.Current.Windows.OfType<IsyLightWindow>().First();
+            void Shot(string name) => SavePng((Visual)Win().Content, 524, (int)((FrameworkElement)Win().Content).ActualHeight, Path.Combine(dir, name + ".png"));
+            void Press() => Win().ApplyButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            void Log(string what) { log.Add($"{what}: geschrieben {mouse.Written.Count}, Effekt {mouse.Memory[8 + 0x3D]}, gemerkt {w._settings.IsyLight.Effect}, Text: {Win().State.Text}"); File.WriteAllLines(Path.Combine(dir, "isy.txt"), log); }
+            typeof(LightingEngine).GetProperty("IsyMouse")!.SetValue(w._engine, IsyMouse.Find(() => mouse.Open(), out _));
+            steps = new()
+            {
+                ("isy1-liste", () => { w._engine.SetOrder(Array.Empty<DeviceEntry>()); w.RefreshDevices(); }),
+                ("isy2-offen", () => w.Dispatcher.BeginInvoke(w.OpenIsyLight)),
+                ("isy3-fest", () => { Shot("fenster1"); Log("offen"); Press(); }),
+                ("warten", () => { }),
+                ("isy4-atmen", () => { Log("Feste Farbe"); Win().EffectButtons[3].IsChecked = true; }),
+                ("isy5-atmen", () => { Shot("fenster2"); Press(); }),
+                ("warten", () => { }),
+                ("isy6-schlaf", () => { Log("Atmen"); mouse.Asleep = true; Press(); }),
+                ("warten", () => { }),
+                ("isy7-ende", () => { Log("schläft"); Shot("fenster3"); Win().Close(); }),
             };
         }
         int i = 0;

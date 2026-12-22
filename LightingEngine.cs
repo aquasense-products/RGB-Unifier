@@ -30,6 +30,8 @@ public sealed class LightingEngine : IDisposable
     public Gk61Keyboard? Gk61 => _gk61;
     /// <summary>Andere Bauart der GK61 ohne Live-Effekte (siehe Gk61Oem.cs).</summary>
     public Gk61Oem? Gk61Oem { get; private set; }
+    /// <summary>Funkmaus ISY IGM 5000, ohne Live-Effekte (siehe IsyMouse.cs).</summary>
+    public IsyMouse? IsyMouse { get; private set; }
     /// <summary>Vom Nutzer eingeschaltet und geprüft – vor Start() aus den Einstellungen gesetzt.</summary>
     public bool Gk61On;
     private CancellationTokenSource? _cts;
@@ -245,6 +247,9 @@ public sealed class LightingEngine : IDisposable
             if (Gk61Oem != null) { gk61Ok = Gk61Oem.Supported; gk61Status = oemStatus; }
         }
         SetStatus(new BrandStatus("Skyloong", gk61Ok, gk61Status));
+
+        IsyMouse = RgbZentrale.IsyMouse.Find(out string isyStatus);
+        SetStatus(new BrandStatus("ISY", IsyMouse != null, isyStatus));
 
         // OpenRGB: alles, was die Hersteller-Programme nicht abdecken (HyperX, Turtle Beach, NZXT, Gigabyte …)
         LoadOpenRgb(list, AddRgbNet);
