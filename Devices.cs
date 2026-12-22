@@ -44,7 +44,7 @@ public abstract class DeviceEntry
 /// </summary>
 public static class LogitechModels
 {
-    private const string ProX2Rapid = "PRO X2 RAPID";
+    public const string ProX2Rapid = "PRO X2 RAPID";
     private static bool _added;
 
     /// <summary>Vor dem Laden der Logitech-Anbindung aufrufen.</summary>
@@ -71,6 +71,9 @@ public sealed class RgbNetDevice : DeviceEntry
 {
     private Led[] _leds = Array.Empty<Led>();
     private Dictionary<LedId, int> _keys = new();
+    private LogitechDirect? _direct;                                  // nur PRO X2 RAPID: an G Hub vorbei, sonst ruckelt es
+    private (byte R, byte G, byte B)[] _colors = Array.Empty<(byte, byte, byte)>();
+    public string? DirectInfo => _direct?.Info;
 
     public static RgbNetDevice Create(IRGBDevice device, string id)
     {
@@ -99,6 +102,11 @@ public sealed class RgbNetDevice : DeviceEntry
             else source = $"Hersteller liefert keine Lage, nur {est.Known} Tasten erkannt";
         }
 
+        // Direkt per USB. G Hub bekommt nur einmal Schwarz: Es behält so die Steuerung, schickt aber selbst nichts mehr dazwischen.
+        var direct = info.Model == LogitechModels.ProX2Rapid ? LogitechDirect.TryOpen(ids) : null;
+        if (direct != null)
+            foreach (var led in device) led.Color = new RgbColor((byte)0, (byte)0, (byte)0);
+
         return new RgbNetDevice
         {
             Id = id,
@@ -113,10 +121,19 @@ public sealed class RgbNetDevice : DeviceEntry
             LedIds = ids,
             _leds = leds,
             _keys = keys,
+            _direct = direct,
+            _colors = new (byte, byte, byte)[leds.Length],
         };
     }
 
-    public override void SetColor(int led, byte r, byte g, byte b) => _leds[led].Color = new RgbColor(r, g, b);
+    public override void SetColor(int led, byte r, byte g, byte b)
+    {
+        if (_direct != null) _colors[led] = (r, g, b);
+        else _leds[led].Color = new RgbColor(r, g, b);
+    }
+
+    public override void Flush() => _direct?.Show(_colors);
+    public void Close() { _direct?.Dispose(); }
     public override int FindKey(LedId id) => _keys.TryGetValue(id, out int i) ? i : -1;
 }
 

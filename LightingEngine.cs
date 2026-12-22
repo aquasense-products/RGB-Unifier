@@ -705,6 +705,7 @@ public sealed class LightingEngine : IDisposable
         _cpu?.Dispose();
         _load?.Dispose();
 
+        foreach (var d in Devices.OfType<RgbNetDevice>()) d.Close();   // vor G Hub, damit dessen Licht danach stehen bleibt
         // Reihenfolge wichtig: erst die Fläche, dann die Anbieter – so übernehmen die Hersteller-Programme wieder
         try { _surface?.Dispose(); } catch { }
         foreach (var p in _providers)
