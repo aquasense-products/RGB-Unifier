@@ -77,6 +77,17 @@ public sealed class Settings
     public bool IdleSkipFullscreen { get; set; } = true;
     public IdleLook Idle { get; set; } = new();
 
+    // Seit 1.9
+    /// <summary>Helligkeit je Gerät (0…1), nur wenn nicht voll.</summary>
+    public Dictionary<string, double> DeviceBrightness { get; set; } = new();
+    /// <summary>Lieblings-Effekte (Schlüssel wie <see cref="LightLook.Key"/>).</summary>
+    public List<string> Favorites { get; set; } = new();
+    /// <summary>Selbst gewählte Tastenkürzel (siehe <see cref="HotkeyAction"/>); fehlt eins, gilt die Vorgabe, leer = keins.</summary>
+    public Dictionary<string, string> HotkeyKeys { get; set; } = new();
+    public bool Osd { get; set; } = true;
+    public bool ScheduleOn { get; set; }
+    public List<ScheduleRule> Schedule { get; set; } = new();
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt
@@ -119,6 +130,37 @@ public sealed class Settings
         return new Settings();
     }
 
+    public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+
+    /// <summary>Sicherung lesen; null = keine Einstellungen dieser App. Leere oder kaputte Listen werden ersetzt.</summary>
+    public static Settings? FromBackup(string json)
+    {
+        try
+        {
+            using (var doc = JsonDocument.Parse(json))
+                if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(nameof(UsageProfiles), out var list)
+                    || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0) return null;
+            var s = JsonSerializer.Deserialize<Settings>(json);
+            if (s == null) return null;
+            var fresh = new Settings();
+            foreach (var p in typeof(Settings).GetProperties())
+            {
+                if (p.CanWrite && p.GetValue(s) == null) p.SetValue(s, p.GetValue(fresh));
+                if (p.GetValue(s) is System.Collections.IList l) for (int i = l.Count - 1; i >= 0; i--) if (l[i] == null) l.RemoveAt(i);
+            }
+            foreach (var look in s.UsageProfiles.Cast<LightLook>().Concat(s.Profiles).Append(s.Idle)) look.Centers ??= new();
+            foreach (var c in s.CustomEffects) c.Colors ??= new();
+            return s.UsageProfiles.Count == 0 ? null : s;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>Jetzige Einstellungen daneben aufheben, bevor eine Sicherung sie ersetzt.</summary>
+    public static void KeepCopy()
+    {
+        try { File.Copy(FilePath, FilePath + ".vorher", overwrite: true); } catch { }
+    }
+
     public void Save()
     {
         try
@@ -126,7 +168,7 @@ public sealed class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             // erst daneben schreiben, dann tauschen – so geht bei einem Absturz nichts verloren
             string tmp = FilePath + ".neu";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(tmp, ToJson());
             File.Move(tmp, FilePath, overwrite: true);
         }
         catch { }

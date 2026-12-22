@@ -161,13 +161,18 @@ public partial class MainWindow
 
     private void InitIdle()
     {
+        _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _idleTimer.Tick += (_, _) => IdleTick();
+        _idleTimer.Start();
+        IdleToUi();
+    }
+
+    private void IdleToUi()
+    {
         IdleCheckBox.IsChecked = _settings.IdleOn;
         IdleSlider.Value = Math.Clamp(_settings.IdleMinutes, 1, 60);
         IdleFullscreenCheck.IsChecked = _settings.IdleSkipFullscreen;
         (_settings.IdleLightOff ? IdleOffOption : IdleEffectOption).IsChecked = true;
-        _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _idleTimer.Tick += (_, _) => IdleTick();
-        _idleTimer.Start();
         UpdateIdleUi();
         BuildIdleEditor();
     }

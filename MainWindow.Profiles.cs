@@ -107,7 +107,7 @@ public partial class MainWindow
                 Content = list[i].Name,
                 Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0),
                 IsChecked = i == _settings.ActiveUsageProfile,
-                ToolTip = Tip(Loc.T("Doppelklick: umbenennen · Rechtsklick: umbenennen oder löschen")),
+                ToolTip = Tip(Loc.T("Doppelklick: umbenennen · Rechtsklick: umbenennen, teilen oder löschen")),
             };
             tab.Checked += (_, _) => { if (!_buildingTabs) SwitchProfile(index); };
             tab.MouseDoubleClick += (_, e) => { RenameProfile(index, tab); e.Handled = true; };
@@ -117,6 +117,7 @@ public partial class MainWindow
         _buildingTabs = false;
         UpdateProfileNote();
         RefreshTrayMenus();
+        if (IsLoaded) ScheduleToUi();   // Namen im Zeitplan
         Dispatcher.BeginInvoke(() => MoveDroplet(instant: true), DispatcherPriority.Loaded);
     }
 
@@ -153,7 +154,7 @@ public partial class MainWindow
         list.Add(copy);
         _settings.ActiveUsageProfile = list.Count - 1;
         StoreActiveProfile();   // neues Profil startet mit dem Licht, das gerade läuft
-        _settings.Save();
+        SaveSettings();
         BuildProfileTabs();
         // gleich benennen lassen
         Dispatcher.BeginInvoke(() =>
@@ -165,6 +166,12 @@ public partial class MainWindow
     private void ShowProfileMenu(int index, FrameworkElement anchor)
     {
         var items = new List<(string, Action)> { (Loc.T("Umbenennen …"), () => RenameProfile(index, anchor)) };
+        items.Add((Loc.T("Teilen (Code kopieren)"), () =>
+        {
+            SaveSettings();   // damit der Code das zeigt, was gerade zu sehen ist
+            var p = _settings.UsageProfiles[index];
+            CopyCode(ShareCode.Create(p, _settings.CustomEffects), p.Name);
+        }));
         if (_settings.UsageProfiles.Count > 1) items.Add((Loc.T("Löschen"), () => DeleteProfile(index)));
         ShowPicker(anchor, items, "");
     }
@@ -227,6 +234,7 @@ public partial class MainWindow
             return;
         SaveSettings();
         int active = _settings.ActiveUsageProfile;
+        _settings.Schedule = _settings.Schedule.Where(r => r.ProfileId != list[index].Id).ToList();
         list.RemoveAt(index);
         if (index == active)
         {
@@ -239,7 +247,7 @@ public partial class MainWindow
             _loading = false;
         }
         else if (index < active) _settings.ActiveUsageProfile = active - 1;
-        _settings.Save();
+        SaveSettings();
         BuildProfileTabs();
     }
 

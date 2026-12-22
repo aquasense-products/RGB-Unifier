@@ -11,6 +11,10 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **Musik, wo du willst:** ein Bild über alle Geräte, auf jedem Gerät der ganze Effekt oder nur auf einem einzigen
 - **Sprache:** Deutsch oder Englisch, umschaltbar unter „Einstellungen“ → „Allgemein“
 - **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
+- **Favoriten und Rückgängig:** Lieblings-Effekte per Stern nach vorne holen, Strg+Z nimmt die letzte Änderung zurück
+- **Helligkeit pro Gerät**, zusätzlich zur allgemeinen
+- **Tastenkürzel** frei wählbar, mit kurzer Einblendung; **Profile nach Uhrzeit**
+- **Sichern und Teilen:** alle Einstellungen als Datei, eigene Effekte und Profile als Code für Freunde
 - **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile mit eigenen Einstellungen (nur fürs Fenster, das gerade vorne ist), Ruhemodus, Timer, Nachtdimmen
 - **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
 - **Hilfe bei Problemen:** Testbild und Fehlerbericht direkt in der App
@@ -55,6 +59,9 @@ A Windows app that controls the RGB lighting of all brands together, instead of 
 - **Brands:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura), Novation, Roccat Kone Aimo 16K, wired Skyloong GK61/SK61 and ISY IGM 5000 (directly over USB; GK61 and ISY are new and little tested), plus many more through the OpenRGB SDK server
 - **42 effects** including northern lights, fireworks, screen mirroring, music and key lighting, and a builder for your own
 - **Extras:** waves on Discord calls, microphone-muted indicator, shortcut helper, app profiles, idle mode, timer, night dimming
+- **Favorites and undo:** star your favorite effects, Ctrl+Z takes back the last change
+- **Brightness per device**, custom **hotkeys** with a short on-screen message, **profiles by time of day**
+- **Back up and share:** all settings as a file, your own effects and profiles as a code for friends
 - **Language:** English or German. The app follows your Windows language; change it under “Settings” → “General”
 
 **Download:** get `RGB Unifier.exe` from [Releases](https://github.com/aquasense-products/RGB-Unifier/releases/latest), start it and choose “Install”. More in [`dist/Freunde/Read me.txt`](dist/Freunde/Read%20me.txt).

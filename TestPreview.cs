@@ -263,6 +263,12 @@ public partial class MainWindow
                 ("isy7-ende", () => { Log("schläft"); Shot("fenster3"); Win().Close(); }),
             };
         }
+        // UPDATETEST_NUR=v19: neue Funktionen aus 1.9 durchspielen, Ergebnis in v19.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v19")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.V19Steps(dir);
+        }
         int i = 0;
         // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch
         var only = (Environment.GetEnvironmentVariable("UPDATETEST_NUR") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);

@@ -22,7 +22,6 @@ public partial class MainWindow
     private DispatcherTimer? _statusTimer;
     private IntPtr _hwnd;
     private bool _locked, _displayOff, _suspended;
-    private bool _hotkeysOn;
     private IntPtr _powerNotify;
 
     // ======================================================================
@@ -35,6 +34,51 @@ public partial class MainWindow
         InstallButton.Visibility = Installer.IsSingleFile && !Installer.RunningInstalled ? Visibility.Visible : Visibility.Collapsed;
         Closed += (_, _) => Application.Current.Shutdown();   // Fenster wirklich zu (z. B. Abmelden) → App ganz beenden
 
+        ExtrasToUi();
+        NotifyPickButton.ToolTip = Tip(Loc.T("Apps, die gerade Benachrichtigungen im Info-Center haben"));
+
+        foreach (var p in _settings.Profiles) p.FillFrom(_settings);
+
+        ApplyExtras();
+        UpdateNightLabels();
+        BuildNotifyList();
+
+        _profileWatcher = new ProfileWatcher(() => _settings.Profiles.ToList());
+        _profileWatcher.Changed += p => Dispatcher.BeginInvoke(() => { _watched = p; RefreshOverride(); });
+
+        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _statusTimer.Tick += (_, _) =>
+        {
+            UpdateExtraStatus();
+#if UPDATETEST
+            if (UiPreview) return;
+#endif
+            ScheduleTick(DateTime.Now);
+        };
+        _statusTimer.Start();
+
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        // Geräte kamen dazu oder wurden neu verbunden (ASUS braucht oft länger, iCUE nach dem Entsperren)
+        _engine.DevicesReplaced += () => Dispatcher.BeginInvoke(() =>
+        {
+            ApplyDeviceSettings();   // gespeicherte An/Aus-Schalter und Anordnung auch für die neuen Geräte
+            ShowStatuses(connecting: false);
+            RefreshDevices();
+            Rebase();
+        });
+        _engine.StatusesChanged += () => Dispatcher.BeginInvoke(() => ShowStatuses(connecting: false));
+        SourceInitialized += (_, _) =>
+        {
+            _hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+            var guid = ConsoleDisplayState;
+            _powerNotify = RegisterPowerSettingNotification(_hwnd, ref guid, 0);
+            UpdateHotkeys();
+        };
+    }
+
+    private void ExtrasToUi()
+    {
         MicCheck.IsChecked = _settings.MicIndicator;
         HelperCheck.IsChecked = _settings.ModifierHelp;
         LoadCheck.IsChecked = _settings.LoadBar;
@@ -46,39 +90,7 @@ public partial class MainWindow
         NightToSlider.Value = Math.Clamp(_settings.NightTo, 0, 23);
         NightLevelSlider.Value = Math.Clamp(_settings.NightBrightness, 0, 1) * 100;
         HotkeyCheck.IsChecked = _settings.Hotkeys;
-        NotifyPickButton.ToolTip = Tip(Loc.T("Apps, die gerade Benachrichtigungen im Info-Center haben"));
-
         AutoUpdateCheck.IsChecked = _settings.AutoUpdateCheck;
-        foreach (var p in _settings.Profiles) p.FillFrom(_settings);
-
-        ApplyExtras();
-        UpdateNightLabels();
-        BuildNotifyList();
-
-        _profileWatcher = new ProfileWatcher(() => _settings.Profiles.ToList());
-        _profileWatcher.Changed += p => Dispatcher.BeginInvoke(() => { _watched = p; RefreshOverride(); });
-
-        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _statusTimer.Tick += (_, _) => UpdateExtraStatus();
-        _statusTimer.Start();
-
-        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
-        // Geräte kamen dazu oder wurden neu verbunden (ASUS braucht oft länger, iCUE nach dem Entsperren)
-        _engine.DevicesReplaced += () => Dispatcher.BeginInvoke(() =>
-        {
-            ApplyDeviceSettings();   // gespeicherte An/Aus-Schalter und Anordnung auch für die neuen Geräte
-            ShowStatuses(connecting: false);
-            RefreshDevices();
-        });
-        _engine.StatusesChanged += () => Dispatcher.BeginInvoke(() => ShowStatuses(connecting: false));
-        SourceInitialized += (_, _) =>
-        {
-            _hwnd = new WindowInteropHelper(this).Handle;
-            HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
-            var guid = ConsoleDisplayState;
-            _powerNotify = RegisterPowerSettingNotification(_hwnd, ref guid, 0);
-            UpdateHotkeys();
-        };
     }
 
     private void DisposeExtras()
@@ -108,6 +120,8 @@ public partial class MainWindow
         }
         _saveTimer.Stop();
         _saveTimer.Start();
+        _historyTimer.Stop();
+        _historyTimer.Start();
     }
 
     // ======================================================================
@@ -314,29 +328,25 @@ public partial class MainWindow
     // Globale Tastenkürzel
     // ======================================================================
 
-    private static readonly (int Id, uint Vk, string Name)[] HotkeyList =
+    private void UpdateHotkeys()
     {
-        (1, 0x26, "↑"), (2, 0x28, "↓"), (3, 0x25, "←"), (4, 0x27, "→"), (5, 0x0D, "Enter"),
-    };
-
-    private void UpdateHotkeys() => SetHotkeys(HotkeyCheck.IsChecked == true);
+        if (_capture != null) return;   // gerade wird eine neue Kombination gedrückt
+        SetHotkeys(HotkeyCheck.IsChecked == true);
+        BuildHotkeyRows();
+    }
 
     private void SetHotkeys(bool on)
     {
+        HotkeyStatus.Text = Loc.T("Zum Ändern eine Kombination anklicken. Ab zwei Favoriten wechseln die Effekt-Kürzel nur zwischen diesen.");
+#if UPDATETEST
+        if (UiPreview) return;   // die echte App hat diese Kürzel gerade
+#endif
         if (_hwnd == IntPtr.Zero) return;
-        foreach (var (id, _, _) in HotkeyList) UnregisterHotKey(_hwnd, id);
-        _hotkeysOn = false;
-        if (!on)
-        {
-            HotkeyStatus.Text = Loc.T("Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus");
-            return;
-        }
-        var failed = new List<string>();
-        foreach (var (id, vk, name) in HotkeyList)
-            if (!RegisterHotKey(_hwnd, id, 0x1 | 0x2, vk)) failed.Add(Loc.T("Strg+Alt+") + name);   // Alt + Strg
-        _hotkeysOn = failed.Count < HotkeyList.Length;
-        HotkeyStatus.Text = Loc.T("Strg+Alt+↑/↓ Helligkeit · Strg+Alt+←/→ Effekt wechseln · Strg+Alt+Enter Licht an/aus")
-            + (failed.Count > 0 ? Loc.F($"\nBelegt von einem anderen Programm: {string.Join(", ", failed)}") : "");
+        foreach (var a in HotkeyAction.All) UnregisterHotKey(_hwnd, a.Id);
+        _hotkeyTaken = new();
+        if (!on) return;
+        foreach (var a in HotkeyAction.All)
+            if (ComboOf(a) is { } c && !RegisterHotKey(_hwnd, a.Id, c.Mods, c.Vk)) _hotkeyTaken.Add(a.Id);
     }
 
     private void OnHotkey(int id)
@@ -348,15 +358,20 @@ public partial class MainWindow
             case 3: StepEffect(-1); break;
             case 4: StepEffect(+1); break;
             case 5: TogglePower(); break;
+            case 6: SelectProfileTab((_settings.ActiveUsageProfile + 1) % _settings.UsageProfiles.Count); break;
         }
-        SaveSettings();
+        ShowHotkeyResult(id);
+        SaveSoon();
     }
 
     private void StepEffect(int dir)
     {
         var keys = AllKeys().ToList();
+        // ab zwei Favoriten nur noch zwischen diesen wechseln
+        var favorites = keys.Where(IsFavorite).ToList();
+        if (favorites.Count >= 2) keys = favorites;
         int i = keys.IndexOf(CurrentKey);
-        string next = keys[((i < 0 ? 0 : i) + dir + keys.Count) % keys.Count];
+        string next = i < 0 ? keys[dir > 0 ? 0 : ^1] : keys[(i + dir + keys.Count) % keys.Count];
         if (_tiles.TryGetValue(next, out var tile)) tile.IsChecked = true;
     }
 

@@ -679,6 +679,7 @@ public sealed class LightingEngine : IDisposable
         {
             int index = active.IndexOf(entry);
             bool flat = entry.IsFlat;
+            double level = ctx.TestT >= 0 ? brightness : brightness * entry.Level;   // Testbild immer voll
             for (int i = 0; i < entry.LedCount; i++)
             {
                 if (index < 0) { entry.SetColor(i, 0, 0, 0); continue; }
@@ -689,7 +690,7 @@ public sealed class LightingEngine : IDisposable
                                      i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
                                      entry.Id, places[entry].H / places[entry].W);
                 var (r, g, b) = Effects.Final(p, ctx);
-                entry.SetColor(i, ToByte(r * brightness), ToByte(g * brightness), ToByte(b * brightness));
+                entry.SetColor(i, ToByte(r * level), ToByte(g * level), ToByte(b * level));
             }
         }
 

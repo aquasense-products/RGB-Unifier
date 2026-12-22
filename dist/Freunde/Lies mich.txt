@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.8.0
+﻿RGB Unifier 1.9.0
 =================
 (English: see "Read me.txt")
 
@@ -98,7 +98,14 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
 - Feedback: Idee oder Problem schreiben. Es landet öffentlich auf GitHub (dafür braucht man ein GitHub-Konto),
   "Text kopieren" geht auch ohne.
 - Timer/Pomodoro auf der Tastatur.
-- Tastenkürzel: Strg+Alt+Pfeil hoch/runter = Helligkeit, links/rechts = Effekt, Strg+Alt+Enter = an/aus.
+- Tastenkürzel: Strg+Alt+Pfeil hoch/runter = Helligkeit, links/rechts = Effekt, Strg+Alt+Enter = an/aus,
+  Strg+Alt+P = nächstes Profil. Unter "Allgemein" frei änderbar.
+- Favoriten: Stern auf einer Effekt-Kachel. Ab zwei Favoriten wechseln die Kürzel nur zwischen diesen.
+- Rückgängig: Strg+Z oder der Pfeil oben rechts, Strg+Y stellt wieder her.
+- Helligkeit pro Gerät: Regler links unter jedem Gerät.
+- Profile nach Uhrzeit: unter "Automatik".
+- Sichern und Teilen: unter "Allgemein" alles in eine Datei sichern oder laden (z. B. für einen neuen PC).
+  Eigene Effekte und Profile per Rechtsklick > "Teilen" als Code verschicken, Freunde fügen ihn unter "Allgemein" ein.
 
 
 Wenn etwas nicht richtig leuchtet

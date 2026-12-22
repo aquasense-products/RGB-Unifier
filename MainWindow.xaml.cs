@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         InitExtras();
         InitProfilesUi();
         InitV17();
+        InitV19();
         PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
         _loading = false;
 
@@ -106,6 +107,7 @@ public partial class MainWindow : Window
             ApplyDeviceSettings();
             ShowStatuses(connecting: false);
             RefreshDevices();
+            Rebase();
         };
         TabPanel.SizeChanged += (_, _) => MoveDroplet(instant: true);
         PreviewCanvas.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(null, e); };
@@ -246,7 +248,10 @@ public partial class MainWindow : Window
     {
         var devices = _engine.Devices.ToList();
         foreach (var d in devices)
+        {
             d.Enabled = !_settings.DisabledDevices.Contains(d.Id);
+            d.Level = _settings.DeviceBrightness.TryGetValue(d.Id, out double level) ? Math.Clamp(level, 0.05, 1) : 1;
+        }
 
         // gespeicherte Reihenfolge wiederherstellen, neue Geräte hinten anhängen
         var ordered = devices
@@ -261,6 +266,14 @@ public partial class MainWindow : Window
     }
 
     private void SaveSettings()
+    {
+        Checkpoint();
+        CollectSettings();
+        _settings.Save();
+    }
+
+    /// <summary>Stand der Oberfläche in die Einstellungen übernehmen, ohne zu speichern.</summary>
+    private void CollectSettings()
     {
         _settings.Mode = _engine.Mode;
         _settings.Color1 = Settings.ToHex(_engine.Color1);
@@ -284,7 +297,6 @@ public partial class MainWindow : Window
             _settings.Layout[id] = new[] { p.X, p.Y };
         WriteExtrasToSettings();
         StoreActiveProfile();
-        _settings.Save();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -308,7 +320,7 @@ public partial class MainWindow : Window
         _discord?.Dispose();
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         _keyHook?.Dispose();
-        SaveSettings();
+        if (_replaceWith != null) _replaceWith.Save(); else SaveSettings();
         _engine.Dispose();   // gibt die Beleuchtung an die Hersteller-Programme zurück
         base.OnClosing(e);
     }
@@ -544,6 +556,7 @@ public partial class MainWindow : Window
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = $"{entry.Manufacturer} · {entry.LedCount} LEDs", Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
+            text.Children.Add(DeviceLevelRow(entry));
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
 
@@ -579,6 +592,25 @@ public partial class MainWindow : Window
         UpdateMusicTarget();
     }
 
+    private FrameworkElement DeviceLevelRow(DeviceEntry entry)
+    {
+        var value = new TextBlock { Text = $"{entry.Level * 100:0} %", Width = 40, FontSize = 11, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Muted") };
+        var slider = new Slider { Minimum = 5, Maximum = 100, Value = entry.Level * 100, VerticalAlignment = VerticalAlignment.Center, ToolTip = Tip(Loc.T("Helligkeit nur für dieses Gerät")) };
+        System.Windows.Automation.AutomationProperties.SetName(slider, Loc.F($"Helligkeit von {entry.Name}"));
+        slider.ValueChanged += (_, e) =>
+        {
+            entry.Level = e.NewValue / 100;
+            value.Text = $"{e.NewValue:0} %";
+            if (e.NewValue > 99.5) _settings.DeviceBrightness.Remove(entry.Id); else _settings.DeviceBrightness[entry.Id] = Math.Round(entry.Level, 2);
+            SaveSoon();
+        };
+        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+        DockPanel.SetDock(value, Dock.Right);
+        row.Children.Add(value);
+        row.Children.Add(slider);
+        return row;
+    }
+
     /// <summary>Gerät an/aus: ein wieder eingeschaltetes Gerät darf keins überdecken.</summary>
     private void DeviceToggled()
     {
@@ -588,6 +620,7 @@ public partial class MainWindow : Window
         RebuildPreview();
         BuildRingOptions();
         UpdateMusicTarget();
+        SaveSoon();
     }
 
     // ---------- Vorschau: verschiebbare Geräte-Blasen mit Fäden ----------
@@ -596,6 +629,7 @@ public partial class MainWindow : Window
     {
         public string Id = "";
         public bool Demo;
+        public DeviceEntry? Device;
         public Border Body = null!;
         public TextBlock Label = null!;
         public Rectangle Glow = null!;
@@ -641,7 +675,7 @@ public partial class MainWindow : Window
     private Bubble CreateBubble(string id, string name, double width, bool demo, DeviceEntry? device = null)
     {
         bool icons = _settings.DeviceIcons && !demo;
-        var b = new Bubble { Id = id, Demo = demo, Rows = 3, Cols = (int)Math.Round(width * CellsPerUnit) };
+        var b = new Bubble { Id = id, Demo = demo, Device = device, Rows = 3, Cols = (int)Math.Round(width * CellsPerUnit) };
         FrameworkElement cells;
         if (icons)
         {
@@ -881,9 +915,10 @@ public partial class MainWindow : Window
     private void UpdatePreview(EffectContext ctx)
     {
         // Bildschirm-Vorschau nie ganz schwarz, damit man den Effekt sieht
-        double shown = _engine.Off || _engine.IdleDark ? 0.12 : 0.25 + 0.75 * _engine.EffectiveBrightness;
+        double all = _engine.Off || _engine.IdleDark ? 0.12 : 0.25 + 0.75 * _engine.EffectiveBrightness;
         foreach (var b in _bubbles)
         {
+            double shown = all * (0.25 + 0.75 * (b.Device?.Level ?? 1));
             int count = Math.Min(b.Cells.Count, b.Points.Length);
             Array.Clear(_glow);
             for (int i = 0; i < count; i++)
@@ -986,11 +1021,14 @@ public partial class MainWindow : Window
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add(Loc.T("RGB Unifier öffnen"), null, (_, _) => ShowFromTray());
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Licht aus"), null, (_, _) => TogglePower()) { Name = "power" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Helligkeit")) { Name = "brightness" });
+        menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Favoriten")) { Name = "favorites" });
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Loc.T("Profile")) { Name = "profiles" });
         menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Timer") { Name = "timer" });
         menu.Items.Add(Loc.T("Discord-Anruf testen"), null, (_, _) => TestRing());
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add(Loc.T("Beenden"), null, (_, _) => ExitApp());
+        menu.Opening += (_, _) => RefreshTrayQuick();
         // Beim Herunterfahren von Windows wirklich beenden (und das Licht zurückgeben)
         Application.Current.SessionEnding += (_, _) => _reallyExit = true;
 
@@ -1063,6 +1101,7 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         UpdateDiscordWatcher();
+        SaveSoon();
     }
 
     private void UpdateDiscordWatcher()

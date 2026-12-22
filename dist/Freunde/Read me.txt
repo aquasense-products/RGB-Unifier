@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.8.0
+﻿RGB Unifier 1.9.0
 =================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
@@ -49,7 +49,14 @@ Good to know
 - Arrange your devices in the preview at the top with the mouse. Effects run across them that way.
 - DPI, macros and equalizer are still set in the manufacturer's software.
 - Profiles: "+" at the top adds one. Double-click to rename, right-click to rename or delete.
-- Hotkeys: Ctrl+Alt+Up/Down = brightness, Left/Right = effect, Ctrl+Alt+Enter = on/off.
+- Hotkeys: Ctrl+Alt+Up/Down = brightness, Left/Right = effect, Ctrl+Alt+Enter = on/off,
+  Ctrl+Alt+P = next profile. Change them under "General".
+- Favorites: click the star on an effect tile. With two or more, the hotkeys only switch between those.
+- Undo: Ctrl+Z or the arrow at the top right, Ctrl+Y redoes.
+- Brightness per device: slider below each device on the left.
+- Profiles by time of day: under "Automation".
+- Back up and share: under "General" save everything to a file or load it (e.g. for a new PC).
+  Right-click your own effects or profiles > "Share" to copy a code, friends paste it under "General".
 
 
 If something does not light up correctly

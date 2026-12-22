@@ -29,10 +29,11 @@ public partial class MainWindow
 
     private void BakeCustom() => _engine.Custom = CurrentCustom is { } c ? new BakedEffect(c) : null;
 
-    /// <summary>Alle Effekte in Anzeige-Reihenfolge: die eingebauten, dann die eigenen.</summary>
+    /// <summary>Alle Effekte in Anzeige-Reihenfolge: Favoriten, die eingebauten, dann die eigenen.</summary>
     private IEnumerable<(LightMode Mode, string CustomId, EffectInfo Info)> AllEffects() =>
         Effects.All.Select(i => (i.Mode, "", i))
-            .Concat(_settings.CustomEffects.Select(c => (LightMode.Custom, c.Id, Effects.Info(LightMode.Custom, c))));
+            .Concat(_settings.CustomEffects.Select(c => (LightMode.Custom, c.Id, Effects.Info(LightMode.Custom, c))))
+            .OrderBy(e => IsFavorite(LightLook.Key(e.Item1, e.Item2)) ? 0 : 1);
 
     private IEnumerable<string> AllKeys() => AllEffects().Select(e => LightLook.Key(e.Mode, e.CustomId));
 
@@ -77,13 +78,19 @@ public partial class MainWindow
             var tile = new RadioButton
             {
                 Style = (Style)FindResource("EffectTile"),
-                Tag = EffectIcon(mode, id, info, 22),
                 Content = TileText(info.Name),
-                ToolTip = Tip(mode == LightMode.Custom ? info.Description + Loc.T("\nRechtsklick: bearbeiten, kopieren oder löschen") : info.Description),
+                ToolTip = Tip(mode == LightMode.Custom ? info.Description + Loc.T("\nRechtsklick: bearbeiten, kopieren, teilen oder löschen") : info.Description),
                 IsChecked = LightLook.Key(mode, id) == CurrentKey,
             };
+            string key = LightLook.Key(mode, id);
+            tile.Tag = TileIcon(EffectIcon(mode, id, info, 22), key, tile);
             tile.Checked += (_, _) => SelectEffect(mode, id);
-            if (mode == LightMode.Custom) tile.MouseRightButtonUp += (_, e) => { ShowCustomMenu(id, tile); e.Handled = true; };
+            tile.MouseRightButtonUp += (_, e) =>
+            {
+                if (mode == LightMode.Custom) ShowCustomMenu(id, tile);
+                else ShowPicker(tile, new List<(string, Action)> { (FavoriteText(key), () => ToggleFavorite(key)) }, "");
+                e.Handled = true;
+            };
             _tiles[LightLook.Key(mode, id)] = tile;
             EffectGrid.Children.Add(tile);
         }
@@ -304,6 +311,8 @@ public partial class MainWindow
         ShowPicker(anchor, new List<(string, Action)>
         {
             (Loc.T("Bearbeiten"), () => EditCustom(effect)),
+            (FavoriteText(LightLook.Key(LightMode.Custom, id)), () => ToggleFavorite(LightLook.Key(LightMode.Custom, id))),
+            (Loc.T("Teilen (Code kopieren)"), () => CopyCode(ShareCode.Create(effect), effect.Name)),
             (Loc.T("Kopieren"), () =>
             {
                 CloseEditor();

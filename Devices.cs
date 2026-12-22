@@ -25,6 +25,8 @@ public abstract class DeviceEntry
     public LedId[] LedIds { get; init; } = Array.Empty<LedId>();
     public int LedCount => LedX.Length;
     public volatile bool Enabled = true;
+    /// <summary>Eigene Helligkeit dieses Geräts (0…1), zusätzlich zur allgemeinen.</summary>
+    public double Level = 1;
 
     /// <summary>Flach = kaum Höhe (Leiste, Headset, Mausrad …): Effekte, die von oben nach unten laufen, wirken hier anders.</summary>
     public bool IsFlat => LedY.Length == 0 || LedY.Max() - LedY.Min() < 0.2;

@@ -38,6 +38,8 @@ public abstract class LightLook
 public sealed class UsageProfile : LightLook
 {
     public string Name { get; set; } = Loc.T("Standard");
+    /// <summary>Bleibt beim Umbenennen gleich – darauf zeigt der Zeitplan (seit 1.9).</summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
 }
 
 /// <summary>
@@ -65,6 +67,13 @@ public sealed class AppProfile : LightLook
         LoadSplit ??= s.LoadSplit;
         NotifyFlash ??= s.NotifyFlash;
     }
+}
+
+/// <summary>Zeitplan: ab dieser Uhrzeit (Minuten seit Mitternacht) dieses Nutzungsprofil.</summary>
+public sealed class ScheduleRule
+{
+    public int Minutes { get; set; }
+    public string ProfileId { get; set; } = "";
 }
 
 /// <summary>Licht im Ruhemodus.</summary>
