@@ -1,5 +1,6 @@
 using HidSharp;
 using RGB.NET.Core;
+using RGB.NET.Devices.Logitech;
 using RgbColor = RGB.NET.Core.Color;
 
 namespace RgbZentrale;
@@ -37,6 +38,34 @@ public abstract class DeviceEntry
     public virtual int FindKey(LedId id) => -1;
 }
 
+/// <summary>
+/// Logitech-Modelle, die RGB.NET noch nicht kennt. RGB.NET geht nach einer festen Liste von USB-Kennungen;
+/// was darin fehlt, wird übergangen, obwohl G Hub das Gerät steuern kann.
+/// </summary>
+public static class LogitechModels
+{
+    private const string ProX2Rapid = "PRO X2 RAPID";
+    private static bool _added;
+
+    /// <summary>Vor dem Laden der Logitech-Anbindung aufrufen.</summary>
+    public static void AddMissing()
+    {
+        if (_added) return;
+        _added = true;
+        var known = LogitechDeviceProvider.PerKeyDeviceDefinitions;
+        if (known.All(d => d.ProductId != 0xC364))   // falls RGB.NET sie später selbst mitbringt
+            known.Add(0xC364, RGBDeviceType.Keyboard, ProX2Rapid, LedMappings.PerKey, 0);
+    }
+
+    /// <summary>Die Logitech-Schnittstelle meldet immer eine volle Tastatur. Bei kompakten Modellen Ziffernblock, G-Tasten und Logo weglassen.</summary>
+    public static bool HasKey(string model, LedId id)
+    {
+        if (model != ProX2Rapid) return true;
+        string key = id.ToString().Replace("Keyboard_", "");
+        return !(key.StartsWith("Num") || key.StartsWith("Programmable") || key is "Logo" || key.StartsWith("Custom"));
+    }
+}
+
 /// <summary>Gerät über eine Hersteller-Schnittstelle (RGB.NET: iCUE, G Hub, Razer Synapse, OpenRGB …).</summary>
 public sealed class RgbNetDevice : DeviceEntry
 {
@@ -46,7 +75,7 @@ public sealed class RgbNetDevice : DeviceEntry
     public static RgbNetDevice Create(IRGBDevice device, string id)
     {
         var info = device.DeviceInfo;
-        var leds = device.ToArray();
+        var leds = device.Where(l => LogitechModels.HasKey(info.Model, l.Id)).ToArray();
         double w = device.Size.Width, h = device.Size.Height;
         var keys = new Dictionary<LedId, int>();
         for (int i = 0; i < leds.Length; i++) keys.TryAdd(leds[i].Id, i);

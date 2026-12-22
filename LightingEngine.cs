@@ -210,6 +210,7 @@ public sealed class LightingEngine : IDisposable
             Load("Corsair", "iCUE", () => CorsairDeviceProvider.Instance);
         }
         else SetStatus(new BrandStatus("Corsair", false, "iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)"));
+        LogitechModels.AddMissing();
         Load("Logitech", "G Hub", () => LogitechDeviceProvider.Instance);
         Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
         Load("SteelSeries", "SteelSeries GG", () => SteelSeriesDeviceProvider.Instance);

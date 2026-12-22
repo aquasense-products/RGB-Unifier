@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.7.2
+﻿RGB Unifier 1.7.3
 =================
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
