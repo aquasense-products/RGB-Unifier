@@ -106,6 +106,11 @@ public static class Installer
     private static string StartMenuLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "RGB Unifier.lnk");
     private static string DesktopLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RGB Unifier.lnk");
 
+    /// <summary>Name für die Anzeige: die Versionsnummer oder der Name einer Sonderausgabe wie „1.11.c“.</summary>
+    public static string DisplayVersion { get; } =
+        Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Edition")?.Value ?? Version;
+
+    /// <summary>Reine Versionsnummer, damit die Update-Suche vergleichen kann.</summary>
     public static string Version
     {
         get
@@ -144,7 +149,7 @@ public static class Installer
 
         using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(UninstallKey);
         key.SetValue("DisplayName", "RGB Unifier");
-        key.SetValue("DisplayVersion", Version);
+        key.SetValue("DisplayVersion", DisplayVersion);
         key.SetValue("Publisher", "RGB Unifier");
         key.SetValue("DisplayIcon", InstalledExe);
         key.SetValue("InstallLocation", InstallDir);

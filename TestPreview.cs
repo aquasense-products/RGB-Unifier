@@ -278,6 +278,31 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.V19Steps(dir);
         }
+        // UPDATETEST_NUR=schnee: Schnee im Vorschaufeld, am Anfang und nach einer, drei und zehn Minuten; Höhe in schnee.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "schnee")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            void Snowing(int seconds)
+            {
+                for (int n = 0; n < seconds * 60; n++) w.PreviewSnow.Advance(1 / 60.0);
+                File.AppendAllText(Path.Combine(dir, "schnee.txt"), $"+{seconds} s: höchste Stelle {w.PreviewSnow.Depth:0.0} px, Männchen {w.PreviewSnow.ManState}, angezeigt {w.Tagline.Text}, Nummer {Installer.Version}\n");
+            }
+            steps = new()
+            {
+                ("schnee0-start", () => w._tiles["Aurora"].IsChecked = true),
+                ("schnee1", () => Snowing(60)),
+                ("schnee3", () => Snowing(120)),
+                ("schnee10", () => Snowing(420)),
+                ("schnee-schieben1", () => { w.PreviewSnow.RestartMan(); Snowing(12); }),
+                ("schnee-schieben2", () => Snowing(18)),
+                ("schnee-rand", () => Snowing(9)),
+                ("schnee-zurueck", () => Snowing(10)),
+                ("schnee-fertig", () => Snowing(45)),
+                ("schnee-maennchen", () => w.PreviewSnow.Filmstrip(Path.Combine(dir, "maennchen.png"))),
+                ("schnee-breiter", () => w.Width += 200),
+                ("schnee-einstellungen", () => w.ShowSettings(true)),
+            };
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {

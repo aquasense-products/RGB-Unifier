@@ -337,7 +337,7 @@ public partial class MainWindow
 
     private void InitUpdates()
     {
-        UpdateStatus.Text = Loc.F($"Installiert: Version {Installer.Version}");
+        UpdateStatus.Text = Loc.F($"Installiert: Version {Installer.DisplayVersion}");
 #if UPDATETEST
         if (UiPreview) return;
 #endif
@@ -386,13 +386,13 @@ public partial class MainWindow
         UpdateButton.Visibility = _update == null ? Visibility.Collapsed : Visibility.Visible;
         if (_update == null)
         {
-            UpdateStatus.Text = Loc.F($"Version {Installer.Version} ist die neueste (geprüft um {DateTime.Now:HH:mm} Uhr).");
+            UpdateStatus.Text = Loc.F($"Version {Installer.DisplayVersion} ist die neueste (geprüft um {DateTime.Now:HH:mm} Uhr).");
             return;
         }
         UpdateButton.Content = Loc.F($"Update auf {_update.Version}");
         string notes = _update.Notes.Replace("#", "").Replace("*", "").Trim();
         UpdateButton.ToolTip = Tip(Loc.T("Lädt die neue Version und startet neu. Deine Einstellungen bleiben.") + (notes.Length > 0 ? "\n\n" + Shorten(notes, 500) : ""));
-        UpdateStatus.Text = Loc.F($"Version {_update.Version} ist da (installiert: {Installer.Version}). Klick oben auf „Update“.");
+        UpdateStatus.Text = Loc.F($"Version {_update.Version} ist da (installiert: {Installer.DisplayVersion}). Klick oben auf „Update“.");
     }
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
@@ -470,7 +470,7 @@ public partial class MainWindow
         if (FeedbackInfoCheck.IsChecked == true)
         {
             var devices = _engine.Devices.Select(d => $"{d.Manufacturer} {d.Name}").Distinct().ToList();
-            text += $"\n\n---\nRGB Unifier {Installer.Version}, Windows {Environment.OSVersion.Version.Build}"
+            text += $"\n\n---\nRGB Unifier {Installer.DisplayVersion}, Windows {Environment.OSVersion.Version.Build}"
                   + (devices.Count > 0 ? Loc.T("\nGeräte: ") + string.Join(", ", devices) : "");
         }
         if (FeedbackBug.IsChecked == true && FeedbackReportCheck.IsChecked == true)

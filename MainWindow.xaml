@@ -80,6 +80,9 @@
 
             <!-- Live-Vorschau -->
             <local:GlassCard x:Name="PreviewCard" Grid.Row="1" Margin="0,0,0,16" Padding="20,16,20,14">
+                <Grid>
+                <!-- Weihnachten: Schnee über die ganze Karte (Rand der Karte ausgeglichen), hinter Schrift und Geräten -->
+                <local:Snow x:Name="PreviewSnow" Margin="-20,-16,-20,-14"/>
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
                         <TextBlock Text="Vorschau" Style="{StaticResource SectionTitle}" Margin="0"/>
@@ -94,6 +97,7 @@
                         <Canvas x:Name="PreviewCanvas" Margin="52,18,52,18" Background="Transparent"/>
                     </Grid>
                 </StackPanel>
+                </Grid>
             </local:GlassCard>
 
             <!-- ===================== Ansicht „Licht“: Geräte · Effekte · Farben ===================== -->

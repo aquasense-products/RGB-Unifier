@@ -396,6 +396,7 @@ public partial class MainWindow : Window
         UpdateSpotlight();
         UpdateOrbs(t, ctx);
         UpdatePreview(ctx);
+        PreviewSnow.Tick(t, _calm);
         UpdateRingMarker();
         UpdateLiveTiles(t);
 #if UPDATETEST

@@ -110,7 +110,7 @@ public partial class App : Application
     private void UpdateTestRun()
     {
         string log = Path.Combine(Environment.GetEnvironmentVariable("UPDATETEST_LOG") ?? Path.GetTempPath(), "updatetest.log");
-        void W(string m) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} pid {Environment.ProcessId} v{Installer.Version} {Environment.ProcessPath}: {m}\n");
+        void W(string m) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} pid {Environment.ProcessId} v{Installer.DisplayVersion} {Environment.ProcessPath}: {m}\n");
         W("läuft");
         if (Environment.GetEnvironmentVariable("UPDATETEST_OLD") == "1") { W("alte Version (ohne Beenden-Signal)"); return; }
         _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
