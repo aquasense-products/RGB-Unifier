@@ -50,6 +50,31 @@ public partial class MainWindow
                 win.Show(); win.UpdateLayout();
                 SavePng((Visual)win.Content, (int)((FrameworkElement)win.Content).ActualWidth, (int)((FrameworkElement)win.Content).ActualHeight, Path.Combine(dir, "f4-inhalt.png"));
                 win.Close();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var licenses = new LicenseWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = 0, ShowActivated = false };
+                licenses.Show(); licenses.UpdateLayout();
+                Is($"Lizenzfenster öffnet flott ({watch.ElapsedMilliseconds} ms)", watch.ElapsedMilliseconds < 1000);
+                SavePng((Visual)licenses.Content, (int)((FrameworkElement)licenses.Content).ActualWidth, (int)((FrameworkElement)licenses.Content).ActualHeight, Path.Combine(dir, "lizenzen.png"));
+                string text = ((System.Windows.Controls.DockPanel)((System.Windows.Controls.Border)licenses.Content).Child).Children.OfType<System.Windows.Controls.TextBox>().Single().Text;
+                licenses.Close();
+                foreach (string part in new[] { "RGB.NET", "OpenRGB.NET", "HidSharp", "NAudio", "Grpc.Net.Client", "Google.Protobuf", "Sanford.Multimedia.Midi", "Microsoft.Extensions.Logging.Abstractions", "WinRT.Runtime", "Microsoft.Windows.SDK.NET", "LESSER GENERAL PUBLIC LICENSE", "Apache License" })
+                    Is("Lizenzen nennen " + part, text.Contains(part));
+            }),
+            ("lizenzpunkt", () =>
+            {
+                TabGeneral.IsChecked = true;
+                UpdateLayout();
+                SettingsScroll.ScrollToEnd();
+                // Knopf wirklich drücken; das Fenster ist modal, deshalb schließt es sich hier selbst
+                bool opened = false;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+                {
+                    foreach (var w in OwnedWindows.OfType<LicenseWindow>().ToList()) { opened = true; w.Close(); }
+                });
+                var group = (System.Windows.Controls.Border)PageGeneral.Children[^1];
+                ((System.Windows.Controls.DockPanel)group.Child).Children.OfType<System.Windows.Controls.Button>().Single()
+                    .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Is("Knopf öffnet das Lizenzfenster", opened);
             }),
         };
     }

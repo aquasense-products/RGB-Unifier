@@ -64,11 +64,27 @@ public static class Privacy
 }
 
 /// <summary>Zeigt vor dem Abschicken Wort für Wort, was im Fehlercode steckt.</summary>
-public sealed class ErrorCodeWindow : Window
+public sealed class ErrorCodeWindow(string report)
+    : TextWindow(Loc.T("Inhalt des Fehlercodes"), Loc.T("Genau dieser Text steckt im Code, mehr nicht. Namen, Ordner und Adressen sind entfernt."), report);
+
+/// <summary>Verwendete Software und ihre Lizenzen (Lizenzen.txt, in der exe eingebettet).</summary>
+public sealed class LicenseWindow()
+    : TextWindow(Loc.T("Verwendete Software"), Loc.T("Diese Bausteine stecken in RGB Unifier. Darunter stehen ihre Lizenzen im Original."), Load())
 {
-    public ErrorCodeWindow(string report)
+    private static string Load()
     {
-        Title = Loc.T("Inhalt des Fehlercodes");
+        using var stream = typeof(LicenseWindow).Assembly.GetManifestResourceStream("Lizenzen.txt")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}
+
+/// <summary>Fenster mit Überschrift, kurzem Hinweis und einem langen Text zum Lesen und Kopieren.</summary>
+public abstract class TextWindow : Window
+{
+    protected TextWindow(string title, string hint, string text)
+    {
+        Title = title;
         Width = 720; Height = 560; MinWidth = 420; MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
@@ -78,15 +94,15 @@ public sealed class ErrorCodeWindow : Window
 
         var panel = new DockPanel { Margin = new Thickness(26, 22, 26, 22) };
         void Top(UIElement e) { DockPanel.SetDock(e, Dock.Top); panel.Children.Add(e); }
-        Top(new TextBlock { Text = Loc.T("Inhalt des Fehlercodes"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
-        Top(Gk61LightWindow.Hint(Loc.T("Genau dieser Text steckt im Code, mehr nicht. Namen, Ordner und Adressen sind entfernt.")));
+        Top(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
+        Top(Gk61LightWindow.Hint(hint));
         var close = new Button { Content = Loc.T("Schließen"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), Style = (Style)Application.Current.FindResource("KnopfLeise") };
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Bottom);
         panel.Children.Add(close);
         panel.Children.Add(new TextBox
         {
-            Text = report, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12,
+            Text = text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12,
             VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         });
         Content = new Border { Background = Background, Child = panel };

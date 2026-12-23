@@ -50,7 +50,7 @@ die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
 
 Texte: Deutsch steht im Code (`Loc.T("…")`), Englisch in `English.cs`.
 
-Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio.
+Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio. Alle Bausteine und ihre Lizenzen: [Lizenzen.txt](Lizenzen.txt) (in der App unter Einstellungen › Allgemein › „Verwendete Software“).
 USB-Protokoll der GK61: [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT) für `1EA7:0907`, Beschreibung aus [gk61-macos von ikabeee](https://github.com/ikabeee/gk61-macos) für `32E3:00F7` (nur eigenes Licht, keine Live-Effekte).
 ISY IGM 5000 (`258A:002E`): ebenfalls nur eigenes Licht, Ablauf aus dem Hersteller-Programm abgelesen, noch nicht an einer echten Maus getestet (siehe `IsyMouse.cs`).
 
@@ -74,3 +74,5 @@ A Windows app that controls the RGB lighting of all brands together, instead of 
 **Download:** get `RGB Unifier.exe` from [Releases](https://github.com/aquasense-products/RGB-Unifier/releases/latest), start it and choose “Install”. More in [`dist/Freunde/Read me.txt`](dist/Freunde/Read%20me.txt).
 
 **Feedback:** in the app under “Settings” → “Feedback”, or here under [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (title starts with `[Feedback]`).
+
+Third-party components and their licenses: [Lizenzen.txt](Lizenzen.txt) (in the app: Settings › General › “Third-party software”).

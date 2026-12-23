@@ -552,4 +552,7 @@ public partial class MainWindow
             Message(ex is IOException ? ex.Message : Loc.T("Feedback ließ sich nicht laden. Bist du online?"));
         }
     }
+
+    /// <summary>Verwendete Software und ihre Lizenzen zeigen.</summary>
+    private void Licenses_Click(object sender, RoutedEventArgs e) => new LicenseWindow { Owner = this }.ShowDialog();
 }
