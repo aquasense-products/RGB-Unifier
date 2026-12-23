@@ -31,7 +31,8 @@ public static class ShareCode
     {
         var p = JsonSerializer.Deserialize<UsageProfile>(JsonSerializer.Serialize(profile))!;
         p.Id = "";
-        p.Centers = new();   // Mittelpunkte hängen an den eigenen Geräten
+        p.Centers = new();   // Mittelpunkte und Geräte-Effekte hängen an den eigenen Geräten
+        p.DeviceLooks = new();
         return Pack(new Package { Profile = p, Effect = p.Mode == LightMode.Custom ? customs.FirstOrDefault(c => c.Id == p.CustomId) : null });
     }
 
@@ -89,6 +90,7 @@ public static class ShareCode
         p.Speed = Math.Clamp(p.Speed, 0.1, 3);
         p.Brightness = Math.Clamp(p.Brightness, 0, 1);
         p.Centers = new();
+        p.DeviceLooks = new();
     }
 
     private static bool IsColor(string? s) => s != null && Regex.IsMatch(s, @"\A#[0-9A-Fa-f]{6}\z");

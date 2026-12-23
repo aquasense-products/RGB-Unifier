@@ -20,6 +20,99 @@ public static class DeviceLayout
 
     public static double WidthOf(DeviceEntry d) => d.IsKeyboard ? 3 : 2;
 
+    // ---------- Tastatur auf dem Mauspad ----------
+
+    /// <summary>So weit schaut das Mauspad rund um die Tastatur heraus.</summary>
+    public const double PadRim = 0.3;
+    private const string PlainPrefix = "pad:";
+
+    /// <summary>Mauspad ohne Licht: kein Gerät, nur in der Vorschau. Jede Tastatur hat höchstens ihr eigenes.</summary>
+    public static string PlainPad(string keyboard) => PlainPrefix + keyboard;
+    public static bool IsPlainPad(string id) => id.StartsWith(PlainPrefix, StringComparison.Ordinal);
+
+    private static bool Carries(DevicePlace p) => p.H > 1.01;
+
+    /// <summary>
+    /// Verbundene Pads um ihre Tastatur herum legen, gelöste wieder klein machen; Nachbarn rücken mit.
+    /// Liegt schon alles richtig, ändert sich nichts. Rückgabe: Tastatur → Pad, soweit gerade beide da sind.
+    /// </summary>
+    public static Dictionary<string, string> ApplyPads(Dictionary<string, DevicePlace> layout, ICollection<string> active, IDictionary<string, string> links)
+    {
+        var docked = new Dictionary<string, string>();
+        foreach (var (kb, pad) in links)
+            if (active.Contains(kb) && layout.ContainsKey(kb) && !docked.ContainsValue(pad) && (IsPlainPad(pad) || active.Contains(pad) && layout.ContainsKey(pad)))
+                docked[kb] = pad;
+
+        bool changed = false;
+        foreach (var id in layout.Keys.Where(id => Carries(layout[id]) && !docked.ContainsValue(id)).ToList())
+        {
+            changed = true;
+            if (!IsPlainPad(id)) { Resize(layout, id, 2, 1); continue; }
+            string kb = id[PlainPrefix.Length..];
+            Resize(layout, id, 3, 1);
+            if (layout.ContainsKey(kb) && !docked.ContainsKey(kb)) layout[kb] = layout[id];
+            layout.Remove(id);
+        }
+        foreach (var (kb, pad) in docked)
+        {
+            var k = layout[kb];
+            if (!layout.TryGetValue(pad, out var p)) p = layout[pad] = k;   // Pad ohne Licht entsteht unter der Tastatur
+            if (!Carries(p)) { Resize(layout, pad, k.W + 2 * PadRim, 1 + 2 * PadRim); changed = true; }
+            p = layout[pad];
+            layout[kb] = k with { X = p.CX - k.W / 2, Y = p.CY - k.H / 2 };
+        }
+        if (changed) CloseGaps(layout, Roots(active, docked));
+        return docked;
+    }
+
+    /// <summary>Was für sich allein liegt: alles außer Tastaturen auf einem Pad (für sie zählt das Pad).</summary>
+    public static List<string> Roots(IEnumerable<string> active, Dictionary<string, string> docked)
+    {
+        var result = new List<string>();
+        foreach (var id in active)
+            if (!docked.TryGetValue(id, out var pad)) result.Add(id);
+            else if (IsPlainPad(pad)) result.Add(pad);
+        return result;
+    }
+
+    /// <summary>Größe ändern: Geräte rechts davon, darüber und darunter rücken mit, damit die Fäden halten.</summary>
+    private static void Resize(Dictionary<string, DevicePlace> layout, string id, double w, double h)
+    {
+        var old = layout[id];
+        double dw = w - old.W, dh = h - old.H;
+        foreach (var other in layout.Keys.Where(k => k != id).ToList())
+        {
+            var o = layout[other];
+            if (o.X >= old.Right - 0.01) o = o with { X = o.X + dw };
+            if (o.Bottom <= old.Y + 0.01) o = o with { Y = o.Y - dh / 2 };
+            else if (o.Y >= old.Bottom - 0.01) o = o with { Y = o.Y + dh / 2 };
+            layout[other] = o;
+        }
+        layout[id] = old with { W = w, H = h, Y = old.Y - dh / 2 };
+    }
+
+    /// <summary>Lücke schließen, die eine aufs Pad gelegte Tastatur hinterlässt.</summary>
+    private static void CloseGaps(Dictionary<string, DevicePlace> layout, List<string> ids)
+    {
+        void Close(Func<DevicePlace, double> from, Func<DevicePlace, double> to, Func<DevicePlace, double, DevicePlace> shift)
+        {
+            double end = double.NaN;
+            foreach (var id in ids.Where(layout.ContainsKey).OrderBy(i => from(layout[i])).ToList())
+            {
+                double start = from(layout[id]), gap = start - end;
+                if (gap > Gap + 0.01)   // beim ersten ist end NaN: nie wahr
+                    foreach (var other in layout.Keys.Where(k => from(layout[k]) >= start - 0.01).ToList())
+                        layout[other] = shift(layout[other], Gap - gap);
+                end = double.IsNaN(end) ? to(layout[id]) : Math.Max(end, to(layout[id]));
+            }
+        }
+        Close(p => p.X, p => p.Right, (p, d) => p with { X = p.X + d });
+        Close(p => p.Y, p => p.Bottom, (p, d) => p with { Y = p.Y + d });
+    }
+
+    /// <summary>So steht ein Platz in den Einstellungen: x, y – bei einem Pad mit Tastatur auch die Größe.</summary>
+    public static double[] Save(DevicePlace p) => Carries(p) ? new[] { p.X, p.Y, p.W, p.H } : new[] { p.X, p.Y };
+
     /// <summary>Gespeicherte Plätze übernehmen, neue Geräte rechts anhängen.</summary>
     public static Dictionary<string, DevicePlace> Build(IEnumerable<DeviceEntry> devices, IDictionary<string, double[]> saved)
     {
@@ -27,17 +120,23 @@ public static class DeviceLayout
         var list = devices.ToList();
         foreach (var d in list)
             if (saved.TryGetValue(d.Id, out var s) && s is { Length: >= 2 } && double.IsFinite(s[0]) && double.IsFinite(s[1]))
-                result[d.Id] = new DevicePlace(s[0], s[1], WidthOf(d), 1);
+                result[d.Id] = Read(s, WidthOf(d));
+        foreach (var d in list)   // Pads ohne Licht
+            if (saved.TryGetValue(PlainPad(d.Id), out var s) && s is { Length: >= 4 } && s.All(double.IsFinite)) result[PlainPad(d.Id)] = Read(s, 3);
         foreach (var d in list.Where(d => !result.ContainsKey(d.Id)))
             result[d.Id] = AppendRight(result.Values, WidthOf(d));
         return result;
     }
 
+    private static DevicePlace Read(double[] s, double width) =>
+        s.Length >= 4 && s[2] is > 1 and < 9 && s[3] is > 1 and < 4 ? new DevicePlace(s[0], s[1], s[2], s[3]) : new DevicePlace(s[0], s[1], width, 1);
+
     public static DevicePlace AppendRight(IEnumerable<DevicePlace> existing, double width)
     {
         var all = existing.ToList();
         if (all.Count == 0) return new DevicePlace(0, 0, width, 1);
-        return new DevicePlace(all.Max(p => p.Right) + Gap, all.Min(p => p.Y), width, 1);
+        var last = all.MaxBy(p => p.Right);
+        return new DevicePlace(last.Right + Gap, last.CY - 0.5, width, 1);
     }
 
     public static bool Overlaps(DevicePlace a, DevicePlace b)

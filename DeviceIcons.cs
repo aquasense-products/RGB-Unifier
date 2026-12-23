@@ -237,6 +237,16 @@ public static class DeviceIcons
         a.Light(Draw("M32,62 C37,66 39,70 37,75 C36,79 28,79 27,75 C25,70 27,66 32,62 Z"));
     }
 
+    /// <summary>Großes Mauspad, auf dem die Tastatur liegt; lit = mit leuchtendem Rand.</summary>
+    public static Icon DeskMat(bool lit)
+    {
+        var a = new Artist { W = 238 };
+        a.Body(Box(1, 1, 236, 98, 9));
+        a.Deep(Box(6, 6, 226, 88, 6));
+        if (lit) a.LightPath(Draw("M10,3.6 L228,3.6 Q234.4,3.6 234.4,10 L234.4,90 Q234.4,96.4 228,96.4 L10,96.4 Q3.6,96.4 3.6,90 L3.6,10 Q3.6,3.6 10,3.6"), 2.8, 40, 0.14);
+        return a.Finish();
+    }
+
     private static void Mousepad(Artist a)
     {
         a.W = 168;

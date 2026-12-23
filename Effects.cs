@@ -51,6 +51,7 @@ public sealed class EffectContext
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
     public double CX = 0.5, CY = 0.5;           // Mittelpunkt des Effekts (0…1 im ganzen Aufbau)
+    public Dictionary<string, EffectContext>? Own;   // Geräte mit eigenem Effekt (Id → dessen Zutaten)
     public MusicTarget MusicOn = MusicTarget.All;   // nur bei Musik-Effekten etwas anderes als All
     public BakedEffect? Custom;                 // eigener Effekt (Mode = Custom)
     public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
@@ -294,6 +295,20 @@ public static partial class Effects
     /// <summary>Effekt-Farbe; läuft er je Gerät, zählt die Lage im eigenen Gerät. Anzeigen und Anruf-Wellen betrifft das nicht.</summary>
     private static (double R, double G, double B) Placed(in LedPoint p, EffectContext c)
     {
+        if (c.Own != null && c.Own.TryGetValue(p.Device, out var own))
+        {
+            var mine = ColorAt(p with { GX = p.LX, GY = p.LY, Aspect = p.OwnAspect }, own);
+            return own.ForLeds && NeedsTone(own.Mode) ? LedTone(mine) : mine;
+        }
+        var everywhere = Shared(p, c);
+        return c.ForLeds && NeedsTone(c.Mode) ? LedTone(everywhere) : everywhere;
+    }
+
+    private static bool NeedsTone(LightMode mode) => mode is LightMode.Aurora or LightMode.Thunder;
+
+    /// <summary>Der Effekt, den alle Geräte gemeinsam zeigen.</summary>
+    private static (double R, double G, double B) Shared(in LedPoint p, EffectContext c)
+    {
         var on = c.MusicOn;
         // ohne Device: Zierlicht der App, kein echtes Gerät
         if (on.Spread == MusicSpread.Across || p.Device == "") return ColorAt(p, c);
@@ -306,7 +321,6 @@ public static partial class Effects
     {
         if (c.TestT >= 0) return TestPattern(p, c.TestT);
         var color = Placed(p, c);
-        if (c.ForLeds && c.Mode is (LightMode.Aurora or LightMode.Thunder)) color = LedTone(color);
         if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
 
         if (p.Key != RGB.NET.Core.LedId.Invalid)

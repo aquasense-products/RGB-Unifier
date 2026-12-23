@@ -98,6 +98,12 @@ public sealed class LightingEngine : IDisposable
     public volatile bool IdleDark;              // Ruhemodus mit „Licht aus“
     /// <summary>Was gerade statt des eingestellten Lichts läuft (null = nichts).</summary>
     public EffectOverride? Active => Idle ?? Override;
+    /// <summary>Geräte mit eigenem Effekt (Geräte-Id → Licht). Programm-Profil und Ruhemodus gelten weiter für alle.</summary>
+    public volatile IReadOnlyDictionary<string, EffectOverride>? OwnLooks;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _ownPhase = new();
+    /// <summary>Zählt hoch, wenn auf einen Schlag ein anderes Licht gilt (Profilwechsel, Rückgängig) – dann wird übergeblendet.</summary>
+    public volatile int LookStamp;
+    private readonly Dictionary<string, Fader> _faders = new();
     private PcLoadMeter? _load;
     private HashSet<LedId>? _highlight;
     private (double R, double G, double B) _highlightColor;
@@ -133,6 +139,18 @@ public sealed class LightingEngine : IDisposable
 
     public LightMode EffectiveMode => Active?.Mode ?? Mode;
     public BakedEffect? EffectiveCustom => Active is { } a ? a.Custom : Custom;
+
+    /// <summary>Alle Effekte, die gerade irgendwo laufen: der für alle und die eigenen der eingeschalteten Geräte.</summary>
+    public IEnumerable<(LightMode Mode, BakedEffect? Custom)> Running()
+    {
+        yield return (EffectiveMode, EffectiveCustom);
+        if (Active != null || OwnLooks is not { } own) yield break;
+        foreach (var d in Devices)
+            if (d.Enabled && own.TryGetValue(d.Id, out var look)) yield return (look.Mode, look.Custom);
+    }
+
+    private bool Runs(LightMode mode) => Running().Any(r => r.Mode == mode);
+
     public double EffectiveBrightness => Active?.Brightness ?? Brightness;
 
     public bool IsNight
@@ -447,7 +465,7 @@ public sealed class LightingEngine : IDisposable
         lock (_keys)
         {
             _keys.Add(k);
-            bool heat = EffectiveMode == LightMode.Heatmap;   // das Wärmebild braucht die Tasten länger
+            bool heat = Runs(LightMode.Heatmap);   // das Wärmebild braucht die Tasten länger
             _keys.RemoveAll(x => k.Time - x.Time > (heat ? KeyPress.HeatSeconds : 2));
             if (_keys.Count > (heat ? 240 : 40)) _keys.RemoveAt(0);
         }
@@ -562,6 +580,9 @@ public sealed class LightingEngine : IDisposable
             var look = Active;
             phase += dt * (look?.Speed ?? Speed) * ((look?.Reverse ?? Reverse) ? -1 : 1);
             Phase = phase;
+            if (OwnLooks is { } own)
+                foreach (var (id, o) in own)
+                    _ownPhase[id] = _ownPhase.GetValueOrDefault(id) + dt * o.Speed * (o.Reverse ? -1 : 1);
 
             if (_reconnectAt > 0 && now >= _reconnectAt)
             {
@@ -579,17 +600,18 @@ public sealed class LightingEngine : IDisposable
     /// <summary>Bildschirm, Ton und CPU nur messen, solange der passende Effekt aktiv ist.</summary>
     private void UpdateSources()
     {
-        var mode = EffectiveMode;
+        var running = Running().ToList();
+        bool On(LightMode m) => running.Any(r => r.Mode == m);
         bool loadBar = Active?.LoadBar ?? LoadBar;
         if (loadBar && _load == null) _load = new PcLoadMeter();
         if (!loadBar && _load != null) { _load.Dispose(); _load = null; }
-        if (mode == LightMode.Screen && _screen == null) _screen = new ScreenSampler();
-        if (mode != LightMode.Screen && _screen != null) { _screen.Dispose(); _screen = null; }
-        bool music = Effects.NeedsAudio(mode, EffectiveCustom);
+        if (On(LightMode.Screen) && _screen == null) _screen = new ScreenSampler();
+        if (!On(LightMode.Screen) && _screen != null) { _screen.Dispose(); _screen = null; }
+        bool music = running.Any(r => Effects.NeedsAudio(r.Mode, r.Custom));
         if (_audio != null && (!music || _audio.Source != MusicSource)) { var old = _audio; _audio = null; Task.Run(old.Dispose); }
         if (music && _audio == null) _audio = new AudioMeter(MusicSource);
-        if (mode == LightMode.CpuLoad && _cpu == null) _cpu = new CpuMeter();
-        if (mode != LightMode.CpuLoad && _cpu != null) { _cpu.Dispose(); _cpu = null; }
+        if (On(LightMode.CpuLoad) && _cpu == null) _cpu = new CpuMeter();
+        if (!On(LightMode.CpuLoad) && _cpu != null) { _cpu.Dispose(); _cpu = null; }
     }
 
     /// <summary>Strg / Alt Gr gehalten? Dann die passenden Tasten merken (ca. 30-mal pro Sekunde geprüft).</summary>
@@ -615,7 +637,7 @@ public sealed class LightingEngine : IDisposable
     /// </summary>
     private void UpdateClicks()
     {
-        if (EffectiveMode != LightMode.Heatmap) { _clicksReady = false; return; }
+        if (!Runs(LightMode.Heatmap)) { _clicksReady = false; return; }
         foreach (var (key, x, y) in MouseButtons)
             if ((GetAsyncKeyState(key) & 1) != 0 && _clicksReady)   // seit dem letzten Bild gedrückt
                 AddKey(new KeyPress(0, 0, RealTime, null, -1) { Click = (x, y) });
@@ -625,7 +647,7 @@ public sealed class LightingEngine : IDisposable
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
     /// <summary>Für die Vorschau in der App: dieselben Zutaten wie für die echten Geräte.</summary>
-    public EffectContext Context()
+    public EffectContext Context(bool forLeds = false)
     {
         KeyPress[] keys;
         lock (_keys) keys = _keys.ToArray();
@@ -640,6 +662,7 @@ public sealed class LightingEngine : IDisposable
         var (cx, cy) = musicOn.Spread == MusicSpread.Across ? Origin(center.Device, center.X, center.Y) : (center.X, center.Y);
         return new EffectContext
         {
+            ForLeds = forLeds, Own = over == null ? OwnContexts(keys, now, forLeds) : null,
             Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
             MusicOn = musicOn,
             Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
@@ -650,6 +673,39 @@ public sealed class LightingEngine : IDisposable
             FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
             TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
         };
+    }
+
+    /// <summary>Zutaten für jedes Gerät mit eigenem Effekt: Es ist dann sein eigener kleiner Aufbau (0…1 im Gerät).</summary>
+    private Dictionary<string, EffectContext>? OwnContexts(KeyPress[] keys, double now, bool forLeds)
+    {
+        if (OwnLooks is not { Count: > 0 } own) return null;
+        var result = new Dictionary<string, EffectContext>();
+        foreach (var d in Devices)
+        {
+            if (!d.Enabled || !own.TryGetValue(d.Id, out var look)) continue;
+            bool atCenter = look.Center.Device != d.Id;
+            result[d.Id] = new EffectContext
+            {
+                ForLeds = forLeds, Mode = look.Mode, Custom = look.Custom, C1 = look.C1, C2 = look.C2,
+                CX = atCenter ? 0.5 : look.Center.X, CY = atCenter ? 0.5 : look.Center.Y,
+                T = _ownPhase.GetValueOrDefault(d.Id), RealTime = now, Screen = _screen, Audio = _audio, Cpu = _cpu,
+                Keys = Effects.NeedsKeys(look.Mode) ? OwnKeys(keys, d) : Array.Empty<KeyPress>(),
+            };
+        }
+        return result;
+    }
+
+    /// <summary>Tastendrücke auf ein Gerät umgerechnet: auf der Tastatur an ihrer Taste, auf anderen Geräten aus der Mitte.</summary>
+    private static KeyPress[] OwnKeys(KeyPress[] keys, DeviceEntry d) => keys
+        .Where(k => k.Device == null || !d.IsKeyboard || k.Device.Id == d.Id)   // jede Tastatur meldet dieselbe Taste einmal
+        .Select(k => k.Device?.Id == d.Id && k.Led >= 0 && k.Led < d.LedCount ? k with { GX = d.LedX[k.Led], GY = d.LedY[k.Led] } : k with { GX = 0.5, GY = 0.5 })
+        .ToArray();
+
+    /// <summary>Welches Licht ein Gerät gerade zeigt – ändert sich das, wird übergeblendet.</summary>
+    public LookKey KeyOf(string device, EffectContext ctx)
+    {
+        var c = ctx.Own != null && ctx.Own.TryGetValue(device, out var own) ? own : ctx;
+        return new LookKey(LookStamp, (Active?.Name ?? "") + (c == ctx ? "" : "*"), Off || IdleDark, c.Mode, c.Mode == LightMode.Custom ? c.Custom?.Id ?? "" : "");
     }
 
     /// <summary>Andere Effekte laufen immer über alle Geräte. Ist das gewählte Gerät aus oder weg, der Musik-Effekt auch.</summary>
@@ -689,8 +745,7 @@ public sealed class LightingEngine : IDisposable
         int n = Math.Max(1, active.Count);
         var (places, bounds) = ActivePlaces(active);
         double aspect = DeviceLayout.Aspect(bounds);
-        var ctx = Context();
-        ctx.ForLeds = true;
+        var ctx = Context(forLeds: true);
         double brightness = Off || Dark || IdleDark ? 0 : Math.Clamp(EffectiveBrightness, 0, 1);
         if (IsNight) brightness = Math.Min(brightness, NightBrightness);
         if (ctx.Ringing || ctx.TestT >= 0) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"
@@ -701,9 +756,11 @@ public sealed class LightingEngine : IDisposable
             int index = active.IndexOf(entry);
             bool flat = entry.IsFlat;
             double level = ctx.TestT >= 0 ? brightness : brightness * entry.Level;   // Testbild immer voll
+            if (!_faders.TryGetValue(entry.Id, out var fader)) _faders[entry.Id] = fader = new Fader();
+            fader.Begin(index < 0 ? default : KeyOf(entry.Id, ctx), ctx.RealTime, entry.LedCount, instant: ctx.TestT >= 0 || Dark);
             for (int i = 0; i < entry.LedCount; i++)
             {
-                if (index < 0) { entry.SetColor(i, 0, 0, 0); continue; }
+                if (index < 0) { var (r0, g0, b0) = fader.Mix(i, 0, 0, 0); entry.SetColor(i, ToByte(r0), ToByte(g0), ToByte(b0)); continue; }
 
                 var pos = DeviceLayout.Global(places[entry], bounds, entry.LedX[i], entry.LedY[i]);
                 var p = new LedPoint(pos.X, pos.Y, entry.LedX[i], entry.LedY[i],
@@ -711,7 +768,8 @@ public sealed class LightingEngine : IDisposable
                                      i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
                                      entry.Id, places[entry].H / places[entry].W, entry.Heat);
                 var (r, g, b) = Effects.Final(p, ctx);
-                entry.SetColor(i, ToByte(r * level), ToByte(g * level), ToByte(b * level));
+                (r, g, b) = fader.Mix(i, r * level, g * level, b * level);
+                entry.SetColor(i, ToByte(r), ToByte(g), ToByte(b));
             }
         }
 

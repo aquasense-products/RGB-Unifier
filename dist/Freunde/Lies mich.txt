@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.10.1
+﻿RGB Unifier 1.11.0
 ==================
 (English: see "Read me.txt")
 
@@ -102,7 +102,11 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
   Strg+Alt+P = nächstes Profil. Unter "Allgemein" frei änderbar.
 - Favoriten: Stern auf einer Effekt-Kachel. Ab zwei Favoriten wechseln die Kürzel nur zwischen diesen.
 - Rückgängig: Strg+Z oder der Pfeil oben rechts, Strg+Y stellt wieder her.
-- Helligkeit pro Gerät: Regler links unter jedem Gerät.
+- Eigener Effekt pro Gerät: Gerät in der Vorschau oder links anklicken, dann einen Effekt wählen. "Wie alle" nimmt ihn
+  wieder weg, Esc hebt die Auswahl auf. Eigene Effekte gehören zum Profil.
+- Helligkeit pro Gerät: Gerät anklicken, Regler rechts.
+- Tastatur auf dem Mauspad: Tastatur in der Vorschau auf das Pad ziehen. Leuchtet dein Pad nicht: Tastatur anklicken >
+  "Auf ein Mauspad ohne Licht legen".
 - Profile nach Uhrzeit: unter "Automatik".
 - Sichern und Teilen: unter "Allgemein" alles in eine Datei sichern oder laden (z. B. für einen neuen PC).
   Eigene Effekte und Profile per Rechtsklick > "Teilen" als Code verschicken, Freunde fügen ihn unter "Allgemein" ein.

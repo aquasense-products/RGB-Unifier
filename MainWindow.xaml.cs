@@ -110,7 +110,8 @@ public partial class MainWindow : Window
             Rebase();
         };
         TabPanel.SizeChanged += (_, _) => MoveDroplet(instant: true);
-        PreviewCanvas.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(null, e); };
+        PreviewCanvas.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(null, e); else SelectTarget(null); };
+        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape && _target != null && _editing == null && LightView.Visibility == Visibility.Visible) { SelectTarget(null); e.Handled = true; } };
         RebuildPreview();
     }
 
@@ -221,6 +222,8 @@ public partial class MainWindow : Window
         _engine.Brightness = Math.Clamp(_settings.Brightness, 0, 1);
         _engine.Reverse = _settings.Reverse;
         _engine.Center = ActiveProfile.CenterOf(_engine.Mode, _customId);
+        _engine.LookStamp++;
+        PushOwnLooks();
         _engine.RingDevice = _settings.RingDevice ?? "";
         _engine.RingX = Math.Clamp(_settings.RingX, 0, 1);
         _engine.RingY = Math.Clamp(_settings.RingY, 0, 1);
@@ -228,7 +231,8 @@ public partial class MainWindow : Window
 
     private void ApplySettingsToUi()
     {
-        if (_tiles.TryGetValue(CurrentKey, out var tile)) tile.IsChecked = true;
+        if (_tiles.TryGetValue(SelectedKey, out var tile)) tile.IsChecked = true;
+        else foreach (var other in _tiles.Values) other.IsChecked = false;   // angeklicktes Gerät ohne eigenen Effekt
         SpeedSlider.Value = _engine.Speed;
         BrightnessSlider.Value = _engine.Brightness * 100;
         ReverseCheck.IsChecked = _engine.Reverse;
@@ -261,8 +265,7 @@ public partial class MainWindow : Window
 
         // gespeicherte 2D-Anordnung, neue Geräte rechts dazu
         _layout = DeviceLayout.Build(ordered, _settings.Layout);
-        DeviceLayout.ResolveOverlaps(ordered.Where(d => d.Enabled).Select(d => d.Id).ToList(), _layout);
-        _engine.SetLayout(_layout);
+        ArrangeLayout();
     }
 
     private void SaveSettings()
@@ -294,7 +297,9 @@ public partial class MainWindow : Window
                 .Concat(_settings.DisabledDevices.Where(id => !known.Contains(id))).ToList();
         }
         foreach (var (id, p) in _layout)
-            _settings.Layout[id] = new[] { p.X, p.Y };
+            _settings.Layout[id] = DeviceLayout.Save(p);
+        foreach (var id in _settings.Layout.Keys.Where(id => DeviceLayout.IsPlainPad(id) && !_settings.PadLinks.ContainsValue(id)).ToList())
+            _settings.Layout.Remove(id);
         WriteExtrasToSettings();
         StoreActiveProfile();
     }
@@ -339,14 +344,14 @@ public partial class MainWindow : Window
         UpdateColorBoxes();
         SpeedSlider.IsEnabled = info.UsesSpeed;
         SpeedLabel.Opacity = SpeedValue.Opacity = info.UsesSpeed ? 1 : 0.4;
+        UpdateTargetPanel();
         UpdateKeyHook();
     }
 
     /// <summary>Tasten-Erkennung nur, solange die Tastenbeleuchtung läuft (auch über ein Programm-Profil).</summary>
     private void UpdateKeyHook()
     {
-        var mode = _engine.EffectiveMode;
-        bool needed = Effects.NeedsKeys(mode);
+        bool needed = _engine.Running().Any(r => Effects.NeedsKeys(r.Mode));
         if (needed && _keyHook == null)
         {
             _keyHook = new KeyHook();
@@ -368,8 +373,8 @@ public partial class MainWindow : Window
         if (now == _lastFrame) return;
         // Fenster wird gerade verschoben: nichts zeichnen, damit es flüssig mitgeht (das Licht läuft weiter)
         if (_moving) return;
-        // höchstens ~60 Bilder pro Sekunde rechnen – auf 144-Hz-Bildschirmen sonst mehr als doppelt so viel Arbeit
-        if ((now - _lastFrame).TotalMilliseconds < 15) return;
+        // Jedes Bild bis 75 Hz, auf schnelleren Bildschirmen jedes zweite (144 Hz → 72) – gleichmäßig und ohne doppelte Arbeit
+        if ((now - _lastFrame).TotalMilliseconds < 11.5) return;
         _lastFrame = now;
         double t = _clock.Elapsed.TotalSeconds;
 
@@ -392,6 +397,7 @@ public partial class MainWindow : Window
         UpdateOrbs(t, ctx);
         UpdatePreview(ctx);
         UpdateRingMarker();
+        UpdateLiveTiles(t);
 #if UPDATETEST
         FrameMs.Add(frameWatch.Elapsed.TotalMilliseconds);
 #endif
@@ -525,6 +531,7 @@ public partial class MainWindow : Window
     private void RefreshDevices()
     {
         DeviceList.Children.Clear();
+        _deviceRows.Clear();
         var devices = _engine.Devices.ToList();
 
         if (devices.Count == 0 && _engine.Gk61Oem == null && _engine.IsyMouse == null)
@@ -539,40 +546,9 @@ public partial class MainWindow : Window
         }
 
         var rows = new List<FrameworkElement>();
-        for (int i = 0; i < devices.Count; i++)
+        foreach (var entry in devices)
         {
-            var entry = devices[i];
-            int index = i;
-
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-
-            var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 12, 0), ToolTip = Tip(Loc.T("Gerät an/aus")) };
-            toggle.Checked += (_, _) => { entry.Enabled = true; DeviceToggled(); };
-            toggle.Unchecked += (_, _) => { entry.Enabled = false; DeviceToggled(); };
-            row.Children.Add(toggle);
-
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = $"{entry.Manufacturer} · {entry.LedCount} LEDs", Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
-            text.Children.Add(DeviceLevelRow(entry));
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-
-            // jede Zeile als kleine Glasfläche
-            var tile = new Border
-            {
-                Child = row,
-                CornerRadius = new CornerRadius(11),
-                Padding = new Thickness(12, 9, 9, 9),
-                Margin = new Thickness(0, 0, 0, 8),
-                Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255)),
-                BorderBrush = new LinearGradientBrush(WpfColor.FromArgb(0x22, 255, 255, 255), WpfColor.FromArgb(0x08, 255, 255, 255), 90),
-                BorderThickness = new Thickness(1),
-            };
-            tile.MouseEnter += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x14, 255, 255, 255));
-            tile.MouseLeave += (_, _) => tile.Background = new SolidColorBrush(WpfColor.FromArgb(0x0A, 255, 255, 255));
+            var tile = DeviceRow(entry);
             DeviceList.Children.Add(tile);
             rows.Add(tile);
         }
@@ -590,33 +566,16 @@ public partial class MainWindow : Window
         RebuildPreview();
         BuildRingOptions();
         UpdateMusicTarget();
-    }
-
-    private FrameworkElement DeviceLevelRow(DeviceEntry entry)
-    {
-        var value = new TextBlock { Text = $"{entry.Level * 100:0} %", Width = 40, FontSize = 11, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Muted") };
-        var slider = new Slider { Minimum = 5, Maximum = 100, Value = entry.Level * 100, VerticalAlignment = VerticalAlignment.Center, ToolTip = Tip(Loc.T("Helligkeit nur für dieses Gerät")) };
-        System.Windows.Automation.AutomationProperties.SetName(slider, Loc.F($"Helligkeit von {entry.Name}"));
-        slider.ValueChanged += (_, e) =>
-        {
-            entry.Level = e.NewValue / 100;
-            value.Text = $"{e.NewValue:0} %";
-            if (e.NewValue > 99.5) _settings.DeviceBrightness.Remove(entry.Id); else _settings.DeviceBrightness[entry.Id] = Math.Round(entry.Level, 2);
-            SaveSoon();
-        };
-        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
-        DockPanel.SetDock(value, Dock.Right);
-        row.Children.Add(value);
-        row.Children.Add(slider);
-        return row;
+        UpdateKeyHook();
+        RefreshTarget();   // Gerät evtl. weg oder neu angelegt
     }
 
     /// <summary>Gerät an/aus: ein wieder eingeschaltetes Gerät darf keins überdecken.</summary>
     private void DeviceToggled()
     {
-        var ids = _engine.Devices.Where(d => d.Enabled).Select(d => d.Id).ToList();
-        DeviceLayout.ResolveOverlaps(ids, _layout);
-        _engine.SetLayout(_layout);
+        ArrangeLayout();
+        UpdateKeyHook();
+        UpdateProfileHint();
         RebuildPreview();
         BuildRingOptions();
         UpdateMusicTarget();
@@ -630,6 +589,9 @@ public partial class MainWindow : Window
         public string Id = "";
         public bool Demo;
         public DeviceEntry? Device;
+        public bool Pad;                 // Mauspad, auf dem gerade eine Tastatur liegt
+        public Brush Edge = Brushes.Transparent;
+        public readonly Fader Fade = new();
         public Border Body = null!;
         public TextBlock Label = null!;
         public Rectangle Glow = null!;
@@ -656,6 +618,7 @@ public partial class MainWindow : Window
         _ringMarker = null;
 
         var active = _engine.Devices.Where(d => d.Enabled).ToList();
+        foreach (var pad in _docked.Values.Where(DeviceLayout.IsPlainPad)) _bubbles.Add(CreateBubble(pad, Loc.T("Mauspad ohne Licht"), _layout[pad].W, demo: false));
         if (active.Count == 0)
         {
             _bubbles.Add(CreateBubble("demo", Loc.T("(Beispiel: noch keine Geräte verbunden)"), 6, demo: true));
@@ -669,17 +632,19 @@ public partial class MainWindow : Window
                 _bubbles.Add(CreateBubble(d.Id, d.Name, _layout[d.Id].W, demo: false, d));
             }
         }
+        MarkTarget();
         LayoutPreview(animate: false);
     }
 
     private Bubble CreateBubble(string id, string name, double width, bool demo, DeviceEntry? device = null)
     {
-        bool icons = _settings.DeviceIcons && !demo;
-        var b = new Bubble { Id = id, Demo = demo, Device = device, Rows = 3, Cols = (int)Math.Round(width * CellsPerUnit) };
+        bool plain = !demo && device == null, pad = _docked.ContainsValue(id), onPad = _docked.ContainsKey(id);
+        bool icons = _settings.DeviceIcons && !demo || plain;
+        var b = new Bubble { Id = id, Demo = demo, Device = device, Pad = pad, Rows = pad ? 5 : 3, Cols = (int)Math.Round(width * CellsPerUnit) };
         FrameworkElement cells;
         if (icons)
         {
-            var icon = DeviceIcons.Create(KindOf(id, device), device);
+            var icon = pad ? DeviceIcons.DeskMat(lit: !plain) : DeviceIcons.Create(KindOf(id, device), device);
             cells = icon.View;
             b.Cells.AddRange(icon.Lights);
             b.Spots = icon.Spots;
@@ -707,12 +672,13 @@ public partial class MainWindow : Window
             Child = content,
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(7, 6, 7, 3),
-            Background = icons ? Brushes.Transparent : new SolidColorBrush(WpfColor.FromArgb(0x66, 0x0E, 0x10, 0x14)),
+            Background = icons ? Brushes.Transparent : new SolidColorBrush(WpfColor.FromArgb((byte)(onPad ? 0xE8 : 0x66), 0x0E, 0x10, 0x14)),
             BorderBrush = icons ? Brushes.Transparent : new LinearGradientBrush(WpfColor.FromArgb(0x48, 255, 255, 255), WpfColor.FromArgb(0x12, 255, 255, 255), 90),
             BorderThickness = new Thickness(1),
             Cursor = demo ? null : System.Windows.Input.Cursors.SizeAll,
             ToolTip = demo ? null : Tip(name),
         };
+        b.Edge = b.Body.BorderBrush;
         b.GlowBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         for (int s = 0; s < GlowStops; s++) b.GlowBrush.GradientStops.Add(new GradientStop(Colors.Transparent, s / (GlowStops - 1.0)));
         b.Glow = new Rectangle
@@ -721,18 +687,17 @@ public partial class MainWindow : Window
             Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 20, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance },
         };
         Panel.SetZIndex(b.Glow, 0);
-        Panel.SetZIndex(b.Body, 2);
+        Panel.SetZIndex(b.Body, BodyZ(b));
         PreviewCanvas.Children.Add(b.Glow);
         PreviewCanvas.Children.Add(b.Body);
 
         if (!demo)
         {
             b.Body.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(b, e); else BeginDrag(b, e); };
-            if (icons)
+            b.Body.MouseEnter += (_, _) => b.Body.BorderBrush = BubbleEdge(b, icons);
+            b.Body.MouseLeave += (_, _) => b.Body.BorderBrush = BubbleEdge(b, false);
+            if (icons && !plain)
             {
-                var hover = new SolidColorBrush(WpfColor.FromArgb(0x26, 255, 255, 255));
-                b.Body.MouseEnter += (_, _) => b.Body.BorderBrush = hover;
-                b.Body.MouseLeave += (_, _) => b.Body.BorderBrush = Brushes.Transparent;
                 b.Body.MouseRightButtonUp += (_, e) => { ShowKindPicker(b.Body, id, device); e.Handled = true; };
             }
             b.Body.MouseMove += (_, e) => Drag(e);
@@ -741,6 +706,11 @@ public partial class MainWindow : Window
         }
         return b;
     }
+
+    private int BodyZ(Bubble b) => _docked.ContainsKey(b.Id) ? 3 : 2;   // Tastatur über ihrem Pad
+
+    /// <summary>Plätze, die für sich allein liegen (Tastatur auf einem Pad: das Pad), ohne die gerade gezogenen.</summary>
+    private List<DevicePlace> RootPlaces(params string[] without) => _bubbles.Where(b => b.Demo || !_docked.ContainsKey(b.Id) && !without.Contains(b.Id)).Select(PlaceOf).ToList();
 
     private DevicePlace PlaceOf(Bubble b) => b.Demo ? new DevicePlace(0, 0, 6, 1) : _layout[b.Id];
 
@@ -764,7 +734,9 @@ public partial class MainWindow : Window
         _scale = Math.Min(maxScale, Math.Min(cw / bounds.W, ch / bounds.H));
         _origin = new Point((cw - bounds.W * _scale) / 2 - bounds.X * _scale, (ch - bounds.H * _scale) / 2 - bounds.Y * _scale);
 
-        double aspect = DeviceLayout.Aspect(bounds);
+        // Ein Pad ohne Licht zählt für die Effekte nicht mit – genau wie bei den echten Geräten
+        var lit = _bubbles.Any(b => b.Device != null) ? DeviceLayout.Bounds(_bubbles.Where(b => b.Device != null).Select(PlaceOf)) : bounds;
+        double aspect = DeviceLayout.Aspect(lit);
         int n = _bubbles.Count;
         var none = RGB.NET.Core.LedId.Invalid;
         for (int i = 0; i < n; i++)
@@ -772,7 +744,7 @@ public partial class MainWindow : Window
             var b = _bubbles[i];
             var p = places[i];
             PlaceBubble(b, p, animate);
-            b.Label.Visibility = _scale < 44 ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
+            b.Label.Visibility = _scale < 44 || b.Device == null && !b.Demo ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
 
             var spots = b.Spots ?? Enumerable.Range(0, b.Rows * b.Cols)
                 .Select(k => ((k % b.Cols + 0.5) / b.Cols, (k / b.Cols + 0.5) / b.Rows)).ToList();
@@ -780,18 +752,20 @@ public partial class MainWindow : Window
             for (int k = 0; k < spots.Count; k++)
             {
                 var (lx, ly) = spots[k];
-                var g = DeviceLayout.Global(p, bounds, lx, ly);
+                var g = DeviceLayout.Global(p, lit, lx, ly);
                 b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, p.H / p.W, b.Device?.Heat ?? HeatKind.Keys);
             }
             b.GlowOf = spots.Select(s => (int)Math.Round(s.Item1 * (GlowStops - 1))).ToArray();
         }
-        DrawThreads(places);
+        DrawThreads(RootPlaces());
         PlaceRingMarker();
     }
 
     private void PlaceBubble(Bubble b, DevicePlace p, bool animate)
     {
         var r = ToScreen(p);
+        // unter einem echten Pad steht sein Name: Tastatur etwas höher, damit sie mitten auf dem Pad liegt
+        if (_docked.TryGetValue(b.Id, out var pad) && !DeviceLayout.IsPlainPad(pad) && _dragging != b) r.Y -= _scale < 44 ? 0 : 7;
         MoveTo(b.Body, r, animate);
         MoveTo(b.Glow, new Rect(r.X + 6, r.Y + 6, Math.Max(0, r.Width - 12), Math.Max(0, r.Height - 12)), animate);
     }
@@ -855,8 +829,11 @@ public partial class MainWindow : Window
         _dragMoved = false;
         _dragMouse = e.GetPosition(PreviewCanvas);
         _dragFrom = _dragSnap = _layout[b.Id];
+        _dragDock = null;
+        _dragRider = _docked.FirstOrDefault(x => x.Value == b.Id).Key is { } rider ? _bubbles.FirstOrDefault(x => x.Id == rider) : null;
         Panel.SetZIndex(b.Glow, 4);
         Panel.SetZIndex(b.Body, 5);
+        if (_dragRider != null) Panel.SetZIndex(_dragRider.Body, 6);
         b.Body.CaptureMouse();
         e.Handled = true;
     }
@@ -869,11 +846,19 @@ public partial class MainWindow : Window
         _dragMoved = true;
 
         var moved = _dragFrom with { X = _dragFrom.X + delta.X / _scale, Y = _dragFrom.Y + delta.Y / _scale };
+        _dragPlace = moved;
         PlaceBubble(b, moved, animate: false);
+        if (_dragRider is { } on)   // Tastatur fährt auf ihrem Pad mit
+        {
+            var k = _layout[on.Id];
+            PlaceBubble(on, k with { X = k.X + moved.X - _dragFrom.X, Y = k.Y + moved.Y - _dragFrom.Y }, animate: false);
+        }
 
         // zeigen, wo die Blase beim Loslassen einrastet – samt Faden
-        var others = _bubbles.Where(x => x != b).Select(PlaceOf).ToList();
-        _dragSnap = DeviceLayout.Snap(moved, others);
+        _dragDock = DockTarget(b, moved);
+        string leaving = _docked.TryGetValue(b.Id, out var from) && DeviceLayout.IsPlainPad(from) ? from : "";   // verschwindet beim Herunternehmen
+        var others = _dragDock is { } pair ? RootPlaces(b.Id) : RootPlaces(b.Id, leaving);
+        _dragSnap = _dragDock is { } dock ? DockPlace(dock) : DeviceLayout.Snap(moved, others);
         if (_ghost == null)
         {
             _ghost = new Border
@@ -889,7 +874,20 @@ public partial class MainWindow : Window
         }
         _ghost.Visibility = Visibility.Visible;
         MoveTo(_ghost, ToScreen(_dragSnap), animate: false);
-        DrawThreads(others.Append(_dragSnap).ToList());
+        DrawThreads(_dragDock != null ? others : others.Append(_dragSnap).ToList());
+    }
+
+    private DevicePlace _dragPlace;
+    private Bubble? _dragRider;                        // Tastatur auf dem gezogenen Pad
+    private (string Keyboard, string Pad)? _dragDock;  // beim Loslassen kommt die Tastatur auf dieses Pad
+
+    /// <summary>So groß wird das Pad, wenn die Tastatur darauf liegt.</summary>
+    private DevicePlace DockPlace((string Keyboard, string Pad) dock)
+    {
+        if (_docked.TryGetValue(dock.Keyboard, out var pad) && pad == dock.Pad) return _layout[pad];
+        var still = _layout[_dragging!.Id == dock.Pad ? dock.Keyboard : dock.Pad];
+        double w = _layout[dock.Keyboard].W + 2 * DeviceLayout.PadRim, h = 1 + 2 * DeviceLayout.PadRim;
+        return new DevicePlace(still.CX - w / 2, still.CY - h / 2, w, h);
     }
 
     private void EndDrag(bool apply)
@@ -898,13 +896,25 @@ public partial class MainWindow : Window
         _dragging = null;   // vor dem Loslassen der Maus, sonst kommt LostMouseCapture hier nochmal an
         if (b.Body.IsMouseCaptured) b.Body.ReleaseMouseCapture();
         Panel.SetZIndex(b.Glow, 0);
-        Panel.SetZIndex(b.Body, 2);
+        Panel.SetZIndex(b.Body, BodyZ(b));
+        if (_dragRider != null) Panel.SetZIndex(_dragRider.Body, BodyZ(_dragRider));
+        _dragRider = null;
         if (_ghost != null) _ghost.Visibility = Visibility.Collapsed;
         if (!apply) return;
 
-        if (_dragMoved)
+        if (!_dragMoved)
         {
-            _layout[b.Id] = _dragSnap;
+            // nur angeklickt: dieses Gerät auswählen (das Pad ohne Licht steht für seine Tastatur)
+            string id = b.Device == null ? _docked.FirstOrDefault(x => x.Value == b.Id).Key ?? b.Id : b.Id;
+            if (LightView.Visibility == Visibility.Visible) SelectTarget(_target == id ? null : id);
+        }
+        else
+        {
+            bool stays = _dragDock is { } d && _docked.TryGetValue(d.Keyboard, out var now) && now == d.Pad;
+            if (_dragDock is { } dock && !stays) { PutOnPad(dock.Keyboard, dock.Pad); SaveSettings(); return; }
+            if (_dragDock == null && _docked.ContainsKey(b.Id)) { TakeOff(b.Id, _dragPlace); PadsChanged(); SaveSettings(); return; }
+            if (!stays) _layout[b.Id] = _dragSnap;
+            ArrangeLayout();   // Tastatur auf dem gezogenen Pad kommt mit
             DeviceLayout.Normalize(_layout);
             _engine.SetLayout(_layout);
             SaveSettings();
@@ -921,10 +931,12 @@ public partial class MainWindow : Window
             double shown = all * (0.25 + 0.75 * (b.Device?.Level ?? 1));
             int count = Math.Min(b.Cells.Count, b.Points.Length);
             Array.Clear(_glow);
+            b.Fade.Begin(_engine.KeyOf(b.Id, ctx), ctx.RealTime, count, instant: ctx.TestT >= 0);
             for (int i = 0; i < count; i++)
             {
                 var (r, g, bl) = Effects.Final(b.Points[i], ctx);
-                ((SolidColorBrush)b.Cells[i].Fill).Color = WpfColor.FromRgb(B(r * shown), B(g * shown), B(bl * shown));
+                (r, g, bl) = b.Fade.Mix(i, r * shown, g * shown, bl * shown);
+                ((SolidColorBrush)b.Cells[i].Fill).Color = WpfColor.FromRgb(B(r), B(g), B(bl));
                 ref var sum = ref _glow[b.GlowOf[i]];
                 sum = (sum.R + r, sum.G + g, sum.B + bl, sum.N + 1);
             }
@@ -936,7 +948,7 @@ public partial class MainWindow : Window
                     near = s - d >= 0 && _glow[s - d].N > 0 ? s - d : s + d < GlowStops && _glow[s + d].N > 0 ? s + d : -1;
                 if (near < 0) break;
                 var (r, g, bl, n) = _glow[near];
-                b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r / n * shown), B(g / n * shown), B(bl / n * shown));
+                b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r / n), B(g / n), B(bl / n));
             }
         }
     }

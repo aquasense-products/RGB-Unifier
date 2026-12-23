@@ -40,7 +40,19 @@ public sealed class UsageProfile : LightLook
     public string Name { get; set; } = Loc.T("Standard");
     /// <summary>Bleibt beim Umbenennen gleich – darauf zeigt der Zeitplan (seit 1.9).</summary>
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    /// <summary>Geräte, die in diesem Profil einen eigenen Effekt zeigen (Geräte-Id → Licht, seit 1.11).</summary>
+    public Dictionary<string, DeviceLook> DeviceLooks { get; set; } = new();
+
+    public static Dictionary<string, DeviceLook> Copy(Dictionary<string, DeviceLook> looks) => looks.ToDictionary(x => x.Key, x =>
+    {
+        var copy = new DeviceLook();
+        copy.CopyLookFrom(x.Value);
+        return copy;
+    });
 }
+
+/// <summary>Eigener Effekt eines einzelnen Geräts. Die Helligkeit kommt weiter vom Gerät selbst.</summary>
+public sealed class DeviceLook : LightLook { }
 
 /// <summary>
 /// Programm-Profil: gilt, solange das Programm vorne ist. Alles ist eigenständig – auch die Anzeigen über dem Effekt.

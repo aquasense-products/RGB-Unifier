@@ -80,7 +80,7 @@ public partial class MainWindow
             tile.MouseEnter += (_, _) => star.Opacity = 1;
             tile.MouseLeave += (_, _) => star.Opacity = 0;
         }
-        return new Grid { Width = 94, Height = 56, Children = { icon, star } };
+        return new Grid { Width = TileWidth - 2, Height = 56, Children = { icon, star } };
     }
 
     // ======================================================================
@@ -279,6 +279,7 @@ public partial class MainWindow
             return false;
         }
         CloseEditor();
+        SelectTarget(null);
         SaveSettings();
         if (package.Effect != null) _settings.CustomEffects.Add(package.Effect);
         BuildEffectTiles();
@@ -452,6 +453,7 @@ public partial class MainWindow
     private void PickTile(string key)
     {
         if (_editing != null) CloseEditor();
+        SelectTarget(null);   // Infobereich meint immer alle Geräte
         if (_tiles.TryGetValue(key, out var tile)) tile.IsChecked = true;
     }
 

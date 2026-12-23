@@ -83,7 +83,7 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
                         <TextBlock Text="Vorschau" Style="{StaticResource SectionTitle}" Margin="0"/>
-                        <TextBlock x:Name="PreviewHint" Text="  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PreviewHint" Text="  ·  Gerät anklicken: eigener Effekt · ziehen: verschieben" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="ModeHint" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <Grid x:Name="PreviewArea" Height="168">
@@ -99,7 +99,7 @@
             <!-- ===================== Ansicht „Licht“: Geräte · Effekte · Farben ===================== -->
             <Grid x:Name="LightView" Grid.Row="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="240"/>
                     <ColumnDefinition Width="16"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="16"/>
@@ -151,8 +151,11 @@
 
                 <!-- Farben & Regler des Effekts -->
                 <local:GlassCard x:Name="SettingsCard" Grid.Column="4" Padding="18,18,10,18">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" local:SmoothScroll.Enabled="True">
-                    <StackPanel Margin="0,0,8,0">
+                    <ScrollViewer x:Name="SettingsCardScroll" VerticalScrollBarVisibility="Auto" local:SmoothScroll.Enabled="True">
+                    <Grid Margin="0,0,8,0">
+                    <!-- ein Gerät ist angeklickt -->
+                    <StackPanel x:Name="DevicePanel" Visibility="Collapsed"/>
+                    <StackPanel x:Name="GlobalPanel">
                         <DockPanel>
                             <TextBlock x:Name="ProfileNote" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="11" Margin="8,1,0,0" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                             <TextBlock Text="Farben" Style="{StaticResource SectionTitle}"/>
@@ -247,6 +250,7 @@
                             <CheckBox x:Name="ReverseCheck" Grid.Row="2" Grid.ColumnSpan="3" Content="Richtung umkehren" Checked="ReverseCheck_Changed" Unchecked="ReverseCheck_Changed"/>
                         </Grid>
                     </StackPanel>
+                    </Grid>
                     </ScrollViewer>
                 </local:GlassCard>
             </Grid>

@@ -88,6 +88,10 @@ public sealed class Settings
     public bool ScheduleOn { get; set; }
     public List<ScheduleRule> Schedule { get; set; } = new();
 
+    // Seit 1.11
+    /// <summary>Tastatur liegt auf einem Mauspad: Tastatur-Id → Pad-Id (oder <see cref="DeviceLayout.PlainPad"/> für ein Pad ohne Licht).</summary>
+    public Dictionary<string, string> PadLinks { get; set; } = new();
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt
@@ -147,6 +151,12 @@ public sealed class Settings
             {
                 if (p.CanWrite && p.GetValue(s) == null) p.SetValue(s, p.GetValue(fresh));
                 if (p.GetValue(s) is System.Collections.IList l) for (int i = l.Count - 1; i >= 0; i--) if (l[i] == null) l.RemoveAt(i);
+            }
+            foreach (var p in s.UsageProfiles)
+            {
+                p.DeviceLooks ??= new();
+                foreach (var id in p.DeviceLooks.Where(x => x.Value == null).Select(x => x.Key).ToList()) p.DeviceLooks.Remove(id);
+                foreach (var look in p.DeviceLooks.Values) look.Centers ??= new();
             }
             foreach (var look in s.UsageProfiles.Cast<LightLook>().Concat(s.Profiles).Append(s.Idle)) look.Centers ??= new();
             foreach (var c in s.CustomEffects) c.Colors ??= new();

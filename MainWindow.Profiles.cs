@@ -19,7 +19,7 @@ public partial class MainWindow
     private bool _buildingTabs, _buildingRing;
     private bool _picking;         // Pipette aktiv
     private Ellipse? _ringMarker;
-    private static readonly string DefaultPreviewHint = Loc.T("  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein");
+    private static readonly string DefaultPreviewHint = Loc.T("  ·  Gerät anklicken: eigener Effekt · ziehen: verschieben");
 
     private void InitProfilesUi()
     {
@@ -150,10 +150,12 @@ public partial class MainWindow
         var list = _settings.UsageProfiles;
         int n = list.Count + 1;
         while (list.Any(p => p.Name.Equals(Loc.F($"Profil {n}"), StringComparison.OrdinalIgnoreCase))) n++;
-        var copy = new UsageProfile { Name = Loc.F($"Profil {n}"), Centers = new Dictionary<string, EffectCenter>(ActiveProfile.Centers) };
+        var copy = new UsageProfile { Name = Loc.F($"Profil {n}"), Centers = new Dictionary<string, EffectCenter>(ActiveProfile.Centers), DeviceLooks = UsageProfile.Copy(ActiveProfile.DeviceLooks) };
         list.Add(copy);
         _settings.ActiveUsageProfile = list.Count - 1;
         StoreActiveProfile();   // neues Profil startet mit dem Licht, das gerade läuft
+        PushOwnLooks();
+        RefreshTarget();
         SaveSettings();
         BuildProfileTabs();
         // gleich benennen lassen
@@ -267,11 +269,13 @@ public partial class MainWindow
     private void ShowSettings(bool on)
     {
         SettingsViewCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (on) SelectTarget(null);
         LightView.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SettingsIcon.Text = on ? "\uE72B" : "\uE713";   // Zurück-Pfeil / Zahnrad
         SettingsLabel.Text = on ? Loc.T("Zurück zum Licht") : Loc.T("Einstellungen");
         if (on) { Reveal(new FrameworkElement[] { SettingsViewCard }); SettingsScroll.ScrollToTop(); }
         else { Reveal(new FrameworkElement[] { DevicesCard, EffectsCard, SettingsCard }); SetPicking(false); }
+        if (on) SetPicking(false);   // Hinweis über der Vorschau passend zur Ansicht
         RefreshOverride();
     }
 
@@ -375,7 +379,7 @@ public partial class MainWindow
         foreach (var b in _bubbles)
             if (!b.Demo) b.Body.Cursor = on ? Cursors.Cross : Cursors.SizeAll;
         PreviewCanvas.Cursor = on ? Cursors.Cross : null;
-        PreviewHint.Text = on ? Loc.T("  ·  Pipette: auf die Stelle klicken, ") + what + Loc.T(" (Esc bricht ab)") : DefaultPreviewHint;
+        PreviewHint.Text = on ? Loc.T("  ·  Pipette: auf die Stelle klicken, ") + what + Loc.T(" (Esc bricht ab)") : LightView.Visibility == Visibility.Visible ? DefaultPreviewHint : Loc.T("  ·  Geräte mit der Maus verschieben – sie rasten am nächsten Gerät ein");
         PreviewHint.Foreground = (Brush)FindResource(on ? "Accent" : "Muted");
     }
 
@@ -384,7 +388,8 @@ public partial class MainWindow
     {
         e.Handled = true;
         var pos = e.GetPosition(PreviewCanvas);
-        var b = hit ?? _bubbles.Where(x => !x.Demo)
+        var b = hit is { Device: null } ? _bubbles.FirstOrDefault(x => _docked.TryGetValue(x.Id, out var pad) && pad == hit.Id)   // Pad ohne Licht: seine Tastatur
+            : hit ?? _bubbles.Where(x => x.Device != null)
             .OrderBy(x => DistanceTo(ToScreen(PlaceOf(x)), pos)).FirstOrDefault();
         if (b == null || b.Demo) return;
         var r = ToScreen(PlaceOf(b));

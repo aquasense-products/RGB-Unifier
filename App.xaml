@@ -325,7 +325,7 @@
         <Style x:Key="EffectTile" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Width" Value="96"/>
+            <Setter Property="Width" Value="108"/>
             <Setter Property="Margin" Value="0,0,8,10"/>
             <Setter Property="GroupName" Value="Effect"/>
             <Setter Property="local:Magnet.Strength" Value="0.22"/>

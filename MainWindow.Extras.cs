@@ -366,6 +366,7 @@ public partial class MainWindow
 
     private void StepEffect(int dir)
     {
+        SelectTarget(null);   // Tastenkürzel meinen immer alle Geräte
         var keys = AllKeys().ToList();
         // ab zwei Favoriten nur noch zwischen diesen wechseln
         var favorites = keys.Where(IsFavorite).ToList();

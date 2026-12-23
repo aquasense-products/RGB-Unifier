@@ -68,7 +68,7 @@ public partial class MainWindow
     {
         if (_engine.IdleDark) { ModeHint.Text = Loc.T("Ruhemodus: Licht aus, bis du Maus oder Tastatur benutzt"); return; }
         var over = _engine.Active;
-        if (over == null) { ModeHint.Text = $"{CurrentInfo.Name} · {CurrentInfo.Description}"; return; }
+        if (over == null) { ModeHint.Text = OwnLooksText(); return; }
         var name = Effects.Info(over.Mode, _settings.CustomEffects.FirstOrDefault(c => c.Id == over.Custom?.Id)).Name;
         ModeHint.Text = over == _engine.Idle ? Loc.F($"Ruhemodus → {name}") : Loc.F($"Programm-Profil: {over.Name} → {name}");
     }

@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.10.1
+﻿RGB Unifier 1.11.0
 ==================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
@@ -53,7 +53,11 @@ Good to know
   Ctrl+Alt+P = next profile. Change them under "General".
 - Favorites: click the star on an effect tile. With two or more, the hotkeys only switch between those.
 - Undo: Ctrl+Z or the arrow at the top right, Ctrl+Y redoes.
-- Brightness per device: slider below each device on the left.
+- Own effect per device: click a device in the preview or on the left, then pick an effect. "Same as all" removes it,
+  Esc clears the selection. Own effects belong to the profile.
+- Brightness per device: click the device, slider on the right.
+- Keyboard on the mouse pad: drag the keyboard onto the pad in the preview. If your pad has no lights: click the
+  keyboard > "Put on a mouse pad without lights".
 - Profiles by time of day: under "Automation".
 - Back up and share: under "General" save everything to a file or load it (e.g. for a new PC).
   Right-click your own effects or profiles > "Share" to copy a code, friends paste it under "General".

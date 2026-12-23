@@ -145,6 +145,7 @@ public partial class MainWindow
             typeof(AudioMeter).GetField("_lastData", hidden)!.SetValue(audio, long.MaxValue / 2);
             typeof(LightingEngine).GetField("_audio", hidden)!.SetValue(w._engine, audio);
         }
+        bool snap = true;
         var steps = new List<(string Name, Action Do)>
         {
             ("01-licht", () => w._tiles["Aurora"].IsChecked = true),
@@ -277,6 +278,18 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.V19Steps(dir);
         }
+        // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.V111Steps(dir);
+        }
+        // UPDATETEST_NUR=fps: Bildrate der Vorschauen und Rechenzeit, Ergebnis in fps.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "fps")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.FpsSteps(dir); snap = false;
+        }
         // UPDATETEST_NUR=fehlercode: Fehlercode im Feedback, Ergebnis in fehlercode.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "fehlercode")
         {
@@ -292,7 +305,7 @@ public partial class MainWindow
         {
             try
             {
-                if (i > 0 && (only.Length == 0 || only.Any(steps[i - 1].Name.StartsWith))) Snap(w, Path.Combine(dir, steps[i - 1].Name + ".png"));
+                if (snap && i > 0 && (only.Length == 0 || only.Any(steps[i - 1].Name.StartsWith))) Snap(w, Path.Combine(dir, steps[i - 1].Name + ".png"));
                 if (i == 0) FrameMs.Clear();
                 if (i < steps.Count)
                 {

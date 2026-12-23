@@ -64,15 +64,18 @@ public partial class MainWindow
         return WpfColor.FromRgb(c.R, c.G, c.B);
     }
 
+    private const double TileWidth = 108;   // wie „EffectTile“ in App.xaml
+
     private static TextBlock TileText(string text) => new()
     {
-        Text = text, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94,
+        Text = text, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = TileWidth,
     };
 
     private void BuildEffectTiles()
     {
         EffectGrid.Children.Clear();
         _tiles.Clear();
+        _live.Clear();
         foreach (var (mode, id, info) in AllEffects())
         {
             var tile = new RadioButton
@@ -80,10 +83,10 @@ public partial class MainWindow
                 Style = (Style)FindResource("EffectTile"),
                 Content = TileText(info.Name),
                 ToolTip = Tip(mode == LightMode.Custom ? info.Description + Loc.T("\nRechtsklick: bearbeiten, kopieren, teilen oder löschen") : info.Description),
-                IsChecked = LightLook.Key(mode, id) == CurrentKey,
+                IsChecked = LightLook.Key(mode, id) == SelectedKey,
             };
             string key = LightLook.Key(mode, id);
-            tile.Tag = TileIcon(EffectIcon(mode, id, info, 22), key, tile);
+            tile.Tag = TileIcon(CanShowLive(mode, info) ? LiveIcon(mode, id, tile) : EffectIcon(mode, id, info, 22), key, tile);
             tile.Checked += (_, _) => SelectEffect(mode, id);
             tile.MouseRightButtonUp += (_, e) =>
             {
@@ -105,7 +108,14 @@ public partial class MainWindow
         FilterTiles();
     }
 
+    /// <summary>Effekt wählen: für das angeklickte Gerät oder, wenn keins ausgewählt ist, für alle.</summary>
     private void SelectEffect(LightMode mode, string customId)
+    {
+        if (_target == null) SelectForAll(mode, customId);
+        else if (!_loading) SelectOwnEffect(_target, mode, customId);
+    }
+
+    private void SelectForAll(LightMode mode, string customId)
     {
         _customId = customId;
         BakeCustom();   // vor dem Umschalten, das Licht läuft in einem eigenen Thread
@@ -292,7 +302,7 @@ public partial class MainWindow
         int n = _settings.CustomEffects.Count + 1;
         while (_settings.CustomEffects.Any(c => c.Name == Loc.F($"Mein Effekt {n}"))) n++;
         var effect = new CustomEffect { Name = Loc.F($"Mein Effekt {n}") };
-        string back = CurrentKey;
+        string back = SelectedKey;
         _settings.CustomEffects.Add(effect);
         OpenEditor(effect, null, back);
     }
@@ -302,7 +312,7 @@ public partial class MainWindow
     private void EditCustom(CustomEffect c)
     {
         CloseEditor();
-        OpenEditor(c, JsonSerializer.Serialize(c), CurrentKey);
+        OpenEditor(c, JsonSerializer.Serialize(c), SelectedKey);
     }
 
     private void ShowCustomMenu(string id, FrameworkElement anchor)
@@ -319,7 +329,7 @@ public partial class MainWindow
                 var copy = JsonSerializer.Deserialize<CustomEffect>(JsonSerializer.Serialize(effect))!;
                 copy.Id = new CustomEffect().Id;
                 copy.Name = Shorten(effect.Name, 16) + Loc.T(" Kopie");
-                string back = CurrentKey;
+                string back = SelectedKey;
                 _settings.CustomEffects.Add(copy);
                 OpenEditor(copy, null, back);
             }),
@@ -340,7 +350,10 @@ public partial class MainWindow
     {
         bool active = CurrentKey == LightLook.Key(LightMode.Custom, c.Id);
         _settings.CustomEffects.Remove(c);
-        if (active) SelectKey(fallbackKey);
+        foreach (var p in _settings.UsageProfiles)   // Geräte mit diesem Effekt laufen wieder wie alle
+            foreach (var id in p.DeviceLooks.Where(x => x.Value.Mode == LightMode.Custom && x.Value.CustomId == c.Id).Select(x => x.Key).ToList()) p.DeviceLooks.Remove(id);
+        PushOwnLooks();
+        if (active && AllEffects().FirstOrDefault(e => LightLook.Key(e.Mode, e.CustomId) == fallbackKey) is { Info: not null } hit) SelectForAll(hit.Mode, hit.CustomId);
         BuildEffectTiles();
         UpdateEffectUi();
         RefreshLookEditors();
@@ -348,6 +361,7 @@ public partial class MainWindow
 
     private void SelectKey(string key)
     {
+        if (key == "" && _target != null) { RemoveOwnLook(_target); return; }   // das Gerät lief vorher wie alle
         var hit = AllEffects().FirstOrDefault(e => LightLook.Key(e.Mode, e.CustomId) == key);
         if (hit.Info == null) hit = AllEffects().First(e => e.Mode == LightMode.RainbowWave);
         SelectEffect(hit.Mode, hit.CustomId);
@@ -415,7 +429,8 @@ public partial class MainWindow
         var angleRow = new ContentControl { Focusable = false };
         void Changed(bool save = true)
         {
-            _engine.Custom = new BakedEffect(effect);
+            BakeCustom();
+            PushOwnLooks();   // der Effekt kann auch nur auf einem Gerät laufen
             if (save) SaveSoon();
         }
 
@@ -573,52 +588,7 @@ public partial class MainWindow
         void BuildDetails()
         {
             details.Children.Clear();
-            var custom = _settings.CustomEffects.FirstOrDefault(c => c.Id == look.CustomId);
-            var info = Effects.Info(look.Mode, custom);
-
-            if (info.UsesColor1 || info.UsesColor2)
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-                row.Children.Add(new TextBlock { Text = Loc.T("Farben"), Width = 104, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 0, 0, 8) });
-                void ColorButton(string label, Func<string> get, Action<string> set)
-                {
-                    var sw = new Button { Style = (Style)FindResource("Swatch"), Background = new SolidColorBrush(WpfOf(get())), ToolTip = Tip(Loc.F($"{label} ändern")) };
-                    sw.Click += (_, _) => ShowColorPicker(sw, label, get(), hex => { set(hex); sw.Background = new SolidColorBrush(WpfOf(hex)); Apply(); });
-                    row.Children.Add(sw);
-                }
-                if (info.UsesColor1) ColorButton(Loc.T("Farbe 1"), () => look.Color1, h => look.Color1 = h);
-                if (info.UsesColor2) ColorButton(Loc.T("Farbe 2"), () => look.Color2, h => look.Color2 = h);
-                details.Children.Add(row);
-            }
-            if (info.UsesSpeed) details.Children.Add(SliderRow(Loc.T("Tempo"), 0.1, 3, look.Speed, v => $"{v:0.0}×", v => { look.Speed = v; Apply(); }));
-            details.Children.Add(SliderRow(Loc.T("Helligkeit"), 0, 100, look.Brightness * 100, v => $"{v:0} %", v => { look.Brightness = v / 100; Apply(); }));
-
-            var switches = new WrapPanel();
-            if (info.UsesSpeed) switches.Children.Add(Check(Loc.T("Richtung umkehren"), look.Reverse, on => { look.Reverse = on; Apply(); }));
-            switches.Children.Add(Check(Loc.T("60%-Keyboard"), look.ShortcutKeys, on => { look.ShortcutKeys = on; Apply(); }));
-            details.Children.Add(switches);
-
-            if (info.UsesCenter)
-            {
-                string key = LightLook.Key(look.Mode, look.CustomId);
-                var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
-                var status = new TextBlock { Text = CenterText(look.CenterOf(look.Mode, look.CustomId)), FontSize = 11, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center };
-                void Set(EffectCenter c) { StoreCenter(look, key, c); status.Text = CenterText(c); ShowMarker(c); Apply(); }
-                var pick = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mittelpunkt wählen"), Margin = new Thickness(0, 0, 6, 0) };
-                pick.Click += (_, _) =>
-                {
-                    if (_picking) { SetPicking(false); return; }
-                    _markerCenter = look.CenterOf(look.Mode, look.CustomId);
-                    StartPicking(Loc.T("die der Mittelpunkt sein soll"), (id, x, y) => Set(new EffectCenter(id, x, y)));
-                    if (!_picking) status.Text = CenterStatus.Text;   // keine Geräte da
-                };
-                var reset = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mitte"), Margin = new Thickness(0, 0, 10, 0) };
-                reset.Click += (_, _) => Set(EffectCenter.Middle);
-                row.Children.Add(pick);
-                row.Children.Add(reset);
-                row.Children.Add(status);
-                details.Children.Add(row);
-            }
+            FillLookDetails(details, look, Apply);
 
             if (look is AppProfile app)
             {
@@ -682,5 +652,66 @@ public partial class MainWindow
         root.Children.Add(details);
         BuildDetails();
         return root;
+    }
+
+    /// <summary>Farben, Tempo, Richtung und Mittelpunkt eines Lichts. device = eigener Effekt genau dieses Geräts (Helligkeit steht dann woanders).</summary>
+    private void FillLookDetails(StackPanel details, LightLook look, Action Apply, string? device = null)
+    {
+        FrameworkElement Row(string label, double min, double max, double value, Func<double, string> format, Action<double> changed)
+        {
+            var row = SliderRow(label, min, max, value, format, changed);
+            return device == null ? row : FullWidth(row);
+        }
+        string Where(EffectCenter c) => device == null ? CenterText(c) : c.Device == device ? Loc.T("Jetzt: eigener Punkt") : Loc.T("Jetzt: Mitte des Geräts");
+        var custom = _settings.CustomEffects.FirstOrDefault(c => c.Id == look.CustomId);
+        var info = Effects.Info(look.Mode, custom);
+
+        if (info.UsesColor1 || info.UsesColor2)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            row.Children.Add(new TextBlock { Text = Loc.T("Farben"), Width = 104, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 0, 0, 8) });
+            void ColorButton(string label, Func<string> get, Action<string> set)
+            {
+                var sw = new Button { Style = (Style)FindResource("Swatch"), Background = new SolidColorBrush(WpfOf(get())), ToolTip = Tip(Loc.F($"{label} ändern")) };
+                sw.Click += (_, _) => ShowColorPicker(sw, label, get(), hex => { set(hex); sw.Background = new SolidColorBrush(WpfOf(hex)); Apply(); });
+                row.Children.Add(sw);
+            }
+            if (info.UsesColor1) ColorButton(Loc.T("Farbe 1"), () => look.Color1, h => look.Color1 = h);
+            if (info.UsesColor2) ColorButton(Loc.T("Farbe 2"), () => look.Color2, h => look.Color2 = h);
+            details.Children.Add(row);
+        }
+        if (info.UsesSpeed) details.Children.Add(Row(Loc.T("Tempo"), 0.1, 3, look.Speed, v => $"{v:0.0}×", v => { look.Speed = v; Apply(); }));
+        if (device == null) details.Children.Add(SliderRow(Loc.T("Helligkeit"), 0, 100, look.Brightness * 100, v => $"{v:0} %", v => { look.Brightness = v / 100; Apply(); }));
+
+        var switches = new WrapPanel();
+        if (info.UsesSpeed) switches.Children.Add(Check(Loc.T("Richtung umkehren"), look.Reverse, on => { look.Reverse = on; Apply(); }));
+        if (device == null) switches.Children.Add(Check(Loc.T("60%-Keyboard"), look.ShortcutKeys, on => { look.ShortcutKeys = on; Apply(); }));
+        details.Children.Add(switches);
+
+        if (info.UsesCenter)
+        {
+            string key = LightLook.Key(look.Mode, look.CustomId);
+            var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var status = new TextBlock { Text = Where(look.CenterOf(look.Mode, look.CustomId)), TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center };
+            void Set(EffectCenter c) { StoreCenter(look, key, c); status.Text = Where(c); ShowMarker(c.Device == "" && device != null ? new EffectCenter(device, 0.5, 0.5) : c); Apply(); }
+            var pick = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mittelpunkt wählen"), Margin = new Thickness(0, 0, 6, 0) };
+            pick.Click += (_, _) =>
+            {
+                if (_picking) { SetPicking(false); return; }
+                _markerCenter = look.CenterOf(look.Mode, look.CustomId);
+                StartPicking(Loc.T("die der Mittelpunkt sein soll"), (id, x, y) =>
+                {
+                    if (device != null && id != device) status.Text = Loc.T("Bitte auf das Gerät selbst klicken.");
+                    else Set(new EffectCenter(id, x, y));
+                });
+                if (!_picking) status.Text = CenterStatus.Text;   // keine Geräte da
+            };
+            var reset = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Mitte"), Margin = new Thickness(0, 0, 10, 0) };
+            reset.Click += (_, _) => Set(EffectCenter.Middle);
+            row.Children.Add(pick);
+            row.Children.Add(reset);
+            row.Children.Add(status);
+            details.Children.Add(row);
+        }
     }
 }
