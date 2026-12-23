@@ -5,8 +5,8 @@ using System.Windows.Media.Imaging;
 namespace RgbZentrale;
 
 /// <summary>
-/// Weihnachten (1.11.c), Pixel Art: unten links ein Baum mit glimmender Lichterkette und Geschenken; ab und zu kommt
-/// ein Männchen vorbei und schiebt die Schneedecke nach rechts aus dem Vorschaufeld.
+/// Weihnachten, Pixel Art: unten links ein Baum mit glimmender Lichterkette und Geschenken; ab und zu kommt
+/// ein Männchen vorbei, schiebt die Schneedecke nach rechts und baut daraus einen Schneemann.
 /// </summary>
 public sealed partial class Snow
 {
@@ -15,23 +15,28 @@ public sealed partial class Snow
     private const double Cleared = 0.8;     // dünner Rest, der nach dem Schieben liegen bleibt
     private const int ManWidth = 11, ShovelReach = 15, ManCanvas = 17;   // in Kunst-Pixeln
 
-    private enum Walk { Waiting, Pushing, Returning }
+    private enum Walk { Waiting, Pushing, Building, Returning }
 
     private Walk _walk = Walk.Waiting;
     private double _wait = 25;   // Sekunden bis zum ersten Auftritt
     private double _rest, _untilRest = 260;   // Verschnaufpause: Sekunden seit dem Anhalten (0 = läuft), Weg bis zur nächsten
     private double _manX, _load;    // linke Kante des Männchens; geschobener Schnee in Quadratpixeln
+    private double _build;          // Sekunden seit Baubeginn am Schneemann
     private double _p = 2, _dpi = 1;    // Größe eines Kunst-Pixels (immer ganze Bildschirm-Pixel) und Skalierung
 
     // ---------- Bilder ----------
 
-    private static readonly Dictionary<char, uint> Palette = new()
+    /// <summary>Eigene Klasse, damit die Farben sicher vor allen Bildern da sind – die Reihenfolge über mehrere Dateien ist nicht festgelegt.</summary>
+    private static class Paint
     {
-        ['Y'] = 0xFFFFD45E, ['l'] = 0xFF3FA35B, ['G'] = 0xFF2B7F47, ['d'] = 0xFF1D5C36, ['T'] = 0xFF7A4E2D,
-        ['W'] = 0xFFF4F7FB, ['S'] = 0xFFF2C09A, ['s'] = 0xFFCF8F66, ['K'] = 0xFF23262E, ['C'] = 0xFF2F9E5B, ['R'] = 0xFFE23B3B, ['r'] = 0xFFA92530,
-        ['N'] = 0xFF4A5E94, ['n'] = 0xFF34436E, ['B'] = 0xFF7D5233, ['e'] = 0xFF573822, ['H'] = 0xFFB9824F, ['M'] = 0xFFB9C4D2,
-        ['b'] = 0xFF3E8BFF, ['v'] = 0xFF2A63C4, ['p'] = 0xFFB565F0, ['q'] = 0xFF8443B8,
-    };
+        internal static readonly Dictionary<char, uint> Colors = new()
+        {
+            ['Y'] = 0xFFFFD45E, ['l'] = 0xFF3FA35B, ['G'] = 0xFF2B7F47, ['d'] = 0xFF1D5C36, ['T'] = 0xFF7A4E2D,
+            ['W'] = 0xFFF4F7FB, ['S'] = 0xFFF2C09A, ['s'] = 0xFFCF8F66, ['K'] = 0xFF23262E, ['C'] = 0xFF2F9E5B, ['R'] = 0xFFE23B3B, ['r'] = 0xFFA92530,
+            ['N'] = 0xFF4A5E94, ['n'] = 0xFF34436E, ['B'] = 0xFF7D5233, ['e'] = 0xFF573822, ['H'] = 0xFFB9824F, ['M'] = 0xFFB9C4D2, ['z'] = 0xFFC3D5EA, ['h'] = 0xFF5B6785, ['o'] = 0xFFFF8A2A,
+            ['b'] = 0xFF3E8BFF, ['v'] = 0xFF2A63C4, ['p'] = 0xFFB565F0, ['q'] = 0xFF8443B8,
+        };
+    }
 
     private static readonly string[] Tree =
     {
@@ -83,6 +88,15 @@ public sealed partial class Snow
         "..SSSSKS...",
         "..SSSSSSS..",
     };
+    private static readonly string[] HeadUp =   // schaut nach oben
+    {
+        "...WW......",
+        "..CCCC.....",
+        ".CCCCCWW...",
+        ".WWWWSSKS..",
+        "..SSSSSSS..",
+        "..SSSSSS...",
+    };
     // Schal in zwei Stellungen (flattert)
     private static readonly string[][] Scarf =
     {
@@ -116,10 +130,11 @@ public sealed partial class Snow
     private static readonly double RestTime = WipeOrder.Length * WipeFrame;
 
     private static readonly BitmapSource TreeImage = Draw(23, 25, (Tree, 0, 0));
-    private static readonly BitmapSource GiftImage = Draw(36, 13, (BigGift, 16, 5), (BlueGift, 26, 7), (PurpleGift, 1, 6));
     // Männchen in Teilen, damit der Körper wippen kann, während die Füße stehen; jeweils nach rechts und gespiegelt nach links
     private static readonly BitmapSource[][] StepImages = Steps.Append(Standing).Select(l => Both((l, 0, 14))).ToArray();
     private static readonly BitmapSource[][] WalkBody = Scarf.Select(c => Both((Head, 0, 0), (c, 0, 6), (Jacket, 0, 9), (ArmsAhead, 0, 10))).ToArray();
+    private static readonly BitmapSource[] CheerBody = Both((HeadUp, 0, 0), (Scarf[0], 0, 6), (Jacket, 0, 9), (HoldingArm, 1, 9));
+    private static readonly BitmapSource[] FullShovelImage = Both((CarriedShovel(), 0, 0), (new[] { "WWWW", "WWWz" }, 10, 0));
     private static readonly BitmapSource[][] RestBody = Wiping.Select(w => Both((Head, 0, 0), (Scarf[0], 0, 6), (Jacket, 0, 9), (HoldingArm, 1, 9), (w, 0, 3))).ToArray();
     private static readonly BitmapSource[] PushShovelImage = Both((PushShovel(), 0, 0)), CarriedShovelImage = Both((CarriedShovel(), 0, 0)), PlantedShovelImage = Both((PlantedShovel(), 0, 0));
 
@@ -167,7 +182,7 @@ public sealed partial class Snow
         foreach (var (rows, x0, y0) in parts)
             for (int y = 0; y < rows.Length; y++)
                 for (int x = 0; x < rows[y].Length; x++)
-                    if (rows[y][x] != '.') px[(y0 + y) * width + x0 + x] = Palette[rows[y][x]];
+                    if (rows[y][x] != '.') px[(y0 + y) * width + x0 + x] = Paint.Colors[rows[y][x]];
         return Frozen(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4));
     }
 
@@ -186,9 +201,18 @@ public sealed partial class Snow
         if (_untilRest <= 0 && _manX > SceneEnd + 10 && _manX < ActualWidth - 60) _rest = 1e-6;
     }
 
+    /// <summary>An Silvester bleibt es stehen, wo es gut zu sehen ist, und schaut nach oben.</summary>
+    private bool Watching => _newYear && (_walk is Walk.Pushing or Walk.Returning) && _manX > SceneEnd + 40;
+
     private void MoveMan(double dt)
     {
         double hidden = -19 * _p;   // ganz links draußen
+        if (_newYear)
+        {
+            _rest = 0;
+            if (_walk == Walk.Waiting) _wait = 0;
+            if (Watching) return;
+        }
         if (_rest > 0)
         {
             if ((_rest += dt) < RestTime) return;
@@ -215,14 +239,27 @@ public sealed partial class Snow
                     _load += (_pile[i] - Cleared) * Step;
                     _pile[i] = Cleared;
                 }
-                // weiter, bis der ganze Haufen über den Rand ist
+                if (_snowman < 3 && front >= BuildFront && _load > 0)
+                {
+                    _walk = Walk.Building;
+                    _build = 0;
+                    break;
+                }
+                // Schneemann fertig: weiter, bis der ganze Haufen über den Rand ist
                 if (front > ActualWidth + 6) { _walk = Walk.Returning; _load = 0; }
+                break;
+
+            case Walk.Building:
+                if ((_build += dt) < BuildTime) break;
+                _snowman++;
+                _load = 0;
+                _walk = Walk.Returning;
                 break;
 
             case Walk.Returning:
                 _manX = Math.Min(_manX, ActualWidth) - 42 * dt;   // Fenster kann inzwischen schmaler sein
                 TryRest(42 * dt);
-                if (_manX < hidden) { _walk = Walk.Waiting; _wait = 90; }
+                if (_manX < hidden) { _walk = Walk.Waiting; _wait = 60; }
                 break;
         }
     }
@@ -230,44 +267,51 @@ public sealed partial class Snow
 #if UPDATETEST
     internal void RestartMan() { _walk = Walk.Waiting; _wait = 0; }
 
-    /// <summary>Bildfolge des Männchens: Schieben, Verschnaufen, Zurücklaufen, Verschnaufen – je zwölf Bilder vergrößert untereinander.</summary>
+    /// <summary>Bildfolge des Männchens: Schieben, Verschnaufen, Zurücklaufen, Verschnaufen – Schneemann bauen, je zwölf Bilder vergrößert untereinander.</summary>
     internal void Filmstrip(string file)
     {
-        const int cell = 76, high = 56, zoom = 3;
+        const int cell = 104, high = 68, zoom = 2, rows = 5;
         MeasurePixels();
         var sheet = new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(sheet, BitmapScalingMode.NearestNeighbor);
         using (var dc = sheet.RenderOpen())
         {
-            dc.DrawRectangle(Frozen(new SolidColorBrush(Color.FromRgb(0x16, 0x1A, 0x22))), null, new Rect(0, 0, cell * 12 * zoom, high * 4 * zoom));
+            dc.DrawRectangle(Frozen(new SolidColorBrush(Color.FromRgb(0x16, 0x1A, 0x22))), null, new Rect(0, 0, cell * 12 * zoom, high * rows * zoom));
             RestartMan();
             _untilRest = 260;
-            for (int row = 0; row < 4; row++)
+            for (int row = 0; row < rows; row++)
             {
                 Func<bool> ready = row switch
                 {
                     0 => () => _walk == Walk.Pushing && _manX > 150,
                     1 => () => _walk == Walk.Pushing && _rest > 0,
                     2 => () => _walk == Walk.Returning && _rest == 0 && _manX < ActualWidth - 60,
-                    _ => () => _walk == Walk.Returning && _rest > 0,
+                    3 => () => _walk == Walk.Returning && _rest > 0,
+                    _ => () => _walk == Walk.Building,
                 };
+                if (row == 4) _snowman = 0;
                 for (int n = 0; n < 60000 && !ready(); n++) Advance(1 / 60.0);
                 for (int k = 0; k < 12; k++)
                 {
+                    if (row == 4 && k % 4 == 0) for (int n = 0; n < 60000 && !ready(); n++) Advance(1 / 60.0);
                     dc.PushClip(new RectangleGeometry(new Rect(k * cell * zoom, row * high * zoom, cell * zoom, high * zoom)));
                     dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, (k * cell - Snap(_manX) + 8) * zoom, ((row + 1) * high - ActualHeight - 2) * zoom));
                     OnRender(dc);
                     dc.Pop(); dc.Pop();
-                    for (int n = 0; n < (row % 2 == 0 ? 6 : 18); n++) Advance(1 / 60.0);
+                    for (int n = 0; n < (row == 4 ? 55 : row % 2 == 0 ? 6 : 18); n++) Advance(1 / 60.0);
                 }
             }
         }
-        var image = new RenderTargetBitmap(cell * 12 * zoom, high * 4 * zoom, 96, 96, PixelFormats.Pbgra32);
+        var image = new RenderTargetBitmap(cell * 12 * zoom, high * rows * zoom, 96, 96, PixelFormats.Pbgra32);
         image.Render(sheet);
         var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
         using var f = System.IO.File.Create(file);
         png.Save(f);
     }
+    internal int Snowman => _snowman;
+    internal int Bits => _bits.Count;
+    internal Point GiftMiddle(int i) { var r = GiftPlace(_gifts[i]); return new Point(r.X + r.Width / 2, r.Y + r.Height / 2); }
+    internal void NewYear(bool on) => _newYear = on;
     internal string ManState => $"{_walk} bei {_manX:0}, Haufen {_load:0}{(_rest > 0 ? $", Pause seit {_rest:0.0} s" : "")}";
 #endif
 
@@ -300,7 +344,8 @@ public sealed partial class Snow
             dc.DrawRectangle(BulbBrush, null, new Rect(x, y, _p, _p));
             dc.Pop();
         }
-        DrawImage(dc, GiftImage, x0, bottom);
+        DrawGifts(dc);
+        DrawSnowman(dc);
     }
 
     private void DrawMan(DrawingContext dc)
@@ -310,6 +355,29 @@ public sealed partial class Snow
         double middle = _manX + (left ? ManCanvas - ManWidth / 2.0 : ManWidth / 2.0) * _p;
         // auf dem Schnee gehen, dabei etwas einsinken
         double ground = ActualHeight - PileAt(middle) * 0.6;
+
+        if (Watching)
+        {
+            // hüpft ab und zu vor Freude
+            double hop = Math.Max(0, Math.Sin(_time * 5.2)) * (Math.Sin(_time * 0.9) > 0 ? 3 : 0) * _p;
+            DrawImage(dc, PlantedShovelImage[side], _manX, ground);
+            if (!left) DrawHeap(dc);
+            DrawImage(dc, StepImages[^1][side], _manX, ground - hop);
+            DrawImage(dc, CheerBody[side], _manX, ground - hop);
+            return;
+        }
+
+        if (_walk == Walk.Building)
+        {
+            // dreimal Schnee aufnehmen und hochheben
+            double lift = _build / BuildTime * 3 % 1;
+            bool up = lift > 0.45;
+            DrawImage(dc, StepImages[^1][side], _manX, ground);
+            DrawImage(dc, (up ? lift < 0.8 ? FullShovelImage : CarriedShovelImage : PushShovelImage)[side], _manX, ground);
+            DrawImage(dc, WalkBody[up ? 1 : 0][side], _manX, ground + (up ? 0 : _p));
+            DrawHeap(dc);
+            return;
+        }
 
         if (_rest > 0)
         {
@@ -345,7 +413,8 @@ public sealed partial class Snow
     /// <summary>Der Haufen vor der Schaufel, wächst mit dem geschobenen Schnee.</summary>
     private void DrawHeap(DrawingContext dc)
     {
-        int high = (int)Math.Min(8, Math.Sqrt(_load) * 0.11);   // in Kunst-Pixeln
+        double load = _walk == Walk.Building ? _load * (1 - _build / BuildTime) : _load;   // der Haufen wandert in den Schneemann
+        int high = (int)Math.Min(8, Math.Sqrt(load) * 0.11);   // in Kunst-Pixeln
         if (high < 1) return;
         double left = Snap(_manX) + ShovelReach * _p, ground = Snap(ActualHeight);
         int wide = high * 2 + 1;

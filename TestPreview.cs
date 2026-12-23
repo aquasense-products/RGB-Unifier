@@ -282,6 +282,7 @@ public partial class MainWindow
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "schnee")
         {
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            void Is(string what, bool ok) => File.AppendAllText(Path.Combine(dir, "schnee.txt"), (ok ? "ok      " : "FALSCH  ") + what + "\n");
             void Snowing(int seconds)
             {
                 for (int n = 0; n < seconds * 60; n++) w.PreviewSnow.Advance(1 / 60.0);
@@ -299,6 +300,33 @@ public partial class MainWindow
                 ("schnee-zurueck", () => Snowing(10)),
                 ("schnee-fertig", () => Snowing(45)),
                 ("schnee-maennchen", () => w.PreviewSnow.Filmstrip(Path.Combine(dir, "maennchen.png"))),
+                ("party1-schneemann", () =>
+                {
+                    File.AppendAllText(Path.Combine(dir, "schnee.txt"), $"Schneemann vor dem Weiterbauen: Teil {w.PreviewSnow.Snowman}\n");
+                    for (int n = 0; n < 60 * 1200 && w.PreviewSnow.Snowman < 3; n++) w.PreviewSnow.Advance(1 / 60.0);
+                    Snowing(4);
+                    File.AppendAllText(Path.Combine(dir, "schnee.txt"), $"Schneemann: Teil {w.PreviewSnow.Snowman}\n");
+                }),
+                ("party2-geschenk", () =>
+                {
+                    var snow = w.PreviewSnow;
+                    var inWindow = snow.TranslatePoint(snow.GiftMiddle(1), w.Root);
+                    bool Hits(Point p) => w.Root.InputHitTest(p) == snow;
+                    Is("Geschenk nimmt Klicks an", Hits(inWindow));
+                    Is("daneben gehen Klicks durch", !Hits(snow.TranslatePoint(new Point(400, snow.ActualHeight - 12), w.Root)) && !Hits(snow.TranslatePoint(new Point(400, 60), w.Root)));
+                    Is("Klick öffnet", snow.OpenGift(snow.GiftMiddle(1)) && snow.Bits > 30);
+                    Is("offenes Geschenk zählt nicht nochmal", !snow.OpenGift(snow.GiftMiddle(1)));
+                    Is("Klick daneben öffnet nichts", !snow.OpenGift(new Point(400, 60)));
+                    for (int n = 0; n < 20; n++) snow.Advance(1 / 60.0);
+                    w._clock.Stop();
+                }),
+                ("party3-wieder-zu", () => { w._clock.Start(); Snowing(4); Is("Konfetti ist weg", w.PreviewSnow.Bits == 0); Is("Geschenk geht wieder auf", w.PreviewSnow.OpenGift(w.PreviewSnow.GiftMiddle(0))); }),
+                ("party4-silvester", () => { Season.Clock = () => new DateTime(2027, 1, 1, 0, 2, 0); w.PreviewSnow.NewYear(true); Snowing(12); }),
+                ("party5-silvester", () => Is("Männchen steht und schaut", w.PreviewSnow.ManState.Contains("bei"))),
+                ("party6-vorbei", () => { Season.Clock = () => new DateTime(2027, 1, 1, 0, 10, 0); w.PreviewSnow.NewYear(false); Snowing(8); Is("Feuerwerk ist aus", w.PreviewSnow.Bits == 0); }),
+                ("party7-januar", () => Season.Clock = () => new DateTime(2027, 1, 7)),
+                ("party8-dezember", () => { Is("ab 7. Januar keine Szene", !w.PreviewSnow.IsVisible); Season.Clock = () => new DateTime(2027, 12, 1); }),
+                ("party9-ende", () => { Is("im Dezember wieder da", w.PreviewSnow.IsVisible); Season.Clock = () => DateTime.Now; w._tiles["Christmas"].IsChecked = true; }),
                 ("schnee-breiter", () => w.Width += 200),
                 ("schnee-einstellungen", () => w.ShowSettings(true)),
             };
@@ -406,7 +434,8 @@ public partial class MainWindow
     public static async Task UpdateTest(string file, bool download)
     {
         var lines = new List<string>();
-        foreach (var (a, b, want) in new[] { ("1.7.0", "1.7", false), ("1.7.1", "1.7", true), ("1.10", "1.9.5", true), ("1.6.0", "1.7", false), ("kaputt", "1.7", false) })
+        foreach (var (a, b, want) in new[] { ("1.7.0", "1.7", false), ("1.7.1", "1.7", true), ("1.10", "1.9.5", true), ("1.6.0", "1.7", false), ("kaputt", "1.7", false),
+            ("1.11.0.1", "1.11", true), ("1.11.0.1", "1.10.1", true), ("1.11.0.1", "1.11.0.1", false), ("1.11.0", "1.11.0.1", false), ("1.12", "1.11.0.1", true) })
             lines.Add($"{a} neuer als {b}: {GitHubProject.IsNewer(a, b)} {(GitHubProject.IsNewer(a, b) == want ? "ok" : "FALSCH")}");
         try
         {

@@ -30,7 +30,7 @@ public partial class MainWindow
 
     private void InitExtras()
     {
-        Tagline.Text = $"v{Installer.DisplayVersion}";
+        Tagline.Text = $"v{Installer.Version}";
         InstallButton.Visibility = Installer.IsSingleFile && !Installer.RunningInstalled ? Visibility.Visible : Visibility.Collapsed;
         Closed += (_, _) => Application.Current.Shutdown();   // Fenster wirklich zu (z. B. Abmelden) → App ganz beenden
 

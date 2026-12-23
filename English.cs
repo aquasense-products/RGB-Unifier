@@ -698,5 +698,9 @@ public static partial class Loc
         ["{0} darauf legen"] = "Put {0} on it",
         ["Bitte auf das Gerät selbst klicken."] = "Please click the device itself.",
         ["Jetzt: eigener Punkt"] = "Now: custom point",
+
+        // Seit 1.11.0.1
+        ["Weihnachten"] = "Christmas",
+        ["Warmweiße Lichterkette: jede Taste glimmt für sich, ab und zu sinkt eine Schneeflocke vorbei."] = "Warm white fairy lights: every key glows on its own, now and then a snowflake drifts past.",
     };
 }

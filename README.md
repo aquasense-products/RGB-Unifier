@@ -8,7 +8,7 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **Tastatur auf dem Mauspad:** in der Vorschau auf das Pad ziehen (oder auf ein Mauspad ohne Licht legen)
 - **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
   Novation, Roccat Kone Aimo 16K, Skyloong GK61/SK61 mit Kabel und ISY IGM 5000 (alle direkt per USB, GK61 und ISY neu und noch wenig getestet) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
-- **42 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
+- **43 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
 - **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
 - **Musik, wo du willst:** ein Bild über alle Geräte, auf jedem Gerät der ganze Effekt oder nur auf einem einzigen
 - **Sprache:** Deutsch oder Englisch, umschaltbar unter „Einstellungen“ → „Allgemein“
@@ -19,6 +19,7 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **Sichern und Teilen:** alle Einstellungen als Datei, eigene Effekte und Profile als Code für Freunde
 - **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile mit eigenen Einstellungen (nur fürs Fenster, das gerade vorne ist), Ruhemodus, Timer, Nachtdimmen
 - **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
+- **Weihnachten:** vom 1. Dezember bis 6. Januar schneit es in der Vorschau, mit Baum, Geschenken zum Anklicken und Schneemann; dazu der Effekt „Weihnachten“ für alle Geräte
 - **Hilfe bei Problemen:** Testbild und Fehlerbericht direkt in der App
 
 ## Herunterladen
@@ -60,12 +61,13 @@ ISY IGM 5000 (`258A:002E`): ebenfalls nur eigenes Licht, Ablauf aus dem Herstell
 A Windows app that controls the RGB lighting of all brands together, instead of one program per manufacturer.
 
 - **Brands:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura), Novation, Roccat Kone Aimo 16K, wired Skyloong GK61/SK61 and ISY IGM 5000 (directly over USB; GK61 and ISY are new and little tested), plus many more through the OpenRGB SDK server
-- **42 effects** including northern lights, fireworks, screen mirroring, music and key lighting, and a builder for your own
+- **43 effects** including northern lights, fireworks, screen mirroring, music and key lighting, and a builder for your own
 - **Own effect per device:** click a device in the preview and give it its own effect, the others keep running as before
 - **Keyboard on the mouse pad:** drag it onto the pad in the preview (or put it on a mouse pad without lights)
 - **Extras:** waves on Discord calls, microphone-muted indicator, shortcut helper, app profiles, idle mode, timer, night dimming
 - **Favorites and undo:** star your favorite effects, Ctrl+Z takes back the last change
 - **Brightness per device**, custom **hotkeys** with a short on-screen message, **profiles by time of day**
+- **Christmas:** from December 1 to January 6 it snows in the preview, with a tree, presents to click and a snowman; plus the “Christmas” effect for all devices
 - **Back up and share:** all settings as a file, your own effects and profiles as a code for friends
 - **Language:** English or German. The app follows your Windows language; change it under “Settings” → “General”
 

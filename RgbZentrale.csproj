@@ -12,16 +12,10 @@
     <AssemblyName>RGB Unifier</AssemblyName>
     <RootNamespace>RgbZentrale</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.11.0</Version>
-    <!-- Name der Weihnachts-Ausgabe (c = Christmas). Für die Update-Suche zählt weiter die Nummer oben; nach Weihnachten diese Zeile löschen. -->
-    <EditionName>1.11.c</EditionName>
+    <Version>1.11.0.1</Version>
     <Product>RGB Unifier</Product>
     <Description>RGB-Beleuchtung aller Marken in einer App</Description>
   </PropertyGroup>
-
-  <ItemGroup Condition="'$(EditionName)' != ''">
-    <AssemblyMetadata Include="Edition" Value="$(EditionName)" />
-  </ItemGroup>
 
   <!-- Nur zum Testen des Update-Ablaufs: dotnet publish ... -p:UpdateTest=true -->
   <PropertyGroup Condition="'$(UpdateTest)' == 'true'">

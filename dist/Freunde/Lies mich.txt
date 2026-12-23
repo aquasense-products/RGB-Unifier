@@ -1,10 +1,10 @@
-﻿RGB Unifier 1.11.0
-==================
+﻿RGB Unifier 1.11.0.1
+====================
 (English: see "Read me.txt")
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
 ASUS, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
-42 Effekte und ein Baukasten für eigene, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung,
+43 Effekte und ein Baukasten für eigene, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung,
 Wellen bei Discord-Anrufen und viele Extras.
 
 

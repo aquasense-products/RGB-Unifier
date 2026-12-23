@@ -9,6 +9,8 @@ public enum LightMode
     // seit 1.7
     Comet, Meteors, Matrix, Thunder, Lava, Ocean, Fireworks, Confetti, Radar, Snow, Candle, Neon, Police, Chase,
     Tunnel, Sunset, Bubbles, BassPulse, Spectrum, Heatmap, Custom,
+    // seit 1.11.0.1
+    Christmas,
 }
 
 public enum EffectCategory { Static, Animated, Reactive }
@@ -115,6 +117,7 @@ public static partial class Effects
         new(LightMode.Fireworks, Loc.T("Feuerwerk"), "\u2739", EffectCategory.Animated, Loc.T("Raketen platzen in bunten Farben.")),
         new(LightMode.Confetti, Loc.T("Konfetti"), "\u2059", EffectCategory.Animated, Loc.T("Bunte Punkte tauchen überall auf und verblassen.")),
         new(LightMode.Snow, Loc.T("Schneefall"), "\u2744", EffectCategory.Animated, Loc.T("Weiße Flocken sinken langsam herab.")),
+        new(LightMode.Christmas, Loc.T("Weihnachten"), "\u2605", EffectCategory.Animated, Loc.T("Warmweiße Lichterkette: jede Taste glimmt für sich, ab und zu sinkt eine Schneeflocke vorbei.")),
         new(LightMode.Thunder, Loc.T("Gewitter"), "\u26A1", EffectCategory.Animated, Loc.T("Dunkle Wolken, aus denen einzelne gezackte Blitze einschlagen.")),
         new(LightMode.Candle, Loc.T("Kerzenlicht"), "\uE793", EffectCategory.Animated, Loc.T("Warmes, leises Flackern.")),
         new(LightMode.Sunset, Loc.T("Sonnenuntergang"), "\u2600", EffectCategory.Animated, Loc.T("Der Himmel wandert langsam von Gold über Pink zu Nachtblau.")),
@@ -304,7 +307,7 @@ public static partial class Effects
         return c.ForLeds && NeedsTone(c.Mode) ? LedTone(everywhere) : everywhere;
     }
 
-    private static bool NeedsTone(LightMode mode) => mode is LightMode.Aurora or LightMode.Thunder;
+    private static bool NeedsTone(LightMode mode) => mode is LightMode.Aurora or LightMode.Thunder or LightMode.Christmas;
 
     /// <summary>Der Effekt, den alle Geräte gemeinsam zeigen.</summary>
     private static (double R, double G, double B) Shared(in LedPoint p, EffectContext c)

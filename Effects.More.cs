@@ -137,6 +137,33 @@ public static partial class Effects
         return Math.Sqrt(px * px + py * py);
     }
 
+    /// <summary>
+    /// Weihnachten: jede LED ist ein Lämpchen einer warmweißen Lichterkette und glimmt in ihrem eigenen Takt, etwa jedes
+    /// dritte heller. Auf jedem Gerät sinkt ab und zu eine kühlweiße Schneeflocke vorbei und lässt die Lämpchen kurz zurücktreten.
+    /// </summary>
+    private static (double R, double G, double B) ChristmasColor(in LedPoint p, double t)
+    {
+        double y = Y(p);
+        bool bright = Hash(p.Seed * 7 + 5) > 0.62;
+        double glow = 0.5 + 0.5 * Math.Sin(t * (0.9 + 0.9 * Hash(p.Seed * 3 + 1)) + Hash(p.Seed * 11 + 2) * Math.Tau);
+        double v = bright ? 0.70 + 0.30 * glow : 0.40 + 0.22 * glow;
+
+        int device = p.Seed / 1000;
+        double flake = 0;
+        for (int k = 0; k < 2; k++)
+        {
+            double period = 4.2 + 1.7 * k, slot = t / period + Hash(device * 37 + k * 5);
+            int n = (int)Math.Floor(slot), seed = device * 131 + n * 977 + k * 50021;
+            double fall = (slot - n) * period / 2.4;                       // 0 → 1 in 2,4 s, danach Pause
+            if (fall > 1) continue;
+            double x = 0.08 + 0.84 * Hash(seed) + 0.03 * Math.Sin(fall * 7 + seed % 7);
+            double height = p.Flat ? Bell(fall - 0.5, 0.3) : Bell(y - (fall * 1.5 - 0.25), 0.17);
+            flake = Math.Max(flake, Bell(p.LX - x, 0.05) * height);
+        }
+        flake = Math.Min(1, flake * 1.25);
+        return MixRaw((255 * v, 205 * v, 138 * v), (225, 240, 255), flake);
+    }
+
     private static (double R, double G, double B) MoreEffects(in LedPoint p, EffectContext c)
     {
         double t = c.T, y = Y(p);
@@ -299,6 +326,9 @@ public static partial class Effects
                 double ground = p.Flat ? 0 : 0.16 * Smooth(0.75, 1, y);
                 return Add((8, 16, 40), Scale((235d, 243d, 255d), Math.Max(light, ground)));
             }
+
+            case LightMode.Christmas:
+                return ChristmasColor(p, t);
 
             case LightMode.Thunder:
                 return ThunderColor(p, t);

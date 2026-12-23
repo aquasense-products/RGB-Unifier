@@ -82,7 +82,7 @@ public static class DiagnosticReport
 
         L($"RGB Unifier Fehlerbericht – {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         L(new string('=', 60));
-        L($"Version: {Installer.DisplayVersion}   Paket: {(Installer.IsSingleFile ? "Freunde-Version (eine Datei)" : "Ordner-Version")}   installiert: {(Installer.RunningInstalled ? "ja" : "nein")}");
+        L($"Version: {Installer.Version}   Paket: {(Installer.IsSingleFile ? "Freunde-Version (eine Datei)" : "Ordner-Version")}   installiert: {(Installer.RunningInstalled ? "ja" : "nein")}");
         L($"Windows: {WindowsName()} ({Environment.OSVersion.Version})   64-Bit: {Environment.Is64BitOperatingSystem}   .NET: {Environment.Version}");
         L($"Läuft seit: {TimeSpan.FromSeconds(engine.RealTime):hh\\:mm\\:ss}");
         L($"Visual-C++-Laufzeit für Treiber: {NativeFiles.RuntimeStatus}");

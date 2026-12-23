@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace RgbZentrale;
 
 /// <summary>
-/// Weihnachten (1.11.c): kleine Schneeflocken fallen hinter den Geräten durch das Vorschaufeld
+/// Weihnachten (seit 1.11.0.1, nur in der Zeit von <see cref="Season"/>): kleine Schneeflocken fallen hinter den Geräten durch das Vorschaufeld
 /// und bleiben unten als niedrige Schneedecke liegen. Nur Bildschirm – das Licht der Geräte bleibt unberührt.
 /// </summary>
 public sealed partial class Snow : FrameworkElement
@@ -22,11 +22,12 @@ public sealed partial class Snow : FrameworkElement
     private readonly List<Flake> _flakes = new();
     private double[] _pile = Array.Empty<double>();
     private double _time, _last = -1;
+    private bool _calm;
 
     public Snow()
     {
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);   // Pixel Art scharf vergrößern
-        IsHitTestVisible = false;   // Klicks gehen an die Geräte und die Fläche dahinter
+        Cursor = System.Windows.Input.Cursors.Hand;   // gilt nur über den Geschenken, siehe HitTestCore
     }
 
     /// <summary>An den runden Ecken der Karte abschneiden (innerhalb ihres 1 Pixel breiten Rahmens).</summary>
@@ -46,6 +47,11 @@ public sealed partial class Snow : FrameworkElement
     {
         double dt = _last < 0 ? 0 : Math.Clamp(now - _last, 0, 0.1);   // nach einer Pause (Infobereich) nicht springen
         _last = now;
+        _calm = calm;
+        var date = Season.Clock();
+        var wanted = Season.IsChristmas(date) ? Visibility.Visible : Visibility.Collapsed;
+        if (Visibility != wanted) Visibility = wanted;
+        _newYear = Season.IsNewYear(date);
         if (!IsVisible || ActualWidth < 1 || ActualHeight < 1) return;
         Fit();
         if (calm)
@@ -112,7 +118,9 @@ public sealed partial class Snow : FrameworkElement
             Fresh(f, -4);
         }
 
+        MeasurePixels();
         MoveMan(dt);
+        MoveParty(dt);
 
         // zu steile Stellen rutschen nach
         for (int i = 0; i + 1 < _pile.Length; i++)
@@ -141,8 +149,12 @@ public sealed partial class Snow : FrameworkElement
         foreach (var f in _flakes) dc.DrawEllipse(Shades[f.Shade], null, new Point(f.X, f.Y), f.Size, f.Size);
         MeasurePixels();
         DrawScene(dc);
-        if (Depth < 0.05) return;
+        if (Depth >= 0.05) DrawPile(dc);
+        DrawParty(dc);   // Konfetti und Feuerwerk vor dem Schnee
+    }
 
+    private void DrawPile(DrawingContext dc)
+    {
         var shape = new StreamGeometry();
         using (var g = shape.Open())
         {

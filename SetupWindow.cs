@@ -25,7 +25,7 @@ public sealed class SetupWindow : Window
         var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
         panel.Children.Add(new TextBlock
         {
-            Text = update ? Loc.F($"RGB Unifier {Installer.DisplayVersion} aktualisieren") : Loc.T("Willkommen bei RGB Unifier"),
+            Text = update ? Loc.F($"RGB Unifier {Installer.Version} aktualisieren") : Loc.T("Willkommen bei RGB Unifier"),
             FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10),
         });
         panel.Children.Add(Hint(update

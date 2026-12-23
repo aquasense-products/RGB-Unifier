@@ -56,7 +56,7 @@ public static class Privacy
         text = Regex.Replace(text, @"[\w.+-]+@[\w-]+(\.[\w-]+)+", "<E-Mail>");
         text = Regex.Replace(text, @"\bS-1-\d+(-\d+)+\b", "<Konto>");
         text = Regex.Replace(text, @"\b[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}\b", "<Adresse>");
-        text = Regex.Replace(text, @"(?<![\d.])((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])", "<IP>");
+        text = Regex.Replace(text, @"(?<![\d.])((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])", m => m.Value == Installer.Version ? m.Value : "<IP>");   // „1.11.0.1“ ist die App selbst
         foreach (var name in names.Where(n => n.Length >= 3).Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(n => n.Length))
             text = Regex.Replace(text, $@"(?<!\w){Regex.Escape(name)}(?!\w)", "<Name>", RegexOptions.IgnoreCase);
         return text;

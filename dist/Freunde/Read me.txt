@@ -1,9 +1,9 @@
-﻿RGB Unifier 1.11.0
-==================
+﻿RGB Unifier 1.11.0.1
+====================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
 Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 and many more through OpenRGB
-(HyperX, Turtle Beach, NZXT ...). 42 effects and a builder for your own, screen mirroring,
+(HyperX, Turtle Beach, NZXT ...). 43 effects and a builder for your own, screen mirroring,
 music, key lighting, waves on Discord calls and many extras.
 
 
