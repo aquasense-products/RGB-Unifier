@@ -212,7 +212,8 @@ public sealed class LightingEngine : IDisposable
         // Treiber-DLLs immer neben der exe suchen, egal aus welchem Ordner die App gestartet wurde
         string x64 = NativeFiles.Dir;   // neben der exe oder aus der exe ausgepackt
         NativeFiles.PreloadRuntimes();   // Logitech braucht VC++ 2013, iCUE VC++ 2015+ – fehlt das, kommt Fehler 126
-        CorsairDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "iCUESDK.x64_2019.dll"));
+        string? corsairDll = CorsairDriver.Find();
+        if (corsairDll != null) CorsairDeviceProvider.PossibleX64NativePaths.Insert(0, corsairDll);
         LogitechDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "LogitechLedEnginesWrapper.dll"));
         MsiDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "MysticLight_SDK.dll"));
         WootingDeviceProvider.PossibleX64NativePathsWindows.Insert(0, Path.Combine(x64, "wooting-rgb-sdk64.dll"));
@@ -225,7 +226,13 @@ public sealed class LightingEngine : IDisposable
         CorsairDeviceProvider.ConnectionTimeout = TimeSpan.FromSeconds(10);   // iCUE braucht nach dem Entsperren etwas
         // Nur verbinden, wenn iCUE läuft – sonst sucht die Corsair-Schnittstelle endlos jede Sekunde weiter
         // (auch nach dem Schließen, bei einem Freund ohne iCUE gesehen)
-        if (Process.GetProcessesByName("iCUE").Length > 0)
+        bool icue = Process.GetProcessesByName("iCUE").Length > 0;
+        if (icue && corsairDll == null)
+        {
+            CorsairNeedsDriver = true;
+            SetStatus(new BrandStatus("Corsair", false, Loc.T("iCUE läuft, es fehlt nur noch die Treiber-Datei von Corsair")));
+        }
+        else if (icue)
         {
             CorsairDeviceProvider.Instance.SessionStateChanged += (_, state) => OnCorsairState(state);
             Load("Corsair", "iCUE", () => CorsairDeviceProvider.Instance);
@@ -233,6 +240,12 @@ public sealed class LightingEngine : IDisposable
         else SetStatus(new BrandStatus("Corsair", false, Loc.T("iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)")));
         LogitechModels.AddMissing();
         Load("Logitech", "G Hub", () => LogitechDeviceProvider.Instance);
+        if (NativeFiles.MissingRuntimes.Contains("msvcr120.dll") && Process.GetProcessesByName("lghub").Length > 0
+            && Statuses.Any(s => s.Brand == "Logitech" && !s.Connected))
+        {
+            LogitechNeedsRuntime = true;
+            SetStatus(new BrandStatus("Logitech", false, Loc.T("„Microsoft Visual C++ 2013“ fehlt in Windows – kostenlos bei Microsoft laden")));
+        }
         Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
         Load("SteelSeries", "SteelSeries GG", () => SteelSeriesDeviceProvider.Instance);
         Load("MSI", "MSI Center", () => MsiDeviceProvider.Instance, File.Exists(Path.Combine(x64, "MysticLight_SDK.dll")));
@@ -282,6 +295,12 @@ public sealed class LightingEngine : IDisposable
         // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
         LoadAsus();
     }
+
+    /// <summary>iCUE läuft, aber die Treiber-Datei muss noch bei Corsair geladen werden.</summary>
+    public bool CorsairNeedsDriver { get; internal set; }
+
+    /// <summary>G Hub läuft, aber Windows fehlt Visual C++ 2013.</summary>
+    public bool LogitechNeedsRuntime { get; internal set; }
 
     public bool StartGk61()
     {

@@ -23,3 +23,6 @@ secrets.json
 # Fehlerberichte / Logs
 *.log
 RGB Unifier Fehlerbericht*.txt
+
+# Hersteller-DLLs dürfen nicht einzeln weitergegeben werden (siehe README)
+native/

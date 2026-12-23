@@ -5,8 +5,8 @@ using System.Reflection;
 namespace RgbZentrale;
 
 /// <summary>
-/// Treiber-DLLs (iCUE SDK, Logitech LED SDK …). In der Freunde-Version stecken sie in der exe selbst
-/// und werden beim Start in einen Ordner ausgepackt – so reicht eine einzige Datei.
+/// Treiber-DLL von Logitech (LED SDK). In der Freunde-Version steckt sie in der exe selbst
+/// und wird beim Start in einen Ordner ausgepackt – so reicht eine einzige Datei. Corsair: siehe CorsairDriver.
 /// </summary>
 public static class NativeFiles
 {
@@ -30,19 +30,24 @@ public static class NativeFiles
     /// <summary>
     /// Microsoft-Laufzeit-DLLs, die die Hersteller-Treiber brauchen (Logitech: Visual C++ 2013, iCUE: Visual C++ 2015+).
     /// Fehlen sie in Windows, schlägt das Laden des Treibers mit Fehler 126 fehl (bei einem Freund ohne VC++ 2013 gesehen).
-    /// Windows sucht abhängige DLLs nicht im Ordner des Treibers – darum laden wir unsere Kopie vorher selbst;
-    /// danach verwendet Windows für den Treiber automatisch die schon geladene Datei.
+    /// Die App liefert sie nicht mehr mit (dafür bräuchte man eine Visual-Studio-Lizenz), sondern verweist auf Microsofts Download.
+    /// Ältere Versionen haben Kopien in den Treiber-Ordner gelegt; die werden weiter benutzt. Windows sucht dort nicht selbst,
+    /// darum laden wir sie vorher.
     /// </summary>
     private static readonly string[] Runtimes = { "msvcr120.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll" };
 
     /// <summary>Für den Fehlerbericht: welche Laufzeit-DLLs aus der App kamen (statt aus Windows).</summary>
     public static string RuntimeStatus { get; private set; } = "nicht geprüft";
 
+    /// <summary>Weder in Windows noch im Treiber-Ordner gefunden.</summary>
+    public static IReadOnlyList<string> MissingRuntimes { get; private set; } = Array.Empty<string>();
+
     /// <summary>Fehlende Laufzeit-DLLs aus dem Treiber-Ordner laden. Vorhandene Windows-Versionen haben Vorrang.</summary>
     public static void PreloadRuntimes()
     {
         string system = Environment.SystemDirectory;
         var own = new List<string>();
+        var missing = new List<string>();
         foreach (string name in Runtimes)
         {
             if (File.Exists(Path.Combine(system, name))) continue;
@@ -50,11 +55,12 @@ public static class NativeFiles
             try
             {
                 if (File.Exists(path)) { System.Runtime.InteropServices.NativeLibrary.Load(path); own.Add(name); }
-                else own.Add(name + " (fehlt!)");
+                else { own.Add(name + " (fehlt!)"); missing.Add(name); }
             }
             catch (Exception ex) { own.Add($"{name} (Fehler: {ex.Message})"); }
         }
-        RuntimeStatus = own.Count == 0 ? "alle in Windows vorhanden" : "aus der App geladen: " + string.Join(", ", own);
+        MissingRuntimes = missing;
+        RuntimeStatus = own.Count == 0 ? "alle in Windows vorhanden" : "nicht in Windows, aus dem Treiber-Ordner: " + string.Join(", ", own);
     }
 
     private static IEnumerable<string> Embedded() =>

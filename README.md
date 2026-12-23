@@ -45,8 +45,12 @@ dotnet publish -c Release -o publish
 dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/Freunde
 ```
 
-`native/x64` enthält die Treiber-DLLs der Hersteller (iCUE SDK, Logitech LED SDK) und die Microsoft-Visual-C++-Laufzeit,
-die diese Treiber brauchen (wird nur geladen, wenn sie in Windows fehlt).
+Die Treiber-DLLs der Hersteller liegen nicht in diesem Projekt:
+
+- **Logitech** (nötig für die Freunde-Version): [LED SDK 9.00](https://www.logitechg.com/sdk/LED_SDK_9.00.zip) bei Logitech laden und
+  `LED/Lib/LogitechLedEnginesWrapper/x64/LogitechLedEnginesWrapper.dll` nach `native/x64/` kopieren. Sie wird in die App eingebaut.
+- **Corsair:** nichts zu tun. Die App lädt die Datei auf Knopfdruck direkt bei Corsair (`CorsairDriver.cs`).
+- **Microsoft Visual C++ 2013:** braucht der Logitech-Treiber. Fehlt es in Windows, verweist die App auf Microsofts Download.
 
 Texte: Deutsch steht im Code (`Loc.T("…")`), Englisch in `English.cs`.
 

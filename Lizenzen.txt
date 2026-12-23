@@ -51,10 +51,19 @@ the RGB.NET packages in RgbZentrale.csproj and rebuild with “dotnet publish”
 purpose you may also modify and reverse engineer RGB Unifier.
 
 Nicht Open Source, aber mitgeliefert / Not open source, but included:
-  - Corsair iCUE SDK (iCUESDK.x64_2019.dll), Corsair
-  - Logitech LED Illumination SDK (LogitechLedEnginesWrapper.dll), Logitech
-  - Microsoft Visual C++ Runtime (msvcp140, msvcr120, vcruntime140), Microsoft
+  - Logitech LED Illumination SDK (LogitechLedEnginesWrapper.dll), © Logitech.
+    Nur als Teil von RGB Unifier, nicht einzeln weitergeben.
+    Only as part of RGB Unifier, do not redistribute separately.
   - Microsoft Windows SDK (Microsoft.Windows.SDK.NET.dll) · https://aka.ms/WinSDKLicenseURL
+
+Nicht mitgeliefert / Not included:
+  - Corsair iCUE SDK (iCUESDK.x64_2019.dll), © Corsair. Wer Corsair-Geräte hat, lädt
+    die Datei in der App selbst direkt bei Corsair; es gilt Corsairs Lizenz.
+    Users with Corsair devices download this file directly from Corsair inside the app;
+    Corsair's license applies. https://corsairofficial.github.io/cue-sdk/
+
+Das Verändern und Untersuchen (siehe RGB.NET) gilt nicht für diese Dateien der Hersteller.
+The permission to modify and reverse engineer (see RGB.NET) does not cover these vendor files.
 
 Als Wissensquelle für USB-Befehle genutzt / Used as a reference for USB commands:
   - OpenRGB (Roccat Kone) · https://gitlab.com/CalcProgrammer1/OpenRGB

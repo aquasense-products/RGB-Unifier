@@ -37,6 +37,7 @@ public sealed class HelpWindow : Window
                 Loc.T("In iCUE oben auf das Zahnrad (Einstellungen) › „Allgemein“ und „SDK aktivieren“ (bzw. „Steuerung durch Software“) einschalten."),
                 Loc.T("iCUE geöffnet lassen (darf im Hintergrund laufen)."),
                 Loc.T("RGB Unifier beenden und neu starten."),
+                Loc.T("Steht links unter „Geräte“ dann „Corsair gefunden – hier Treiber laden“: einmal anklicken und „Laden“ drücken."),
             },
             new[] { (Loc.T("iCUE herunterladen"), "https://www.corsair.com/icue") },
             Loc.T("Beim Sperren mit Win+L zeigt iCUE kurz seine eigene Beleuchtung – nach dem Entsperren holt sich RGB Unifier die Geräte von selbst zurück.")),
@@ -50,8 +51,8 @@ public sealed class HelpWindow : Window
                 Loc.T("In G Hub in den Einstellungen „Programmen die Steuerung der Beleuchtung erlauben“ (LIGHTSYNC / SDK) eingeschaltet lassen."),
                 Loc.T("RGB Unifier beenden und neu starten."),
             },
-            new[] { (Loc.T("G Hub herunterladen"), Loc.T("https://www.logitechg.com/de-de/innovation/g-hub.html")) },
-            Loc.T("Nicht jedes Logitech-Gerät hat RGB – z. B. das PowerPlay-Mauspad nicht.")),
+            new[] { (Loc.T("G Hub herunterladen"), Loc.T("https://www.logitechg.com/de-de/innovation/g-hub.html")), (Loc.T("Visual C++ 2013 (Microsoft)"), "https://aka.ms/highdpimfc2013x64enu") },
+            Loc.T("Nicht jedes Logitech-Gerät hat RGB – z. B. das PowerPlay-Mauspad nicht. Meldet die App, dass „Microsoft Visual C++ 2013“ fehlt: oben laden, installieren und RGB Unifier neu starten.")),
 
         new("razer", "Razer", new[] { "Razer" },
             Loc.T("Razer-Geräte laufen über Razer Synapse (Razer Chroma)."),

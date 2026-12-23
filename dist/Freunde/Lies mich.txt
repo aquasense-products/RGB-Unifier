@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.11.0.2
+﻿RGB Unifier 1.11.0.3
 ====================
 (English: see "Read me.txt")
 
@@ -30,7 +30,8 @@ Entfernen: Windows-Einstellungen > Apps > Installierte Apps > RGB Unifier > Dein
 Damit deine Geräte gefunden werden
 ----------------------------------
 Die Software deiner Marke muss installiert sein und laufen:
-- Corsair:      iCUE  (in den iCUE-Einstellungen "SDK aktivieren" einschalten)
+- Corsair:      iCUE  (in den iCUE-Einstellungen "SDK aktivieren" einschalten;
+                beim ersten Mal links auf "Corsair gefunden - hier Treiber laden" klicken)
 - Logitech:     G Hub
 - Razer:        Razer Synapse
 - SteelSeries:  SteelSeries GG

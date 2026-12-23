@@ -12,7 +12,7 @@
     <AssemblyName>RGB Unifier</AssemblyName>
     <RootNamespace>RgbZentrale</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.11.0.2</Version>
+    <Version>1.11.0.3</Version>
     <Product>RGB Unifier</Product>
     <Description>RGB-Beleuchtung aller Marken in einer App</Description>
   </PropertyGroup>
@@ -43,13 +43,21 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
-  <!-- Treiber-DLLs von Corsair (iCUE SDK) und Logitech (LED SDK) landen neben der exe im Ordner x64\ -->
-  <!-- Eigene Version (publish): DLLs liegen daneben. Freunde-Version (eine Datei): nur eingebettet, beim Start ausgepackt. -->
-  <ItemGroup Condition="'$(PublishSingleFile)' != 'true'">
-    <None Include="native\x64\*.dll" Link="x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  <!-- Nur die Treiber-DLL von Logitech wird mitgeliefert (deren Lizenz erlaubt das als Teil der App, aber nicht einzeln im Projekt).
+       Sie liegt darum nicht im Git – Herkunft siehe README. Corsairs DLL lädt die App selbst bei Corsair (CorsairDriver.cs). -->
+  <!-- Eigene Version (publish): DLL liegt daneben. Freunde-Version (eine Datei): nur eingebettet, beim Start ausgepackt. -->
+  <PropertyGroup>
+    <LogitechDll>native\x64\LogitechLedEnginesWrapper.dll</LogitechDll>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishSingleFile)' != 'true' and Exists('$(LogitechDll)')">
+    <None Include="$(LogitechDll)" Link="x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <Target Name="CheckLogitechDll" BeforeTargets="BeforeBuild" Condition="!Exists('$(LogitechDll)')">
+    <Error Condition="'$(PublishSingleFile)' == 'true'" Text="$(LogitechDll) fehlt – siehe README, Abschnitt „Selbst bauen“." />
+    <Warning Condition="'$(PublishSingleFile)' != 'true'" Text="$(LogitechDll) fehlt – Logitech-Geräte über G Hub gehen in diesem Build nicht (siehe README)." />
+  </Target>
   <ItemGroup>
-    <EmbeddedResource Include="native\x64\*.dll" LogicalName="native/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LogitechDll)" Condition="Exists('$(LogitechDll)')" LogicalName="native/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Lizenzen.txt" LogicalName="Lizenzen.txt" />
   </ItemGroup>
 

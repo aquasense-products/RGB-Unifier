@@ -136,7 +136,13 @@ public partial class MainWindow : Window
         bool gk61Waiting = _engine.Gk61 != null && !_engine.Gk61On;
         if (gk61Waiting) BrandList.Children.Add(Gk61Line());
 
-        var missing = _engine.Statuses.Where(s => !s.Connected && !(gk61Waiting && s.Brand == "Skyloong")).ToList();
+        if (_engine.CorsairNeedsDriver) BrandList.Children.Add(ActionLine(Loc.T("Corsair gefunden – hier Treiber laden"),
+            Loc.T("Für Corsair-Geräte fehlt noch eine kleine Datei von Corsair.\nDie App lädt sie auf Knopfdruck."), LoadCorsairDriver));
+        if (_engine.LogitechNeedsRuntime) BrandList.Children.Add(ActionLine(Loc.T("Logitech: Windows-Baustein fehlt – hier klicken"),
+            Loc.T("Für Logitech-Geräte braucht Windows „Microsoft Visual C++ 2013“.\nDie Anleitung führt dich zum Download bei Microsoft."), () => OpenHelp("Logitech")));
+
+        var missing = _engine.Statuses.Where(s => !s.Connected && !(gk61Waiting && s.Brand == "Skyloong")
+            && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
         if (missing.Count > 0)
         {
             string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + Loc.T("\n\nKlicken: Anleitungen öffnen");
@@ -146,6 +152,23 @@ public partial class MainWindow : Window
             BrandList.Children.Add(line);
             BrandList.Children.Add(HelpLink());
         }
+    }
+
+    private FrameworkElement ActionLine(string text, string tip, Action click)
+    {
+        var line = StatusLine(text, false, tip);
+        line.Cursor = System.Windows.Input.Cursors.Hand;
+        line.MouseLeftButtonUp += (_, _) => click();
+        return line;
+    }
+
+    /// <summary>Treiber bei Corsair laden und neu starten, damit die Geräte gleich dabei sind.</summary>
+    private void LoadCorsairDriver()
+    {
+        if (new CorsairDriverWindow { Owner = this }.ShowDialog() != true) return;
+        _reallyExit = true;
+        Close();   // speichert und gibt das Licht an die Hersteller-Programme zurück
+        ((App)Application.Current).Restart(Environment.ProcessPath!, "");
     }
 
     /// <summary>Kleiner Link unter der Markenliste: „Wie verbinde ich meine Marke?“</summary>

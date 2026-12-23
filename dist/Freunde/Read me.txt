@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.11.0.2
+﻿RGB Unifier 1.11.0.3
 ====================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
@@ -28,7 +28,8 @@ Remove: Windows Settings > Apps > Installed apps > RGB Unifier > Uninstall.
 So that your devices are found
 ------------------------------
 Your brand's software must be installed and running:
-- Corsair:      iCUE (turn on "Enable SDK" in the iCUE settings)
+- Corsair:      iCUE (turn on "Enable SDK" in the iCUE settings;
+                the first time, click "Corsair found - get the driver here" on the left)
 - Logitech:     G Hub
 - Razer:        Razer Synapse
 - SteelSeries:  SteelSeries GG

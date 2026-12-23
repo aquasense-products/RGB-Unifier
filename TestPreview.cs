@@ -349,6 +349,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.ErrorCodeSteps(dir);
         }
+        // UPDATETEST_NUR=treiber: Corsair-Treiber wirklich bei Corsair laden, Ergebnis in treiber.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "treiber")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.DriverSteps(dir);
+        }
         int i = 0;
         // UPDATETEST_NUR="04,11": nur diese Bilder, der Rest läuft schnell durch
         var only = (Environment.GetEnvironmentVariable("UPDATETEST_NUR") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
