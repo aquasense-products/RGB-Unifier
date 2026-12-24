@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using HidSharp;
 using RGB.NET.Core;
 
 namespace RgbZentrale;
@@ -11,7 +10,7 @@ namespace RgbZentrale;
 /// </summary>
 public sealed class KeyFrameEncoder
 {
-    public const byte SetFour = 1, SetSame = 6;   // Funktionen: 4 Tasten einzeln / bis zu 13 Tasten in einer Farbe
+    public const byte SetFour = 1, SetSame = 6, Commit = 7;   // Funktionen: 4 Tasten einzeln / bis zu 13 Tasten in einer Farbe / Bild fertig
     public const int PerSame = 13;
     private const double Visible = 0.01;          // kleinere Unterschiede sieht niemand (Einheit: siehe Tone)
 
@@ -115,6 +114,43 @@ public sealed class KeyFrameEncoder
         }
     }
 
+    /// <summary>Diese Tasten beim nächsten Bild neu schicken: Die Tastatur hat das Paket nicht bestätigt.</summary>
+    public void Forget((byte Function, byte[] Data) packet)
+    {
+        var sent = packet.Function == SetSame ? packet.Data.Skip(3) : packet.Data.Where((_, i) => i % 4 == 0);
+        foreach (byte zone in sent.Where(z => z != 0))
+        {
+            int i = Array.IndexOf(_zones, zone);
+            if (i >= 0) _known[i] = false;
+        }
+    }
+
+    /// <summary>
+    /// Ein Bild Paket für Paket schicken und jedes Mal auf die Bestätigung warten. Dauert das länger als maxMs, kommt der Rest
+    /// mit dem nächsten Bild. Ergebnis: Anzahl der Pakete, und ob das Bild auf der Tastatur sichtbar geworden ist.
+    /// </summary>
+    public (int Packets, bool Shown) SendFrame(IAckLink link, (byte R, byte G, byte B)[] target, int budget, bool refresh, double maxMs = 25)
+    {
+        var clock = Stopwatch.StartNew();
+        int sent = 0;
+        while (sent < budget && (sent == 0 || clock.Elapsed.TotalMilliseconds < maxMs))
+        {
+            var next = Encode(target, 1);
+            if (next.Count == 0)
+            {
+                if (!refresh) break;
+                next.Add(Refresh(target));
+                refresh = false;
+            }
+            sent++;
+            if (!link.Send(next[0].Function, next[0].Data)) Forget(next[0]);
+        }
+        if (sent == 0) return (0, true);
+        for (int t = 0; t < 3; t++)
+            if (link.Send(Commit, new byte[16])) return (sent + t + 1, true);   // Bild fertig: jetzt anzeigen (nichts speichern)
+        return (sent + 3, false);
+    }
+
     /// <summary>Vier Tasten der Reihe nach auffrischen – falls G Hub zwischendurch etwas anderes angezeigt hat.</summary>
     public (byte Function, byte[] Data) Refresh((byte R, byte G, byte B)[] target)
     {
@@ -131,15 +167,16 @@ public sealed class KeyFrameEncoder
 }
 
 /// <summary>
-/// Logitech PRO X2 RAPID direkt per USB. G Hub schickt Pakete nur nacheinander und wartet jedes Mal auf die Antwort;
-/// bei bewegten Effekten kommen so nur etwa 11 Bilder pro Sekunde an (gemessen am 22.12.2026). Über mehrere Kanäle
-/// gleichzeitig und mit weniger Paketen je Bild läuft es flüssig. Es wird nichts in der Tastatur gespeichert.
+/// Logitech PRO X2 RAPID direkt per USB. Über G Hub kommen bei bewegten Effekten nur etwa 11 Bilder pro Sekunde an
+/// (gemessen am 22.12.2026), mit weniger Paketen je Bild läuft es flüssig. Wichtig: immer auf die Bestätigung warten.
+/// Mehrere Pakete auf einmal nimmt die Tastatur zwar an, bestätigt aber nicht einmal die Hälfte (gemessen am 24.12.2026).
+/// Es wird nichts in der Tastatur gespeichert.
 /// </summary>
-public sealed class LogitechDirect : IDisposable
+public sealed class LogitechDirect : IDisposable, IAckLink
 {
-    private const int VendorId = 0x046D, ProductId = 0xC364;
-    private const byte SoftwareId = 0x0B;      // Kennung unserer Pakete; G Hub benutzt eine andere
-    private const int Channels = 8, PacketsPerFrame = 7;
+    private const int ProductId = 0xC364;
+    private const int PacketsPerFrame = 7;
+    private const int AckMs = 12;              // üblich sind rund 2 ms
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMilliseconds(100);
 
     private readonly KeyFrameEncoder _encoder;
@@ -147,20 +184,20 @@ public sealed class LogitechDirect : IDisposable
     private readonly object _lock = new();
     private readonly AutoResetEvent _hasFrame = new(false);
     private (byte R, byte G, byte B)[] _next;
-    private List<HidStream> _streams;
+    private HidppLink _link;
     private byte _feature;
     private readonly Thread _thread;
     private volatile bool _stop;
-    private long _frames, _packets;
+    private long _frames, _packets, _lost, _notShown;
     private readonly Stopwatch _since = Stopwatch.StartNew();
 
     /// <summary>Für den Fehlerbericht.</summary>
-    public string Info => $"direkt per USB, {_frames / Math.Max(1, _since.Elapsed.TotalSeconds):0.0} Bilder/s, {_packets / Math.Max(1, _since.Elapsed.TotalSeconds):0} Pakete/s";
+    public string Info => $"direkt per USB, {_frames / Math.Max(1, _since.Elapsed.TotalSeconds):0.0} Bilder/s, {_packets / Math.Max(1, _since.Elapsed.TotalSeconds):0} Pakete/s, ohne Bestätigung: {100.0 * _lost / Math.Max(1, _packets):0.0} %, nicht angezeigte Bilder: {_notShown}";
     public long Frames => _frames;
 
-    private LogitechDirect(List<HidStream> streams, byte feature, byte[] zones, int[] leds)
+    private LogitechDirect(HidppLink link, byte feature, byte[] zones, int[] leds)
     {
-        _streams = streams;
+        _link = link;
         _feature = feature;
         _leds = leds;
         _encoder = new KeyFrameEncoder(zones);
@@ -176,49 +213,28 @@ public sealed class LogitechDirect : IDisposable
         {
             var keys = Enumerable.Range(0, ids.Count).Select(i => (Led: i, Zone: Zone(ids[i]))).Where(k => k.Zone != 0).ToArray();
             if (keys.Length == 0 || Connect() is not { } link) return null;
-            return new LogitechDirect(link.Streams, link.Feature, keys.Select(k => k.Zone).ToArray(), keys.Select(k => k.Led).ToArray());
+            return new LogitechDirect(link.Link, link.Feature, keys.Select(k => k.Zone).ToArray(), keys.Select(k => k.Led).ToArray());
         }
         catch (Exception ex) { DiagLog.Add("Logitech direkt", ex); return null; }
     }
 
-    private static (List<HidStream> Streams, byte Feature)? Connect()
+    private static (HidppLink Link, byte Feature)? Connect()
     {
-        var device = DeviceList.Local.GetHidDevices(VendorId, ProductId).FirstOrDefault(d => d.GetMaxOutputReportLength() == 20);
-        if (device == null) return null;
-        var streams = new List<HidStream>();
-        for (int i = 0; i < Channels; i++)
-        {
-            if (!device.TryOpen(out HidStream s)) break;
-            s.ReadTimeout = 300;
-            s.WriteTimeout = 500;
-            streams.Add(s);
-        }
-        byte feature = streams.Count > 0 ? FindFeature(streams[0]) : (byte)0;
-        if (feature != 0) return (streams, feature);
-        foreach (var s in streams) s.Dispose();
+        var link = HidppLink.TryOpen(ProductId, 0xFF);
+        if (link == null) return null;
+        byte feature = link.FindFeature(0x8081);   // Einzeltasten-Beleuchtung
+        if (feature != 0) return (link, feature);
+        link.Dispose();
         return null;
     }
 
-    /// <summary>Unter welcher Nummer die Tastatur ihre Einzeltasten-Beleuchtung (0x8081) führt.</summary>
-    private static byte FindFeature(HidStream s)
+    bool IAckLink.Send(byte function, byte[] data)
     {
-        s.Write(Packet(0, 0, new byte[] { 0x80, 0x81 }));
-        var clock = Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < 800)
-        {
-            byte[] r;
-            try { r = s.Read(); } catch (TimeoutException) { continue; }
-            if (r.Length >= 5 && r[2] == 0 && r[3] == SoftwareId) return r[4];
-        }
-        return 0;
-    }
-
-    private static byte[] Packet(byte feature, byte function, byte[] data)
-    {
-        var p = new byte[20];
-        p[0] = 0x11; p[1] = 0xFF; p[2] = feature; p[3] = (byte)(function << 4 | SoftwareId);
-        data.CopyTo(p, 4);
-        return p;
+        // Diese Stelle wiederholt die Tastatur in der Antwort: bei 4 Tasten die erste Taste, bei gleicher Farbe die erste nach der Farbe
+        int echoAt = function switch { KeyFrameEncoder.SetFour => 0, KeyFrameEncoder.SetSame => 3, _ => -1 };
+        if (_link.Ask(_feature, function, data, AckMs, echoAt) != null) return true;
+        _lost++;
+        return false;
     }
 
     /// <summary>Neues Bild übergeben. Kommt schneller eins nach, als die Tastatur mitkommt, zählt nur das neueste.</summary>
@@ -238,17 +254,12 @@ public sealed class LogitechDirect : IDisposable
             lock (_lock) _next.CopyTo(frame, 0);
             try
             {
-                var packets = _encoder.Encode(frame, PacketsPerFrame);
-                if (packets.Count < PacketsPerFrame && lastRefresh.Elapsed >= RefreshEvery)
-                {
-                    packets.Add(_encoder.Refresh(frame));
-                    lastRefresh.Restart();
-                }
-                if (packets.Count == 0) continue;
-                Send(packets);
-                _streams[0].Write(Packet(_feature, 7, Array.Empty<byte>()));   // Bild fertig: jetzt anzeigen (nichts speichern)
-                _frames++;
-                _packets += packets.Count + 1;
+                bool refresh = lastRefresh.Elapsed >= RefreshEvery;
+                if (refresh) lastRefresh.Restart();
+                var (packets, shown) = _encoder.SendFrame(this, frame, PacketsPerFrame, refresh);
+                _packets += packets;
+                if (packets == 0) continue;
+                if (shown) _frames++; else _notShown++;
             }
             catch (Exception ex)
             {
@@ -259,28 +270,17 @@ public sealed class LogitechDirect : IDisposable
         }
     }
 
-    private void Send(List<(byte Function, byte[] Data)> packets)
-    {
-        int next = -1;
-        var jobs = _streams.Take(packets.Count).Select(s => Task.Factory.StartNew(() =>
-        {
-            int i;
-            while ((i = Interlocked.Increment(ref next)) < packets.Count) s.Write(Packet(_feature, packets[i].Function, packets[i].Data));
-        }, CancellationToken.None, TaskCreationOptions.None, TaskScheduler.Default)).ToArray();
-        Task.WaitAll(jobs);
-    }
-
     /// <summary>Tastatur abgesteckt oder PC im Energiesparen: alle zwei Sekunden neu versuchen.</summary>
     private void Reopen()
     {
-        foreach (var s in _streams) try { s.Dispose(); } catch { }
+        _link.Dispose();
         while (!_stop)
         {
             try
             {
                 if (Connect() is { } link)
                 {
-                    (_streams, _feature) = link;
+                    (_link, _feature) = link;
                     _encoder.Forget();
                     return;
                 }
@@ -295,7 +295,7 @@ public sealed class LogitechDirect : IDisposable
         _stop = true;
         _hasFrame.Set();
         _thread.Join(1500);
-        foreach (var s in _streams) try { s.Dispose(); } catch { }
+        _link.Dispose();
     }
 
     /// <summary>Tastennummer der Tastatur (USB-Tastencode minus 3, Umschalttasten ab 104). 0 = gibt es nicht. Geprüft an dem, was G Hub sendet.</summary>

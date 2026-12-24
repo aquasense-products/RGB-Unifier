@@ -99,7 +99,7 @@ public static class DiagnosticReport
         {
             L($"  • {d.Name}  ({d.Manufacturer}, Typ {d.TypeName}{(d.IsKeyboard ? ", Tastatur" : "")}{(d.IsHeadset ? ", Headset" : "")})");
             L($"      an: {d.Enabled}   LEDs: {d.LedCount}   flach: {d.IsFlat}   Positionen: {d.PositionSource}");
-            if (d is RgbNetDevice { DirectInfo: { } directInfo }) L($"      {directInfo}");
+            if (d.DirectInfo is { } directInfo) L($"      {directInfo}");
             if (d.LedCount > 0)
                 L($"      X {d.LedX.Min():0.00}–{d.LedX.Max():0.00}, Y {d.LedY.Min():0.00}–{d.LedY.Max():0.00}");
             if (d.LedIds.Length > 0)

@@ -34,6 +34,9 @@ public abstract class DeviceEntry
     /// <summary>Flach = kaum Höhe (Leiste, Headset, Mausrad …): Effekte, die von oben nach unten laufen, wirken hier anders.</summary>
     public bool IsFlat => LedY.Length == 0 || LedY.Max() - LedY.Min() < 0.2;
 
+    /// <summary>Für den Fehlerbericht: wie gut die direkte Verbindung läuft.</summary>
+    public virtual string? DirectInfo => null;
+
     public abstract void SetColor(int led, byte r, byte g, byte b);
 
     /// <summary>Nach einem Bild aufrufen: schickt die Farben an Geräte, die nicht über RGB.NET laufen.</summary>
@@ -78,7 +81,7 @@ public sealed class RgbNetDevice : DeviceEntry
     private Dictionary<LedId, int> _keys = new();
     private LogitechDirect? _direct;                                  // nur PRO X2 RAPID: an G Hub vorbei, sonst ruckelt es
     private (byte R, byte G, byte B)[] _colors = Array.Empty<(byte, byte, byte)>();
-    public string? DirectInfo => _direct?.Info;
+    public override string? DirectInfo => _direct?.Info;
 
     public static RgbNetDevice Create(IRGBDevice device, string id)
     {

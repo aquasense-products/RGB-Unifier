@@ -294,7 +294,41 @@ public sealed class LightingEngine : IDisposable
         // ASUS: eigene Anbindung an Armoury Crate (Aura SDK) – Mainboard, ARGB-Lüfter, RAM, Grafikkarte.
         // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
         LoadAsus();
+        LoadG502(_cts.Token);
     }
+
+    private LogitechG502? _g502;
+
+    /// <summary>
+    /// G502 X PLUS im Hintergrund suchen. Eine schlafende Funkmaus antwortet nicht, darum immer wieder,
+    /// solange ein passender Empfänger steckt; sie kommt dazu, sobald sie bewegt wird.
+    /// </summary>
+    private void LoadG502(CancellationToken token) => Task.Run(async () =>
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var mouse = LogitechG502.MaybePresent() ? LogitechG502.TryOpen() : null;
+                if (mouse != null)
+                {
+                    lock (_orderLock)
+                    {
+                        if (token.IsCancellationRequested) { mouse.Dispose(); return; }   // App wird gerade beendet
+                        _g502 = mouse;
+                        _devices = _devices.Append(mouse).ToList();
+                    }
+                    int count = Devices.Count(d => d.Manufacturer == "Logitech");
+                    SetStatus(new BrandStatus("Logitech", true, Loc.F($"verbunden ({count} {(count == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))})")));
+                    DevicesReplaced?.Invoke();
+                    return;
+                }
+                await Task.Delay(5000, token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { DiagLog.Add("Logitech Maus", ex); }
+    });
 
     /// <summary>iCUE läuft, aber die Treiber-Datei muss noch bei Corsair geladen werden.</summary>
     public bool CorsairNeedsDriver { get; internal set; }
@@ -817,6 +851,7 @@ public sealed class LightingEngine : IDisposable
         _cpu?.Dispose();
         _load?.Dispose();
 
+        lock (_orderLock) _g502?.Dispose();
         foreach (var d in Devices.OfType<RgbNetDevice>()) d.Close();   // vor G Hub, damit dessen Licht danach stehen bleibt
         // Reihenfolge wichtig: erst die Fläche, dann die Anbieter – so übernehmen die Hersteller-Programme wieder
         try { _surface?.Dispose(); } catch { }
