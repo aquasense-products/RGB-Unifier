@@ -417,7 +417,7 @@
                             <!-- ===== Anzeigen ===== -->
                             <StackPanel x:Name="PageDisplay" Visibility="Collapsed">
                                 <TextBlock Text="Anzeigen" Style="{StaticResource PageTitle}"/>
-                                <TextBlock Style="{StaticResource PageIntro}" Text="Diese Anzeigen leuchten über jedem Effekt und jedem Profil."/>
+                                <TextBlock Style="{StaticResource PageIntro}" Text="Leuchten über jedem Effekt und jedem Profil. Der Akkustand erscheint unten rechts neben der Uhr."/>
                                 <Border Style="{StaticResource Group}">
                                     <StackPanel>
                                         <CheckBox x:Name="MicCheck" Content="Mikrofon stumm → rot" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
@@ -445,6 +445,13 @@
                                             <Button DockPanel.Dock="Right" Style="{StaticResource KnopfKlein}" Content="+" Margin="6,0,0,0" Click="NotifyAdd_Click"/>
                                             <TextBox x:Name="NotifyAppBox" Tag="App-Name, z. B. Outlook" Width="260"/>
                                         </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="BatteryMouseCheck" Content="Akkustand der Maus unten rechts" Margin="0,0,0,10" Checked="Battery_Changed" Unchecked="Battery_Changed"/>
+                                        <CheckBox x:Name="BatteryHeadsetCheck" Content="Akkustand des Headsets unten rechts" Checked="Battery_Changed" Unchecked="Battery_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Das Symbol füllt sich je nach Akku, Prozent beim Draufzeigen. Für kabellose Geräte von Logitech (G Hub) und Corsair (iCUE). Versteckt Windows es hinter dem kleinen Pfeil, zieh es einmal heraus."/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

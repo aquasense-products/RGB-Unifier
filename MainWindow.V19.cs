@@ -197,6 +197,7 @@ public partial class MainWindow
             BuildThemes();
             (_settings.DeviceIcons ? PreviewIcons : PreviewClassic).IsChecked = true;
             OsdCheck.IsChecked = _settings.Osd;
+            BatteryToUi();
             BuildHotkeyRows();
             ScheduleToUi();
             _scheduleDone = DueRule(ValidRules(), DateTime.Now)?.Key;   // Zurückgehen soll nicht gleich ein Profil umschalten

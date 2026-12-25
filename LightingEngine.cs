@@ -567,7 +567,7 @@ public sealed class LightingEngine : IDisposable
             SessionLog.Write($"Verbinde iCUE neu (vorher: {provider.SessionState}, Versuch {_reconnectTries + 1})");
             // Nur neu initialisieren liefert 0 Geräte – die Verbindung muss ganz zu und neu auf
             foreach (var dev in provider.Devices.ToList()) _surface.Detach(dev);
-            provider.Dispose();
+            lock (CorsairBattery.Gate) provider.Dispose();
             _providers.Remove(provider);
             provider = CorsairDeviceProvider.Instance;   // nach Dispose eine neue Instanz
             _surface.Load(provider);
@@ -857,7 +857,7 @@ public sealed class LightingEngine : IDisposable
         try { _surface?.Dispose(); } catch { }
         foreach (var p in _providers)
         {
-            try { p.Dispose(); } catch { }
+            try { lock (CorsairBattery.Gate) p.Dispose(); } catch { }
         }
         try { _roccat?.Dispose(); } catch { }
         try { _gk61?.Dispose(); } catch { }   // zurück in den normalen Modus

@@ -77,6 +77,7 @@ public partial class MainWindow : Window
         InitProfilesUi();
         InitV17();
         InitV19();
+        InitBattery();
         PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
         _loading = false;
 
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
 #endif
             _engine.Gk61On = _settings.Gk61On;
             await Task.Run(_engine.Start);
+            _battery?.Refresh();   // erst jetzt steht die Verbindung zu iCUE
             ApplyDeviceSettings();
             ShowStatuses(connecting: false);
             RefreshDevices();
@@ -346,6 +348,7 @@ public partial class MainWindow : Window
         StopRendering();
         DisposeExtras();
         _discord?.Dispose();
+        _battery?.Dispose();
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         _keyHook?.Dispose();
         if (_replaceWith != null) _replaceWith.Save(); else SaveSettings();

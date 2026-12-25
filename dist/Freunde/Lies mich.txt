@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.11.0.4
+﻿RGB Unifier 1.11.0.5
 ====================
 (English: see "Read me.txt")
 

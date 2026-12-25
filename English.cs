@@ -71,7 +71,7 @@ public static partial class Loc
         ["Wo starten die Wellen?"] = "Where do the waves start?",
         ["Von hier aus breiten sie sich über alle Geräte aus. Der blaue Punkt in der Vorschau oben zeigt die Stelle."] = "From here they spread across all devices. The blue dot in the preview above shows the spot.",
         ["Punkt selbst wählen"] = "Pick a spot",
-        ["Diese Anzeigen leuchten über jedem Effekt und jedem Profil."] = "These indicators light up over every effect and every profile.",
+        ["Leuchten über jedem Effekt und jedem Profil. Der Akkustand erscheint unten rechts neben der Uhr."] = "Light up over every effect and every profile. The battery level appears at the bottom right next to the clock.",
         ["Mikrofon stumm → rot"] = "Microphone muted → red",
         ["Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist."] = "Esc and headset light up red when you are muted in Discord, in Windows or on the headset.",
         ["Shortcut-Helfer"] = "Shortcut helper",
@@ -720,5 +720,14 @@ public static partial class Loc
         // Seit 1.11.0.1
         ["Weihnachten"] = "Christmas",
         ["Warmweiße Lichterkette: jede Taste glimmt für sich, ab und zu sinkt eine Schneeflocke vorbei."] = "Warm white fairy lights: every key glows on its own, now and then a snowflake drifts past.",
+
+        // Seit 1.11.0.5
+        ["Maus: nicht verbunden"] = "Mouse: not connected",
+        ["Headset: nicht verbunden"] = "Headset: not connected",
+        ["{0}: {1} %, lädt"] = "{0}: {1}%, charging",
+        ["{0}: {1} %"] = "{0}: {1}%",
+        ["Akkustand der Maus unten rechts"] = "Mouse battery at the bottom right",
+        ["Akkustand des Headsets unten rechts"] = "Headset battery at the bottom right",
+        ["Das Symbol füllt sich je nach Akku, Prozent beim Draufzeigen. Für kabellose Geräte von Logitech (G Hub) und Corsair (iCUE). Versteckt Windows es hinter dem kleinen Pfeil, zieh es einmal heraus."] = "The icon fills up with the battery level; hover for the percentage. For wireless devices from Logitech (G Hub) and Corsair (iCUE). If Windows hides it behind the little arrow, drag it out once.",
     };
 }

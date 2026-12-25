@@ -92,6 +92,11 @@ public sealed class Settings
     /// <summary>Tastatur liegt auf einem Mauspad: Tastatur-Id → Pad-Id (oder <see cref="DeviceLayout.PlainPad"/> für ein Pad ohne Licht).</summary>
     public Dictionary<string, string> PadLinks { get; set; } = new();
 
+    // Seit 1.11.0.5
+    /// <summary>Akkustand als Symbol im Infobereich.</summary>
+    public bool BatteryMouse { get; set; }
+    public bool BatteryHeadset { get; set; }
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt

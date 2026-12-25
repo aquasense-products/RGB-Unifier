@@ -174,6 +174,8 @@ public partial class MainWindow
             ("07-allgemein", () => { w._settings.DeviceIcons = true; w.RebuildPreview(); Page(w.TabGeneral); }),
             ("08-aussehen", () => Page(w.TabLook)),
             ("09-discord", () => Page(w.TabDiscord)),
+            ("09b-anzeigen", () => Page(w.TabDisplay)),
+            ("09c-anzeigen-unten", () => w.SettingsScroll.ScrollToEnd()),
             ("10-programme-leer", () => Page(w.TabApps)),
             ("11-programme", () => { w.AddProfile("cs2"); w.AddProfile("Spotify"); w._editedProfile!.Mode = LightMode.Radar; w.BuildProfileEditor(); }),
             ("11b-programme-unten", () => w.SettingsScroll.ScrollToEnd()),
