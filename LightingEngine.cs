@@ -8,7 +8,6 @@ using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Novation;
 using RGB.NET.Devices.OpenRGB;
 using RGB.NET.Devices.Razer;
-using RGB.NET.Devices.SteelSeries;
 using RGB.NET.Devices.Wooting;
 
 namespace RgbZentrale;
@@ -20,7 +19,7 @@ public sealed record BrandStatus(string Brand, bool Connected, string Text);
 /// Verbindet sich mit allen Marken (über deren Hersteller-Software, OpenRGB oder direkt per USB)
 /// und berechnet ca. 30-mal pro Sekunde die Farbe jeder einzelnen LED.
 /// </summary>
-public sealed class LightingEngine : IDisposable
+public sealed partial class LightingEngine : IDisposable
 {
     private RGBSurface? _surface;
     private readonly List<IRGBDeviceProvider> _providers = new();
@@ -239,7 +238,7 @@ public sealed class LightingEngine : IDisposable
         }
         else SetStatus(new BrandStatus("Corsair", false, Loc.T("iCUE läuft nicht – für Corsair-Geräte iCUE starten (SDK aktivieren)")));
         LogitechModels.AddMissing();
-        Load("Logitech", "G Hub", () => LogitechDeviceProvider.Instance);
+        LoadLogitech();
         if (NativeFiles.MissingRuntimes.Contains("msvcr120.dll") && Process.GetProcessesByName("lghub").Length > 0
             && Statuses.Any(s => s.Brand == "Logitech" && !s.Connected))
         {
@@ -247,7 +246,7 @@ public sealed class LightingEngine : IDisposable
             SetStatus(new BrandStatus("Logitech", false, Loc.T("„Microsoft Visual C++ 2013“ fehlt in Windows – kostenlos bei Microsoft laden")));
         }
         Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
-        Load("SteelSeries", "SteelSeries GG", () => SteelSeriesDeviceProvider.Instance);
+        LoadSteelSeries();
         Load("MSI", "MSI Center", () => MsiDeviceProvider.Instance, File.Exists(Path.Combine(x64, "MysticLight_SDK.dll")));
         Load("Wooting", "Wootility", () => WootingDeviceProvider.Instance, File.Exists(Path.Combine(x64, "wooting-rgb-sdk64.dll")));
         Load("Cooler Master", "MasterPlus", () => CoolerMasterDeviceProvider.Instance, File.Exists(Path.Combine(x64, "CMSDK.dll")));
@@ -263,6 +262,7 @@ public sealed class LightingEngine : IDisposable
             list.Add(RgbNetDevice.Create(device, $"{baseId}|{seen[baseId]}"));
         }
         foreach (IRGBDevice device in _surface.Devices) AddRgbNet(device);
+        if (_withoutGHub != null) list.AddRange(_withoutGHub);
 
         // Roccat: direkt per USB, ohne Hersteller-Software
         _roccat = RoccatKoneAimo.TryOpen(out string roccatStatus);
@@ -295,6 +295,7 @@ public sealed class LightingEngine : IDisposable
         // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
         LoadAsus();
         LoadG502(_cts.Token);
+        WatchWaiting(_cts.Token);
     }
 
     private LogitechG502? _g502;
@@ -318,8 +319,7 @@ public sealed class LightingEngine : IDisposable
                         _g502 = mouse;
                         _devices = _devices.Append(mouse).ToList();
                     }
-                    int count = Devices.Count(d => d.Manufacturer == "Logitech");
-                    SetStatus(new BrandStatus("Logitech", true, Loc.F($"verbunden ({count} {(count == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))})")));
+                    SetLogitechStatus(Devices.Count(d => d.Manufacturer == VendorLink.Logitech));
                     DevicesReplaced?.Invoke();
                     return;
                 }
@@ -372,6 +372,7 @@ public sealed class LightingEngine : IDisposable
             provider.Exception += (_, e) => { error ??= e.Exception; DiagLog.Add(brand, e.Exception); };
             _surface!.Load(provider);
             int count = provider.Devices.Count();
+            if (count > 0 && brand == VendorLink.Logitech && VendorLink.IsLogitechInitError(error)) { WaitForLogitech(provider); return; }
             if (count > 0)
             {
                 _providers.Add(provider);
@@ -408,7 +409,9 @@ public sealed class LightingEngine : IDisposable
     {
         if (Type.GetTypeFromProgID("aura.sdk.1") == null)
         {
-            SetStatus(new BrandStatus("ASUS", false, Loc.T("nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?")));
+            SetStatus(new BrandStatus("ASUS", false, AsusAuraDevice.ArmouryCrateRuns()
+                ? Loc.T("Armoury Crate läuft, aber sein Aura-Dienst fehlt – im Update-Center von Armoury Crate „AURA Lighting Service“ installieren, dann PC neu starten")
+                : Loc.T("nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?")));
             return;
         }
         SetStatus(new BrandStatus("ASUS", false, Loc.T("verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)")));
@@ -457,15 +460,21 @@ public sealed class LightingEngine : IDisposable
             _providers.Add(provider);
 
             // Geräte, die schon über eine Hersteller-Software oder direkt laufen, nicht doppelt steuern
-            var covered = Statuses.Where(s => s.Connected).Select(s => s.Brand.ToLowerInvariant()).ToList();
+            // (auch nicht, wenn das Programm schon läuft und nur noch nicht antwortet)
+            var direct = _withoutGHub ?? new List<DeviceEntry>();
+            var covered = Statuses.Where(s => _waiting.ContainsKey(s.Brand) ? VendorLink.ProgramRuns(s.Brand) : s.Connected)
+                .Select(s => s.Brand.ToLowerInvariant()).ToList();
             int added = 0;
             foreach (var device in provider.Devices.ToList())
             {
                 string vendor = (device.DeviceInfo.Manufacturer + " " + device.DeviceInfo.Model).ToLowerInvariant();
-                if (covered.Any(b => vendor.Contains(b))) continue;
+                if (covered.Any(b => vendor.Contains(b)) || direct.Any(d => vendor.Contains(d.Name.ToLowerInvariant()))) continue;
                 _surface!.Attach(device);
                 add(device);
                 added++;
+                // OpenRGB steuert die Marke jetzt – später nicht noch einmal über das Hersteller-Programm verbinden
+                foreach (string brand in _waiting.Keys.Where(b => vendor.Contains(b.ToLowerInvariant())))
+                    if (_waiting.TryRemove(brand, out _)) SetStatus(new BrandStatus(brand, true, Loc.T("verbunden über OpenRGB")));
             }
             SetStatus(added > 0
                 ? new BrandStatus("OpenRGB", true, Loc.F($"verbunden ({added} {(added == 1 ? Loc.T("Gerät") : Loc.T("Geräte"))})"))
@@ -574,14 +583,7 @@ public sealed class LightingEngine : IDisposable
             _providers.Add(provider);
 
             // neue Geräte-Einträge mit denselben Namen (Ids) – Ein/Aus und Anordnung bleiben so erhalten
-            var fresh = new List<DeviceEntry>();
-            var seen = new Dictionary<string, int>();
-            foreach (var dev in provider.Devices)
-            {
-                string baseId = $"{dev.DeviceInfo.Manufacturer}|{dev.DeviceInfo.Model}";
-                seen[baseId] = seen.GetValueOrDefault(baseId) + 1;
-                fresh.Add(RgbNetDevice.Create(dev, $"{baseId}|{seen[baseId]}"));
-            }
+            var fresh = CreateEntries(provider.Devices);
             if (fresh.Count == 0)
             {
                 // iCUE war noch nicht so weit – gleich nochmal (höchstens 8-mal)
@@ -589,18 +591,7 @@ public sealed class LightingEngine : IDisposable
                 if (++_reconnectTries < 8) _reconnectAt = RealTime + 3;
                 return;
             }
-            lock (_orderLock)
-            {
-                var byId = fresh.ToDictionary(d => d.Id);
-                var list = new List<DeviceEntry>();
-                foreach (var old in _devices)
-                {
-                    if (byId.Remove(old.Id, out var replacement)) { replacement.Enabled = old.Enabled; list.Add(replacement); }
-                    else list.Add(old);
-                }
-                list.AddRange(byId.Values);
-                _devices = list;
-            }
+            ReplaceDevices(fresh);
             SessionLog.Write($"iCUE neu verbunden: {provider.SessionState}, {fresh.Count} Geräte");
             DevicesReplaced?.Invoke();
         }
@@ -642,6 +633,7 @@ public sealed class LightingEngine : IDisposable
                 _reconnectAt = 0;
                 ReconnectCorsair();
             }
+            ConnectReady();
             UpdateSources();
             UpdateHighlight();
             UpdateClicks();

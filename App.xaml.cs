@@ -36,6 +36,7 @@ public partial class App : Application
         if (e.Args.Length >= 3 && e.Args[0] == "--tastatur-png") { RgbZentrale.MainWindow.RenderKeyboard(e.Args[1], Enum.Parse<LightMode>(e.Args[2])); Shutdown(); return; }
         if (e.Args.Length >= 2 && e.Args[0] == "--update-test") { Task.Run(() => RgbZentrale.MainWindow.UpdateTest(e.Args[1], e.Args.Length > 2)).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--waerme-test") { HeatTest.Run(e.Args[1]); Shutdown(); return; }
+        if (e.Args.Length == 2 && e.Args[0] == "--verbindung-test") { ConnectionTest.Run(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--pegel-test") { AudioLevelTest.Run(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--ton-test") { Task.Run(() => RgbZentrale.MainWindow.AudioTest(e.Args[1])).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--akku-test") { BatteryTest.Run(e.Args[1], Shutdown); return; }
