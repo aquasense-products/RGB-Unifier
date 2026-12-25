@@ -143,7 +143,12 @@ public partial class MainWindow : Window
         if (_engine.LogitechNeedsRuntime) BrandList.Children.Add(ActionLine(Loc.T("Logitech: Windows-Baustein fehlt – hier klicken"),
             Loc.T("Für Logitech-Geräte braucht Windows „Microsoft Visual C++ 2013“.\nDie Anleitung führt dich zum Download bei Microsoft."), () => OpenHelp("Logitech")));
 
-        var missing = _engine.Statuses.Where(s => !s.Connected && !(gk61Waiting && s.Brand == "Skyloong")
+        var waiting = _engine.Waiting.Where(w => !(_engine.LogitechNeedsRuntime && w.Brand == VendorLink.Logitech)).ToList();
+        foreach (var (brand, app) in waiting)
+            BrandList.Children.Add(ActionLine(Loc.F($"{brand}: {app} starten – hier klicken"),
+                string.Join("\n", _engine.Statuses.Where(s => s.Brand == brand).Select(s => s.Text)), () => OpenHelp(brand)));
+
+        var missing = _engine.Statuses.Where(s => !s.Connected && !waiting.Any(w => w.Brand == s.Brand) && !(gk61Waiting && s.Brand == "Skyloong")
             && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
         if (missing.Count > 0)
         {
