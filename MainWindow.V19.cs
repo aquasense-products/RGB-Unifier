@@ -24,6 +24,7 @@ public partial class MainWindow
         OsdCheck.IsChecked = _settings.Osd;
         BuildHotkeyRows();
         ScheduleToUi();
+        LoopToUi();
         PreviewKeyDown += V19KeyDown;
         PreviewMouseDown += (_, _) => StopCapture();
         Deactivated += (_, _) => StopCapture();
@@ -55,7 +56,7 @@ public partial class MainWindow
         if (!_settings.Favorites.Remove(key)) _settings.Favorites.Add(key);
         SaveSoon();
         // erst nach dem Klick neu aufbauen – der Stern sitzt auf einer der Kacheln
-        Dispatcher.BeginInvoke(() => { BuildEffectTiles(); RefreshLookEditors(); });
+        Dispatcher.BeginInvoke(() => { BuildEffectTiles(); RefreshLookEditors(); LoopToUi(); });
     }
 
     private string FavoriteText(string key) => IsFavorite(key) ? Loc.T("Aus Favoriten entfernen") : Loc.T("Zu Favoriten hinzufügen");
@@ -200,6 +201,7 @@ public partial class MainWindow
             BatteryToUi();
             BuildHotkeyRows();
             ScheduleToUi();
+            LoopToUi();
             _scheduleDone = DueRule(ValidRules(), DateTime.Now)?.Key;   // Zurückgehen soll nicht gleich ein Profil umschalten
             if (editId != null && _settings.CustomEffects.FirstOrDefault(c => c.Id == editId) is { } effect) OpenEditor(effect, backup, back);
         }

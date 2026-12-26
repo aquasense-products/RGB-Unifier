@@ -14,6 +14,7 @@ Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – sta
 - **Sprache:** Deutsch oder Englisch, umschaltbar unter „Einstellungen“ → „Allgemein“
 - **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
 - **Favoriten und Rückgängig:** Lieblings-Effekte per Stern nach vorne holen, Strg+Z nimmt die letzte Änderung zurück
+- **Favoriten abwechseln:** Lieblings-Effekte laufen der Reihe nach oder gemischt; **Farben aus einem Bild** für eigene Effekte
 - **Helligkeit pro Gerät**, zusätzlich zur allgemeinen
 - **Tastenkürzel** frei wählbar, mit kurzer Einblendung; **Profile nach Uhrzeit**
 - **Sichern und Teilen:** alle Einstellungen als Datei, eigene Effekte und Profile als Code für Freunde
@@ -70,6 +71,7 @@ A Windows app that controls the RGB lighting of all brands together, instead of 
 - **Keyboard on the mouse pad:** drag it onto the pad in the preview (or put it on a mouse pad without lights)
 - **Extras:** waves on Discord calls, microphone-muted indicator, shortcut helper, app profiles, idle mode, timer, night dimming
 - **Favorites and undo:** star your favorite effects, Ctrl+Z takes back the last change
+- **Rotate favorites:** play your favorite effects in turn or shuffled; take the **colors from an image** for your own effects
 - **Brightness per device**, custom **hotkeys** with a short on-screen message, **profiles by time of day**
 - **Christmas:** from December 1 to January 6 it snows in the preview, with a tree, presents to click and a snowman; plus the “Christmas” effect for all devices
 - **Back up and share:** all settings as a file, your own effects and profiles as a code for friends

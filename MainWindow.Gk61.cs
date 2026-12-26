@@ -38,6 +38,7 @@ public sealed class Gk61TestWindow : Window
     public Gk61TestWindow(LightingEngine engine)
     {
         Title = Loc.T("GK61 ausprobieren");
+        TitleBar.Dark(this);
         Width = 470;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;

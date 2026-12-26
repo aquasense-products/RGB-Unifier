@@ -137,6 +137,7 @@ public sealed class Gk61LightWindow : Window
         buttons.Children.Add(ApplyButton);
         panel.Children.Add(buttons);
         Content = new Border { Background = Background, Child = panel };
+        TitleBar.Dark(this);
         ShowOptions();
     }
 

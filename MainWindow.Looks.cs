@@ -494,7 +494,9 @@ public partial class MainWindow
                 }
                 colors.Children.Add(cell);
             }
-            if (effect.Colors.Count >= CustomEffect.MaxColors) return;
+            var image = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Aus Bild …"), Height = 38, Margin = new Thickness(0, 0, 0, 8), ToolTip = Tip(Loc.T("Farben aus einem Foto oder Hintergrundbild übernehmen. Ersetzt die Farben hier.")) };
+            image.Click += (_, _) => { if (ColorsFromImage(effect)) { BuildColors(); Changed(); } };
+            if (effect.Colors.Count >= CustomEffect.MaxColors) { colors.Children.Add(image); return; }
             var add = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("+ Farbe"), Height = 38, Margin = new Thickness(0, 0, 0, 8) };
             add.Click += (_, _) =>
             {
@@ -502,7 +504,9 @@ public partial class MainWindow
                 BuildColors();
                 Changed();
             };
+            add.Margin = new Thickness(0, 0, 8, 8);
             colors.Children.Add(add);
+            colors.Children.Add(image);
         }
         BuildColors();
         body.Children.Add(colors);

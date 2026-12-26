@@ -102,6 +102,7 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
 - Tastenkürzel: Strg+Alt+Pfeil hoch/runter = Helligkeit, links/rechts = Effekt, Strg+Alt+Enter = an/aus,
   Strg+Alt+P = nächstes Profil. Unter "Allgemein" frei änderbar.
 - Favoriten: Stern auf einer Effekt-Kachel. Ab zwei Favoriten wechseln die Kürzel nur zwischen diesen.
+- Favoriten abwechseln: unter "Automatik". Farben aus einem Foto: beim eigenen Effekt "Aus Bild …".
 - Rückgängig: Strg+Z oder der Pfeil oben rechts, Strg+Y stellt wieder her.
 - Eigener Effekt pro Gerät: Gerät in der Vorschau oder links anklicken, dann einen Effekt wählen. "Wie alle" nimmt ihn
   wieder weg, Esc hebt die Auswahl auf. Eigene Effekte gehören zum Profil.

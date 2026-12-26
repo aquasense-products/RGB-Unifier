@@ -54,6 +54,7 @@ public partial class MainWindow
             if (UiPreview) return;
 #endif
             ScheduleTick(DateTime.Now);
+            LoopTick(DateTime.Now);
         };
         _statusTimer.Start();
 

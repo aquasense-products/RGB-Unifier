@@ -66,6 +66,7 @@ public sealed class CorsairDriverWindow : Window
     public CorsairDriverWindow()
     {
         Title = Loc.T("Corsair-Treiber laden");
+        TitleBar.Dark(this);
         Width = 480;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;

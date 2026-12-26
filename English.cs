@@ -729,5 +729,18 @@ public static partial class Loc
         ["Akkustand der Maus unten rechts"] = "Mouse battery at the bottom right",
         ["Akkustand des Headsets unten rechts"] = "Headset battery at the bottom right",
         ["Das Symbol füllt sich je nach Akku, Prozent beim Draufzeigen. Für kabellose Geräte von Logitech (G Hub) und Corsair (iCUE). Versteckt Windows es hinter dem kleinen Pfeil, zieh es einmal heraus."] = "The icon fills up with the battery level; hover for the percentage. For wireless devices from Logitech (G Hub) and Corsair (iCUE). If Windows hides it behind the little arrow, drag it out once.",
+
+        // Seit 1.12
+        ["Favoriten abwechseln"] = "Rotate favorites",
+        ["Spielt deine Lieblings-Effekte der Reihe nach ab, jeden für die eingestellte Zeit."] = "Plays your favorite effects one after another, each for the time you set.",
+        ["alle"] = "every",
+        ["In zufälliger Reihenfolge"] = "In random order",
+        ["Dafür brauchst du mindestens zwei Favoriten: auf einer Effekt-Kachel den Stern anklicken."] = "You need at least two favorites for this: click the star on an effect tile.",
+        ["{0} Favoriten wechseln sich ab. Wählst du selbst einen Effekt, läuft er erst die volle Zeit."] = "{0} favorites take turns. If you pick an effect yourself, it runs for the full time first.",
+        ["Aus Bild …"] = "From image …",
+        ["Farben aus einem Foto oder Hintergrundbild übernehmen. Ersetzt die Farben hier."] = "Take the colors from a photo or wallpaper. Replaces the colors here.",
+        ["Farben aus einem Bild"] = "Colors from an image",
+        ["Bilder"] = "Images",
+        ["Das Bild ließ sich nicht lesen."] = "The image could not be read.",
     };
 }

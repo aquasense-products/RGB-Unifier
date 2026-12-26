@@ -280,6 +280,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.V19Steps(dir);
         }
+        // UPDATETEST_NUR=v112: Favoriten abwechseln und Farben aus einem Bild, Ergebnis in v112.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v112")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.V112Steps(dir);
+        }
         // UPDATETEST_NUR=schnee: Schnee im Vorschaufeld, am Anfang und nach einer, drei und zehn Minuten; Höhe in schnee.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "schnee")
         {

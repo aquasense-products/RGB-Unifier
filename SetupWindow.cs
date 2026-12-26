@@ -45,19 +45,8 @@ public sealed class SetupWindow : Window
         buttons.Children.Add(install);
         panel.Children.Add(buttons);
         Content = panel;
-
-        // dunkle Titelleiste wie im Hauptfenster
-        SourceInitialized += (_, _) =>
-        {
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            int on = 1, caption = 0x0014100E;
-            DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));
-            DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
-        };
+        TitleBar.Dark(this);
     }
-
-    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
     private static TextBlock Hint(string text) => new()
     {

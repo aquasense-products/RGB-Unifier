@@ -53,6 +53,7 @@ Good to know
 - Hotkeys: Ctrl+Alt+Up/Down = brightness, Left/Right = effect, Ctrl+Alt+Enter = on/off,
   Ctrl+Alt+P = next profile. Change them under "General".
 - Favorites: click the star on an effect tile. With two or more, the hotkeys only switch between those.
+- Rotate favorites: under "Automation". Colors from a photo: "From image …" in your own effect.
 - Undo: Ctrl+Z or the arrow at the top right, Ctrl+Y redoes.
 - Own effect per device: click a device in the preview or on the left, then pick an effect. "Same as all" removes it,
   Esc clears the selection. Own effects belong to the profile.

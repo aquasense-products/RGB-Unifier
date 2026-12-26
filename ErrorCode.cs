@@ -85,6 +85,7 @@ public abstract class TextWindow : Window
     protected TextWindow(string title, string hint, string text)
     {
         Title = title;
+        TitleBar.Dark(this);
         Width = 720; Height = 560; MinWidth = 420; MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;

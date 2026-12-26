@@ -97,6 +97,12 @@ public sealed class Settings
     public bool BatteryMouse { get; set; }
     public bool BatteryHeadset { get; set; }
 
+    // Seit 1.12
+    /// <summary>Favoriten wechseln sich nach dieser Zeit ab.</summary>
+    public bool FavoritesLoop { get; set; }
+    public int FavoritesLoopMinutes { get; set; } = 10;
+    public bool FavoritesLoopShuffle { get; set; }
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt

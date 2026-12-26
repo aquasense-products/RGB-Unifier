@@ -112,6 +112,7 @@ public sealed class IsyLightWindow : Window
         buttons.Children.Add(ApplyButton);
         panel.Children.Add(buttons);
         Content = new Border { Background = Background, Child = panel };
+        TitleBar.Dark(this);
         ShowOptions();
     }
 }

@@ -490,6 +490,21 @@
                                 </Border>
                                 <Border Style="{StaticResource Group}">
                                     <StackPanel>
+                                        <CheckBox x:Name="LoopCheck" Content="Favoriten abwechseln" Checked="Loop_Changed" Unchecked="Loop_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Spielt deine Lieblings-Effekte der Reihe nach ab, jeden für die eingestellte Zeit."/>
+                                        <StackPanel x:Name="LoopOptions" Margin="50,-6,0,14">
+                                            <DockPanel Margin="0,0,0,8" MaxWidth="420" HorizontalAlignment="Left" Width="420">
+                                                <TextBlock Text="alle" Width="70" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" FontSize="12"/>
+                                                <TextBlock x:Name="LoopMinutesValue" DockPanel.Dock="Right" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                                                <Slider x:Name="LoopSlider" Minimum="1" Maximum="60" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="LoopMinutes_Changed"/>
+                                            </DockPanel>
+                                            <CheckBox x:Name="LoopShuffleCheck" Content="In zufälliger Reihenfolge" FontSize="12" Margin="0,0,0,10" HorizontalAlignment="Left" Checked="Loop_Changed" Unchecked="Loop_Changed"/>
+                                            <TextBlock x:Name="LoopStatus" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Group}">
+                                    <StackPanel>
                                         <CheckBox x:Name="IdleCheckBox" Content="Ruhemodus" Checked="Idle_Changed" Unchecked="Idle_Changed"/>
                                         <TextBlock Style="{StaticResource Hint}" Text="Fasst du Maus und Tastatur eine Weile nicht an, geht das Licht aus oder wechselt zu einem anderen Effekt."/>
                                         <StackPanel x:Name="IdleOptions" Margin="50,-6,0,14">
