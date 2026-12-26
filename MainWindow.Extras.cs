@@ -125,7 +125,7 @@ public partial class MainWindow
     }
 
     // ======================================================================
-    // Hilfe: Testbild und Fehlerbericht
+    // Hilfe: Testbild, Fehlerbericht und Logitech neu verbinden
     // ======================================================================
 
     private void TestPattern_Click(object sender, RoutedEventArgs e)
@@ -143,6 +143,15 @@ public partial class MainWindow
         if (IsVisible) help.Owner = this;
         else help.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         help.Show();
+    }
+
+    private void LogitechAgain_Click(object sender, RoutedEventArgs e)
+    {
+        bool connected = _engine.LogitechConnected;
+        _engine.RequestLogitechReconnect("Knopf gedrückt");
+        HelpStatus.Text = connected
+            ? Loc.T("Logitech wird neu verbunden, das Licht kann kurz flackern. Bleibt es stehen: G Hub beenden und neu starten.")
+            : Loc.T("Gerade läuft kein Logitech-Gerät über G Hub. Bitte G Hub starten, die Geräte kommen dann von selbst dazu.");
     }
 
     private void Report_Click(object sender, RoutedEventArgs e)
@@ -298,7 +307,11 @@ public partial class MainWindow
             if (ev == 0x4) { _suspended = true; SessionLog.Write("Energiesparen"); }
             else if (ev is 0x7 or 0x12)
             {
-                if (_suspended) SessionLog.Write("aufgewacht");
+                if (_suspended)
+                {
+                    SessionLog.Write("aufgewacht");
+                    _engine.RequestLogitechReconnect("nach dem Energiesparen", 5);   // G Hub und Empfänger brauchen einen Moment
+                }
                 _suspended = false;
             }
             else if (ev == 0x8013 && lParam != IntPtr.Zero)            // Einstellung geändert: Bildschirm an/aus

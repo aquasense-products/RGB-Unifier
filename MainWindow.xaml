@@ -603,6 +603,7 @@
                                             <Button Style="{StaticResource KnopfKlein}" Content="Anleitungen (ASUS, OpenRGB …)" Margin="0,0,6,6" Click="Help_Click"/>
                                             <Button Style="{StaticResource KnopfKlein}" Content="Testbild (16 s)" Margin="0,0,6,6" Click="TestPattern_Click"/>
                                             <Button Style="{StaticResource KnopfKlein}" Content="Fehlerbericht erstellen" Margin="0,0,6,6" Click="Report_Click"/>
+                                            <Button Style="{StaticResource KnopfKlein}" Content="Logitech neu verbinden" Margin="0,0,6,6" Click="LogitechAgain_Click"/>
                                         </WrapPanel>
                                         <TextBlock x:Name="HelpStatus" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
                                                    Text="Testbild: erst rot, grün, blau, dann ein weißer Balken von links nach rechts und von oben nach unten – so siehst du, ob jede LED an der richtigen Stelle sitzt. Der Fehlerbericht landet als Textdatei auf dem Desktop (ohne persönliche Daten) und kann verschickt werden."/>

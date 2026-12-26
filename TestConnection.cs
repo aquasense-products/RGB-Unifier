@@ -31,6 +31,12 @@ public static class ConnectionTest
 
         Is("Logitech: abgelehnte Anmeldung erkannt", VendorLink.IsLogitechInitError(new Exception("Failed to initialize Logitech-SDK.")));
         Is("Logitech: andere Fehler nicht verwechselt", !VendorLink.IsLogitechInitError(null) && !VendorLink.IsLogitechInitError(new Exception("Logitech LoadLibrary failed with error code '126'")));
+        var check = new VendorLink.AnswerCheck();
+        Is("Logitech: nie eine Antwort = nicht neu verbinden", !Enumerable.Range(0, 5).Any(_ => check.Add(false)));
+        Is("Logitech: eine fehlende Antwort reicht nicht", !check.Add(true) && !check.Add(false) && !check.Add(true) && !check.Add(false));
+        Is("Logitech: zweite fehlende Antwort = verloren", check.Add(false) && check.Yes == 2 && check.No == 8);
+        Is("Logitech: kein G Hub da", VendorLink.LogitechProgramId() == "" || VendorLink.ProgramRuns(VendorLink.Logitech));
+
         Is("Wartezeiten 5, 10, 20, 40, 60, 60", Enumerable.Range(0, 6).Select(VendorLink.RetryDelay).SequenceEqual(new double[] { 5, 10, 20, 40, 60, 60 }));
 
         File.WriteAllLines(file, lines);

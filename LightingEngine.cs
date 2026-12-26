@@ -634,10 +634,14 @@ public sealed partial class LightingEngine : IDisposable
                 ReconnectCorsair();
             }
             ConnectReady();
-            UpdateSources();
-            UpdateHighlight();
-            UpdateClicks();
-            try { RenderFrame(); }
+            CheckLogitech(now);
+            try
+            {
+                UpdateSources();
+                UpdateHighlight();
+                UpdateClicks();
+                RenderFrame();
+            }
             catch (Exception ex) { DiagLog.Add("Zeichnen", ex); /* Gerät kurz weg (z. B. abgesteckt) – nächster Durchlauf versucht es wieder */ }
         }
     }
@@ -835,6 +839,7 @@ public sealed partial class LightingEngine : IDisposable
         {
             _cts?.Cancel();
             _loop?.Wait(1000);
+            _probe?.Wait(1000);   // sonst würde die Logitech-DLL mitten in der Frage entladen
         }
         catch { }
 

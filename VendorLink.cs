@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace RgbZentrale;
@@ -61,8 +62,57 @@ public static class VendorLink
         catch { return false; }
     }
 
+    /// <summary>
+    /// Zählt fehlende Antworten. Verloren ist die Verbindung nach zwei hintereinander – aber nur, wenn es vorher schon
+    /// einmal eine Antwort gab: Kann eine G-Hub-Version die Frage gar nicht beantworten, würde die App sonst endlos neu verbinden.
+    /// </summary>
+    public sealed class AnswerCheck
+    {
+        private int _missed;
+        public bool Answered { get; private set; }
+        public long Yes { get; private set; }
+        public long No { get; private set; }
+
+        /// <summary>true = Verbindung gilt als verloren.</summary>
+        public bool Add(bool answer)
+        {
+            if (answer) { Yes++; Answered = true; _missed = 0; return false; }
+            No++;
+            return Answered && ++_missed >= 2;
+        }
+    }
+
     /// <summary>Meldung von RGB.NET, wenn G Hub die Anmeldung ablehnt oder nicht läuft (die Geräte werden trotzdem aufgelistet).</summary>
     public static bool IsLogitechInitError(Exception? error) => error?.Message.Contains("Failed to initialize Logitech-SDK") == true;
+
+    /// <summary>Welche Kopie von G Hub gerade läuft (Prozess-Nummern), "" = keine. Ändert sich das, ist unsere Anmeldung verloren.</summary>
+    public static string LogitechProgramId()
+    {
+        foreach (string name in new[] { "lghub_agent", "LCore" })
+        {
+            var found = Process.GetProcessesByName(name);
+            string id = string.Join(",", found.Select(p => p.Id).Order());
+            foreach (var p in found) p.Dispose();
+            if (id != "") return id;
+        }
+        return "";
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string name);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.I1)]
+    private delegate bool SdkVersionFn(ref int major, ref int minor, ref int build);
+
+    /// <summary>
+    /// Fragt die Logitech-Schnittstelle nach ihrer Version: ändert nichts am Licht. RGB.NET wirft ihre Antworten auf die Farben weg.
+    /// „Ja“ heißt nicht sicher, dass die Farben auch auf der Tastatur ankommen. Nur aufrufen, solange die DLL geladen bleibt.
+    /// </summary>
+    public static bool LogitechAnswers()
+    {
+        IntPtr dll = GetModuleHandle("LogitechLedEnginesWrapper.dll");
+        if (dll == IntPtr.Zero || !NativeLibrary.TryGetExport(dll, "LogiLedGetSdkVersion", out var address)) return false;
+        int major = 0, minor = 0, build = 0;
+        return Marshal.GetDelegateForFunctionPointer<SdkVersionFn>(address)(ref major, ref minor, ref build);
+    }
 
     /// <summary>Wartezeit bis zum nächsten Versuch: 5, 10, 20, 40, dann immer 60 Sekunden.</summary>
     public static double RetryDelay(int failedTries) => failedTries >= 4 ? 60 : 5 * (1 << Math.Max(0, failedTries));
