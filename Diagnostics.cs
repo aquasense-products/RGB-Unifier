@@ -139,6 +139,13 @@ public static class DiagnosticReport
         L($"  Extras: Mikro {settings.MicIndicator}, Shortcut-Helfer {settings.ModifierHelp}, Auslastung {settings.LoadBar}, Blitz {settings.NotifyFlash}, Discord {settings.DiscordCalls}, 60% {settings.ShortcutKeys}");
         L();
 
+        if (engine.LogitechInfo is { } logitech)
+        {
+            L("LOGITECH");
+            L("  " + logitech);
+            L();
+        }
+
         L("LAUFENDE RGB-PROGRAMME (können sich gegenseitig stören)");
         var running = Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } })
             .Where(n => RgbPrograms.Any(r => n.Equals(r, StringComparison.OrdinalIgnoreCase)))

@@ -49,6 +49,12 @@ public sealed class AsusAuraDevice : DeviceEntry
             return (found, status, sdk);
         }).Task;
 
+    /// <summary>Läuft Armoury Crate selbst? (Die Beleuchtung braucht zusätzlich seinen Aura-Dienst.)</summary>
+    public static bool ArmouryCrateRuns() => Process.GetProcesses().Any(p =>
+    {
+        using (p) { try { return p.ProcessName.StartsWith("ArmouryCrate", StringComparison.OrdinalIgnoreCase); } catch { return false; } }
+    });
+
     private dynamic _device = null!;
     private dynamic[] _lights = Array.Empty<object>();
     private uint[] _colors = Array.Empty<uint>(), _sent = Array.Empty<uint>();
