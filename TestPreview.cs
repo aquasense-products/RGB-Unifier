@@ -333,6 +333,12 @@ public partial class MainWindow
                 ("schnee-einstellungen", () => w.ShowSettings(true)),
             };
         }
+        // UPDATETEST_NUR=ruhig mit UPDATETEST_RUHIG=1: Weihnachtsszene ohne Windows-Animationen, Ergebnis in ruhig.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "ruhig")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.CalmSteps(dir);
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {

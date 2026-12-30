@@ -22,7 +22,6 @@ public sealed partial class Snow : FrameworkElement
     private readonly List<Flake> _flakes = new();
     private double[] _pile = Array.Empty<double>();
     private double _time, _last = -1;
-    private bool _calm;
 
     public Snow()
     {
@@ -42,12 +41,11 @@ public sealed partial class Snow : FrameworkElement
     /// <summary>Höchste Stelle der Schneedecke.</summary>
     internal double Depth => _pile.Length == 0 ? 0 : _pile.Max();
 
-    /// <summary>Jedes Bild: weiterschneien. now = Sekunden der App-Uhr; calm = Windows zeigt keine Animationen, dann nur eine liegende Decke.</summary>
+    /// <summary>Jedes Bild: weiterschneien. now = Sekunden der App-Uhr; calm = Windows zeigt keine Animationen, dann liegt der Schnee nur; Geschenke und Feuerwerk gehen trotzdem.</summary>
     internal void Tick(double now, bool calm)
     {
         double dt = _last < 0 ? 0 : Math.Clamp(now - _last, 0, 0.1);   // nach einer Pause (Infobereich) nicht springen
         _last = now;
-        _calm = calm;
         var date = Season.Clock();
         var wanted = Season.IsChristmas(date) ? Visibility.Visible : Visibility.Collapsed;
         if (Visibility != wanted) Visibility = wanted;
@@ -56,9 +54,13 @@ public sealed partial class Snow : FrameworkElement
         Fit();
         if (calm)
         {
-            if (Depth > 0) return;
-            for (int i = 0; i < _pile.Length; i++) _pile[i] = Limit(i) * 0.7;
             _flakes.Clear();
+            // nur was man selbst anklickt und das Feuerwerk um Mitternacht bewegt sich, sonst bleibt das Bild stehen
+            bool party = PartyRunning;
+            if (Depth > 0 && !party) return;
+            if (Depth == 0) for (int i = 0; i < _pile.Length; i++) _pile[i] = Limit(i) * 0.7;
+            MeasurePixels();
+            if (party) MoveParty(dt);
         }
         else Advance(dt);
         InvalidateVisual();

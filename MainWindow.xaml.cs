@@ -44,7 +44,11 @@ public partial class MainWindow : Window
     private bool _hintShown;
 
     // Bewegung
-    private readonly bool _calm = !SystemParameters.ClientAreaAnimation;   // Windows: "Animationen anzeigen" aus
+    private readonly bool _calm = !SystemParameters.ClientAreaAnimation   // Windows: "Animationen anzeigen" aus
+#if UPDATETEST
+        || Environment.GetEnvironmentVariable("UPDATETEST_RUHIG") == "1"
+#endif
+        ;
     private Point? _mouse;
     private Point _spot;
     private double _spotOpacity;
