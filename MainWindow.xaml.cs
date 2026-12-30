@@ -103,6 +103,7 @@ public partial class MainWindow : Window
             if (_startedByAutostart) HideToTray();   // beim Windows-Start nur im Infobereich
             if (Environment.GetCommandLineArgs().Contains(SettingsFlag)) ShowSettings(true);   // nach dem Umstellen der Sprache
             ShowStatuses(connecting: true);
+            if (!_startedByAutostart) ShowNews();
 
 #if UPDATETEST
             if (UiPreview) return;   // Bilder der Oberfläche: kein Licht, keine Geräte
@@ -1111,6 +1112,7 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Activate();
         StartRendering();
+        ShowNews();
     }
 
     private void StartRendering()

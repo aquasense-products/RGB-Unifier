@@ -254,6 +254,7 @@ public partial class MainWindow
         // gehört zu diesem PC, nicht zur Sicherung: die GK61 darf nur nach dem Tipp-Test hier laufen
         loaded.Gk61On = _settings.Gk61On;
         loaded.SkipInstallOffer = _settings.SkipInstallOffer;
+        loaded.SeenVersion = _settings.SeenVersion;
         SaveSettings();
         Settings.KeepCopy();
         _replaceWith = loaded;

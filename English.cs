@@ -752,5 +752,14 @@ public static partial class Loc
         ["Farben aus einem Bild"] = "Colors from an image",
         ["Bilder"] = "Images",
         ["Das Bild ließ sich nicht lesen."] = "The image could not be read.",
+        ["Neu in RGB Unifier"] = "New in RGB Unifier",
+        ["Neu in Version {0}"] = "New in version {0}",
+        ["Alles klar"] = "Got it",
+        ["Deine Lieblings-Effekte laufen der Reihe nach, du bestimmst die Zeit. Zu finden unter „Einstellungen“ › „Automatik“."] = "Your favorite effects play one after another, you set the time. Find it under “Settings” › “Automation”.",
+        ["Beim eigenen Effekt auf „Aus Bild …“ klicken und ein Foto oder Hintergrundbild wählen."] = "In a custom effect, click “From image …” and pick a photo or wallpaper.",
+        ["Logitech und SteelSeries verbinden sich selbst"] = "Logitech and SteelSeries connect by themselves",
+        ["Startest du G Hub oder SteelSeries GG erst später, kommen die Geräte ohne Neustart dazu."] = "If you start G Hub or SteelSeries GG later, your devices are added without a restart.",
+        ["Dunkle Titelleiste"] = "Dark title bar",
+        ["Der Streifen ganz oben ist jetzt in allen Fenstern der App dunkel."] = "The strip at the very top is now dark in every window of the app.",
     };
 }

@@ -102,6 +102,8 @@ public sealed class Settings
     public bool FavoritesLoop { get; set; }
     public int FavoritesLoopMinutes { get; set; } = 10;
     public bool FavoritesLoopShuffle { get; set; }
+    /// <summary>Bis zu dieser Version hat der Nutzer die Neuigkeiten gesehen; leer = von 1.11 oder älter aktualisiert.</summary>
+    public string SeenVersion { get; set; } = "";
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
@@ -135,15 +137,18 @@ public sealed class Settings
                 File.Copy(OldFilePath, FilePath);
             }
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? Fresh();
         }
         catch
         {
             // Datei unlesbar: nicht einfach überschreiben, sondern danebenlegen
             try { File.Copy(FilePath, FilePath + ".defekt", overwrite: true); } catch { }
         }
-        return new Settings();
+        return Fresh();
     }
+
+    /// <summary>Allererster Start: da ist nichts „neu“, das Fenster mit den Neuigkeiten kommt erst nach einem Update.</summary>
+    private static Settings Fresh() => new() { SeenVersion = Installer.Version };
 
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 

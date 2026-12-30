@@ -345,6 +345,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.CalmSteps(dir);
         }
+        // UPDATETEST_NUR=neu mit UPDATETEST_NEU=1: Fenster „Neu in …“ nach einem Update, Ergebnis in neu.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "neu")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.NewsSteps(dir);
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {
