@@ -133,6 +133,15 @@ public static class DiagnosticReport
             L();
         }
 
+        var asusUsb = AsusUsb.DescribeUsb().Concat(engine.AsusDirectInfo()).ToList();
+        if (asusUsb.Count > 0)
+        {
+            L("ASUS AM USB");
+            foreach (var line in asusUsb) L("  " + line);
+            L($"  direkt ansteuern: angeboten {engine.AsusDirectOffered}, eingeschaltet {engine.AsusDirectOn}");
+            L();
+        }
+
         L("ZEICHNEN");
         L($"  {engine.Stats}");
         L($"  Effekt: {engine.EffectiveMode}{(engine.Idle != null ? " (Ruhemodus)" : engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");

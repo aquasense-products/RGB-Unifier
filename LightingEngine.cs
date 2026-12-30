@@ -417,6 +417,7 @@ public sealed partial class LightingEngine : IDisposable
             SetStatus(new BrandStatus("ASUS", false, AsusAuraDevice.ArmouryCrateRuns()
                 ? Loc.T("Armoury Crate läuft, aber sein Aura-Dienst fehlt – im Update-Center von Armoury Crate „AURA Lighting Service“ installieren, dann PC neu starten")
                 : Loc.T("nicht gefunden – Armoury Crate (mit Aura/LightingService) installiert?")));
+            CheckAsusDirect();
             return;
         }
         SetStatus(new BrandStatus("ASUS", false, Loc.T("verbinde mit Armoury Crate … (kann beim ersten Mal etwas dauern)")));
@@ -438,6 +439,7 @@ public sealed partial class LightingEngine : IDisposable
                 var ex = t.Exception!.InnerException ?? t.Exception;
                 DiagLog.Add("ASUS", ex);
                 SetStatus(new BrandStatus("ASUS", false, Loc.T("Fehler bei Armoury Crate: ") + Short(ex.Message)));
+                CheckAsusDirect();
                 StatusesChanged?.Invoke();
                 return;
             }
@@ -447,6 +449,7 @@ public sealed partial class LightingEngine : IDisposable
             lock (_orderLock) _devices = _devices.Concat(found).ToList();
             SessionLog.Write($"ASUS fertig nach {started.Elapsed.TotalSeconds:0.0} s: {status}");
             SetStatus(new BrandStatus("ASUS", found.Count > 0, status));
+            if (found.Count == 0) CheckAsusDirect();
             DevicesReplaced?.Invoke();
         });
     }
@@ -864,6 +867,7 @@ public sealed partial class LightingEngine : IDisposable
         }
         try { _roccat?.Dispose(); } catch { }
         try { _gk61?.Dispose(); } catch { }   // zurück in den normalen Modus
+        StopAsusDirect(wait: true);
         AsusAuraDevice.Release(_asusSdk);   // Licht an Armoury Crate zurückgeben
     }
 }

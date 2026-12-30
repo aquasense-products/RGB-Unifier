@@ -97,7 +97,7 @@ public partial class MainWindow
     private static readonly string[] NotUndone =
     {
         nameof(Settings.Language), nameof(Settings.SkipInstallOffer), nameof(Settings.Gk61On), nameof(Settings.Gk61Light), nameof(Settings.IsyLight),
-        nameof(Settings.DeviceOrder),
+        nameof(Settings.DeviceOrder), nameof(Settings.AsusDirectOn), nameof(Settings.AsusHeaderLeds),
     };
     // Kein eigener Schritt: Profilwechsel und die Kopie des aktiven Profils
     private static readonly string[] NoStep =
@@ -254,6 +254,7 @@ public partial class MainWindow
     {
         // gehört zu diesem PC, nicht zur Sicherung: die GK61 darf nur nach dem Tipp-Test hier laufen
         loaded.Gk61On = _settings.Gk61On;
+        (loaded.AsusDirectOn, loaded.AsusHeaderLeds) = (_settings.AsusDirectOn, _settings.AsusHeaderLeds);
         loaded.SkipInstallOffer = _settings.SkipInstallOffer;
         loaded.SeenVersion = _settings.SeenVersion;
         SaveSettings();

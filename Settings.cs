@@ -106,6 +106,9 @@ public sealed class Settings
     public bool FavoritesLoopShuffle { get; set; }
     /// <summary>Bis zu dieser Version hat der Nutzer die Neuigkeiten gesehen; leer = von 1.11 oder älter aktualisiert.</summary>
     public string SeenVersion { get; set; } = "";
+    /// <summary>ASUS ROG direkt per USB steuern (experimentell, siehe AsusDirect.cs) und LEDs je ARGB-Anschluss (0 = nichts senden).</summary>
+    public bool AsusDirectOn { get; set; }
+    public List<int> AsusHeaderLeds { get; set; } = new();
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST

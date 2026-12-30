@@ -109,6 +109,8 @@ public partial class MainWindow : Window
             if (UiPreview) return;   // Bilder der Oberfläche: kein Licht, keine Geräte
 #endif
             _engine.Gk61On = _settings.Gk61On;
+            _engine.AsusDirectOn = _settings.AsusDirectOn;
+            _engine.AsusHeaderLeds = _settings.AsusHeaderLeds.ToArray();
             await Task.Run(_engine.Start);
             _battery?.Refresh();   // erst jetzt steht die Verbindung zu iCUE
             ApplyDeviceSettings();
@@ -142,6 +144,7 @@ public partial class MainWindow : Window
 
         bool gk61Waiting = _engine.Gk61 != null && !_engine.Gk61On;
         if (gk61Waiting) BrandList.Children.Add(Gk61Line());
+        if (AsusLine() is { } asus) BrandList.Children.Add(asus);
 
         if (_engine.CorsairNeedsDriver) BrandList.Children.Add(ActionLine(Loc.T("Corsair gefunden – hier Treiber laden"),
             Loc.T("Für Corsair-Geräte fehlt noch eine kleine Datei von Corsair.\nDie App lädt sie auf Knopfdruck."), LoadCorsairDriver));
@@ -154,7 +157,7 @@ public partial class MainWindow : Window
                 string.Join("\n", _engine.Statuses.Where(s => s.Brand == brand).Select(s => s.Text)), () => OpenHelp(brand)));
 
         var missing = _engine.Statuses.Where(s => !s.Connected && !waiting.Any(w => w.Brand == s.Brand) && !(gk61Waiting && s.Brand == "Skyloong")
-            && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
+            && !(_engine.AsusDirectOffered && s.Brand == "ASUS") && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
         if (missing.Count > 0)
         {
             string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + Loc.T("\n\nKlicken: Anleitungen öffnen");

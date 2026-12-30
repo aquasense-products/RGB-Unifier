@@ -312,6 +312,7 @@ public partial class MainWindow
                 {
                     SessionLog.Write("aufgewacht");
                     _engine.RequestLogitechReconnect("nach dem Energiesparen", 5);   // G Hub und Empfänger brauchen einen Moment
+                    _engine.RefreshAsusDirect();
                 }
                 _suspended = false;
             }
