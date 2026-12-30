@@ -100,7 +100,7 @@ public sealed partial class Snow
 
     /// <summary>Nur die Geschenke nehmen Klicks an, alles andere geht an die Fläche dahinter.</summary>
     protected override HitTestResult? HitTestCore(PointHitTestParameters hit) =>
-        !_calm && GiftAt(hit.HitPoint) != null ? new PointHitTestResult(this, hit.HitPoint) : null;
+        GiftAt(hit.HitPoint) != null ? new PointHitTestResult(this, hit.HitPoint) : null;
 
     protected override GeometryHitTestResult? HitTestCore(GeometryHitTestParameters hit) => null;
 
@@ -157,6 +157,9 @@ public sealed partial class Snow
     {
         if (_bits.Count < MaxBits) _bits.Add(new Bit { X = x, Y = y, Vx = vx, Vy = vy, Color = color, Life = life, Gravity = gravity, Drag = drag });
     }
+
+    /// <summary>Ein Geschenk ist offen, Konfetti fliegt, oder es ist Silvester.</summary>
+    private bool PartyRunning => _newYear || _rockets.Count > 0 || _bits.Count > 0 || _gifts.Any(g => g.Open >= 0);
 
     private void MoveParty(double dt)
     {

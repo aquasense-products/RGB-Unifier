@@ -84,6 +84,7 @@ public static class DiagnosticReport
         L(new string('=', 60));
         L($"Version: {Installer.Version}   Paket: {(Installer.IsSingleFile ? "Freunde-Version (eine Datei)" : "Ordner-Version")}   installiert: {(Installer.RunningInstalled ? "ja" : "nein")}");
         L($"Windows: {WindowsName()} ({Environment.OSVersion.Version})   64-Bit: {Environment.Is64BitOperatingSystem}   .NET: {Environment.Version}");
+        L($"Windows-Animationen: {(System.Windows.SystemParameters.ClientAreaAnimation ? "an" : "aus")}");
         L($"Läuft seit: {TimeSpan.FromSeconds(engine.RealTime):hh\\:mm\\:ss}");
         L($"Visual-C++-Laufzeit für Treiber: {NativeFiles.RuntimeStatus}");
         L();
