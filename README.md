@@ -9,9 +9,9 @@ Free Windows app for Corsair, Logitech, Razer, SteelSeries and more.
 
 [**⬇ Download for Windows**](https://github.com/aquasense-products/RGB-Unifier/releases/latest) · [Supported devices](#supported-devices) · [Feedback](https://github.com/aquasense-products/RGB-Unifier/issues) · [Deutsch](README.de.md)
 
-<a href="docs/video/trailer-en.mp4"><img src="docs/img/trailer-en.webp" width="800" alt="Trailer: keyboard, mouse, headset and stand first glow in different colors, then in one shared effect"></a>
+<a href="https://github.com/aquasense-products/RGB-Unifier/raw/main/docs/video/trailer-en.mp4"><img src="docs/img/trailer-en.webp" width="800" alt="Trailer: keyboard, mouse, headset and stand first glow in different colors, then in one shared effect"></a>
 
-<sub>Click the trailer to open it with sound.</sub>
+<sub>Click the trailer to download it with sound (22 seconds, 3 MB).</sub>
 
 </div>
 

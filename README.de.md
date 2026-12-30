@@ -9,9 +9,9 @@ Kostenlose Windows-App für Corsair, Logitech, Razer, SteelSeries und mehr.
 
 [**⬇ Für Windows herunterladen**](https://github.com/aquasense-products/RGB-Unifier/releases/latest) · [Unterstützte Geräte](#unterstützte-geräte) · [Feedback](https://github.com/aquasense-products/RGB-Unifier/issues) · [English](README.md)
 
-<a href="docs/video/trailer-de.mp4"><img src="docs/img/trailer-de.webp" width="800" alt="Trailer: Tastatur, Maus, Headset und Ständer leuchten erst verschieden, dann in einem gemeinsamen Effekt"></a>
+<a href="https://github.com/aquasense-products/RGB-Unifier/raw/main/docs/video/trailer-de.mp4"><img src="docs/img/trailer-de.webp" width="800" alt="Trailer: Tastatur, Maus, Headset und Ständer leuchten erst verschieden, dann in einem gemeinsamen Effekt"></a>
 
-<sub>Ein Klick auf den Trailer öffnet ihn mit Ton.</sub>
+<sub>Ein Klick auf den Trailer lädt ihn mit Ton herunter (22 Sekunden, 3 MB).</sub>
 
 </div>
 
