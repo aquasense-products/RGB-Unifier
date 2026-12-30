@@ -1,92 +1,98 @@
+<div align="center">
+
+<img src="docs/img/logo.png" width="96" alt="">
+
 # RGB Unifier
 
-*[English](#english) · Deutsch*
+**One light effect across your devices, even if they come from different brands.**<br>
+Free Windows app for Corsair, Logitech, Razer, SteelSeries and more.
 
-Eine Windows-App, die die RGB-Beleuchtung aller Marken gemeinsam steuert – statt vieler Hersteller-Programme.
+[**⬇ Download for Windows**](https://github.com/aquasense-products/RGB-Unifier/releases/latest) · [Supported devices](#supported-devices) · [Feedback](https://github.com/aquasense-products/RGB-Unifier/issues) · [Deutsch](README.de.md)
 
-- **Eigener Effekt pro Gerät:** Gerät in der Vorschau anklicken und ihm einen eigenen Effekt geben, die anderen laufen weiter wie gewohnt
-- **Tastatur auf dem Mauspad:** in der Vorschau auf das Pad ziehen (oder auf ein Mauspad ohne Licht legen)
-- **Marken:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura),
-  Novation, Logitech G502 X PLUS, Roccat Kone Aimo 16K, Skyloong GK61/SK61 mit Kabel und ISY IGM 5000 (alle direkt per USB, GK61 und ISY neu und noch wenig getestet) und über den OpenRGB-SDK-Server viele weitere (HyperX, Turtle Beach, NZXT …)
-- **43 Effekte**, u. a. Polarlicht, Feuerwerk, Matrix, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung – und ein Baukasten für eigene
-- **Musik ohne Anrufe:** Die Musik-Effekte hören auf Wunsch nur Musik-Programme oder alles außer Discord, Teams & Co.
-- **Musik, wo du willst:** ein Bild über alle Geräte, auf jedem Gerät der ganze Effekt oder nur auf einem einzigen
-- **Sprache:** Deutsch oder Englisch, umschaltbar unter „Einstellungen“ → „Allgemein“
-- **Aussehen:** 8 Farbvorlagen oder eigene Farben, Geräte als Symbole oder klassisch
-- **Favoriten und Rückgängig:** Lieblings-Effekte per Stern nach vorne holen, Strg+Z nimmt die letzte Änderung zurück
-- **Favoriten abwechseln:** Lieblings-Effekte laufen der Reihe nach oder gemischt; **Farben aus einem Bild** für eigene Effekte
-- **Licht beim Tippen** über jedem Effekt: Tasten leuchten auf, schlagen Wellen oder sprühen Funken
-- **Farbabgleich pro Gerät**, damit Weiß überall gleich aussieht; Musik-Effekte auf Wunsch in den **Farben vom Albumcover**; die Spiegelung kann jeden Monitor nehmen
-- **Startbefehle** für Verknüpfungen und Stream Deck: `--profil "Zocken"`, `--licht um`, `--helligkeit 40`
-- **ASUS ROG ohne Armoury Crate** (Versuch, ab Werk aus): Mainboards und Strix-Tastaturen direkt per USB, noch nicht an echten Geräten getestet
-- **Helligkeit pro Gerät**, zusätzlich zur allgemeinen
-- **Tastenkürzel** frei wählbar, mit kurzer Einblendung; **Profile nach Uhrzeit**
-- **Sichern und Teilen:** alle Einstellungen als Datei, eigene Effekte und Profile als Code für Freunde
-- **Extras:** Wellen bei Discord-Anrufen, Mikro-stumm-Anzeige, Shortcut-Helfer, Programm-Profile mit eigenen Einstellungen (nur fürs Fenster, das gerade vorne ist), Ruhemodus, Timer, Nachtdimmen
-- **Nutzungsprofile:** oben in der Leiste, beliebig viele, frei benennbar
-- **Weihnachten:** vom 1. Dezember bis 6. Januar schneit es in der Vorschau, mit Baum, Geschenken zum Anklicken und Schneemann; dazu der Effekt „Weihnachten“ für alle Geräte
-- **Hilfe bei Problemen:** Testbild und Fehlerbericht direkt in der App
+<a href="docs/video/trailer-en.mp4"><img src="docs/img/trailer-en.webp" width="800" alt="Trailer: keyboard, mouse, headset and stand first glow in different colors, then in one shared effect"></a>
 
-## Herunterladen
+<sub>Click the trailer to open it with sound.</sub>
 
-Unter **Releases** liegt die fertige Freunde-Version: `RGB Unifier.exe` (eine Datei, .NET muss nicht installiert sein).
-Starten → „Installieren“. Ab Version 1.7 meldet die App neue Versionen selbst: oben auf „Update“ klicken. Von älteren Versionen aus: neue exe starten → „Aktualisieren“. Mehr in [`dist/Freunde/Lies mich.txt`](dist/Freunde/Lies%20mich.txt).
+</div>
+
+## Why?
+
+My PC devices all ran on different drivers and programs, and I was tired of controlling every one of them separately. RGB Unifier puts them into one window. You arrange them the way they stand on your desk, and the effects run across them in that order.
+
+<img src="docs/img/app-en.webp" alt="Main window with device list, preview and effect tiles">
+
+<sub>Example view with made-up devices.</sub>
+
+## What it does
+
+- **43 effects**, from northern lights to fireworks, plus a builder for your own
+- **Own effect per device:** click a device and give it its own effect, the others keep running
+- **Light while typing:** keys light up, send out waves or throw sparks on top of any effect
+- **Music and screen:** the lights follow your sound or show the colors of the monitor you choose
+- **Discord calls and microphone:** waves when someone calls, red Esc key while you are muted
+- **App profiles:** a game gets its own lighting while its window is in front
+- **Automatic:** profiles by time of day, dimmer at night, lights off when you are away, rotating favorites
+- **Color balance per device**, so white looks the same everywhere
+- **Hotkeys and start commands** for shortcuts and Stream Deck, for example `--profile "Gaming"`
+
+<details>
+<summary><strong>Everything else</strong></summary>
+
+- Colors from the album cover or from a photo
+- Battery level next to the clock and a warning when it is almost empty (Logitech and Corsair)
+- Caps Lock key lights up while caps are on, shortcut helper, timer
+- Brightness per device, any number of profiles, undo with Ctrl+Z
+- Back up all settings to a file, share effects and profiles as a code
+- More start commands: `--light toggle`, `--brightness 40`
+- English and German, eight color themes or your own colors
+- From December 1 to January 6 it snows in the preview
+
+</details>
+
+## Supported devices
+
+Most brands can only be controlled through their own software, so it has to be running in the background. I cannot test every brand myself, so this table says what has been checked.
+
+| | Brand or device | What you need | What has been checked |
+|---|---|---|---|
+| 🟢 | **Corsair** | iCUE with “Enable SDK” on | My own K65 RGB Mini, Virtuoso MAX, Virtuoso SE, ST100 RGB |
+| 🟢 | **Logitech** | G Hub | My own PRO X2 RAPID and G502 X PLUS, both controlled directly |
+| 🟢 | **Roccat Kone Aimo 16K** | Nothing, Swarm must be closed | My own mouse |
+| 🔵 | **Razer** | Synapse with “Chroma Connect” | Basilisk v3, reported by a user |
+| 🔵 | **SteelSeries** | SteelSeries GG | Apex Pro, reported by a user |
+| 🟠 | **ASUS** | Armoury Crate | Not confirmed yet |
+| 🟠 | **ASUS ROG directly** (motherboards, Strix keyboards) | Nothing, Armoury Crate must be closed | Experimental and off by default. [Testers wanted](https://github.com/aquasense-products/RGB-Unifier/issues/8) |
+| 🟠 | **Skyloong GK61 / SK61**, wired | Nothing | Barely tested |
+| 🟠 | **ISY IGM 5000** | Nothing | Not tested on a real mouse yet |
+| 🟠 | **Novation Launchpad** | Not checked yet | Not tested |
+| 🟠 | **HyperX, Turtle Beach, NZXT, MSI, Gigabyte, Wooting, Cooler Master …** | [OpenRGB](https://openrgb.org) with its SDK server started | Depends on whether OpenRGB supports your model |
+
+🟢 works on my own devices · 🔵 in use by one user · 🟠 new or not confirmed
+
+## Installation
+
+1. Download **RGB.Unifier.exe** from the [latest release](https://github.com/aquasense-products/RGB-Unifier/releases/latest). You need 64-bit Windows 11, or Windows 10 version 2004 or later.
+2. Start it. Windows will probably warn you because the app is not signed; a certificate costs money. If you downloaded the file from this page and trust it, click “More info”, then “Run anyway”.
+3. Choose **Install**. It needs no admin rights. You can also start it without installing.
+
+The app tells you about new versions. It has no account and no tracking: it asks GitHub for updates, and you can turn that off. Key presses are used only for the lights and are never stored.
+
+Please do not run it next to SignalRGB or similar programs. They would get in each other’s way.
 
 ## Feedback
 
-In der App unter „Einstellungen“ → „Feedback“ oder hier unter [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (Titel beginnt mit `[Feedback]`).
-Die Einträge sind öffentlich, zum Abschicken braucht man ein GitHub-Konto.
-Bei „Problem“ lässt sich ein Fehlercode (`RGBF1-…`) mitschicken: der Fehlerbericht ohne Namen, Ordner und Adressen. Lesen: Code kopieren und `tools/Fehlercode-lesen.ps1` starten.
+Something does not light up, or you have an idea? Use “Settings” → “Feedback” in the app or open an [issue](https://github.com/aquasense-products/RGB-Unifier/issues). Posts are public.
 
-## Selbst bauen
+## Build it yourself
 
-Voraussetzung: .NET 8 SDK (Windows).
+You need the .NET 8 SDK on Windows.
 
 ```powershell
-# Ordner-Version
 dotnet publish -c Release -o publish
-
-# Freunde-Version (eine Datei, Treiber-DLLs eingebettet)
-dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/Freunde
 ```
 
-Die Treiber-DLLs der Hersteller liegen nicht in diesem Projekt:
+The manufacturers’ driver DLLs are not part of this repository. The [German README](README.de.md#selbst-bauen) explains where they come from and how to build the single-file version.
 
-- **Logitech** (nötig für die Freunde-Version): [LED SDK 9.00](https://www.logitechg.com/sdk/LED_SDK_9.00.zip) bei Logitech laden und
-  `LED/Lib/LogitechLedEnginesWrapper/x64/LogitechLedEnginesWrapper.dll` nach `native/x64/` kopieren. Sie wird in die App eingebaut.
-- **Corsair:** nichts zu tun. Die App lädt die Datei auf Knopfdruck direkt bei Corsair (`CorsairDriver.cs`).
-- **Microsoft Visual C++ 2013:** braucht der Logitech-Treiber. Fehlt es in Windows, verweist die App auf Microsofts Download.
+Built with C#, .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp and NAudio. All components and their licenses: [Lizenzen.txt](Lizenzen.txt). The project itself has no license yet, so you can read the code but not simply reuse it.
 
-Texte: Deutsch steht im Code (`Loc.T("…")`), Englisch in `English.cs`.
-
-Technik: C# / .NET 8 WPF, [RGB.NET](https://github.com/DarthAffe/RGB.NET), HidSharp, NAudio. Alle Bausteine und ihre Lizenzen: [Lizenzen.txt](Lizenzen.txt) (in der App unter Einstellungen › Allgemein › „Verwendete Software“).
-USB-Protokoll der GK61: [GK6X von pixeltris](https://github.com/pixeltris/GK6X) (MIT) für `1EA7:0907`, Beschreibung aus [gk61-macos von ikabeee](https://github.com/ikabeee/gk61-macos) für `32E3:00F7` (nur eigenes Licht, keine Live-Effekte).
-ISY IGM 5000 (`258A:002E`): ebenfalls nur eigenes Licht, Ablauf aus dem Hersteller-Programm abgelesen, noch nicht an einer echten Maus getestet (siehe `IsyMouse.cs`).
-
----
-
-## English
-
-A Windows app that controls the RGB lighting of all brands together, instead of one program per manufacturer.
-
-- **Brands:** Corsair (iCUE), Logitech (G Hub), Razer (Synapse), SteelSeries (GG), ASUS (Armoury Crate / Aura), Novation, Logitech G502 X PLUS, Roccat Kone Aimo 16K, wired Skyloong GK61/SK61 and ISY IGM 5000 (directly over USB; GK61 and ISY are new and little tested), plus many more through the OpenRGB SDK server
-- **43 effects** including northern lights, fireworks, screen mirroring, music and key lighting, and a builder for your own
-- **Own effect per device:** click a device in the preview and give it its own effect, the others keep running as before
-- **Keyboard on the mouse pad:** drag it onto the pad in the preview (or put it on a mouse pad without lights)
-- **Extras:** waves on Discord calls, microphone-muted indicator, shortcut helper, app profiles, idle mode, timer, night dimming
-- **Favorites and undo:** star your favorite effects, Ctrl+Z takes back the last change
-- **Rotate favorites:** play your favorite effects in turn or shuffled; take the **colors from an image** for your own effects
-- **Light while typing** on top of any effect: keys light up, send waves or spray sparks
-- **Color balance per device** so white looks the same everywhere; music effects can use the **album cover colors**; screen mirroring works with any monitor
-- **Start commands** for shortcuts and Stream Deck: `--profile "Gaming"`, `--light toggle`, `--brightness 40`
-- **ASUS ROG without Armoury Crate** (experimental, off by default): motherboards and Strix keyboards directly over USB, not yet tested on real devices
-- **Brightness per device**, custom **hotkeys** with a short on-screen message, **profiles by time of day**
-- **Christmas:** from December 1 to January 6 it snows in the preview, with a tree, presents to click and a snowman; plus the “Christmas” effect for all devices
-- **Back up and share:** all settings as a file, your own effects and profiles as a code for friends
-- **Language:** English or German. The app follows your Windows language; change it under “Settings” → “General”
-
-**Download:** get `RGB Unifier.exe` from [Releases](https://github.com/aquasense-products/RGB-Unifier/releases/latest), start it and choose “Install”. More in [`dist/Freunde/Read me.txt`](dist/Freunde/Read%20me.txt).
-
-**Feedback:** in the app under “Settings” → “Feedback”, or here under [Issues](https://github.com/aquasense-products/RGB-Unifier/issues) (title starts with `[Feedback]`).
-
-Third-party components and their licenses: [Lizenzen.txt](Lizenzen.txt) (in the app: Settings › General › “Third-party software”).
+<sub>RGB Unifier is a private project and is not affiliated with any of the manufacturers mentioned.</sub>
