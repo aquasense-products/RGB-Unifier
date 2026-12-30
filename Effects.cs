@@ -150,6 +150,8 @@ public static partial class Effects
         : CustomInfo with { Name = custom.Name, Description = CustomEffect.Patterns.First(p => p.Pattern == custom.Pattern).Hint + Loc.T(" – selbst gebaut."), UsesCenter = custom.UsesCenter };
 
     public static bool NeedsKeys(LightMode mode) => mode is LightMode.Keys or LightMode.Heatmap;
+    /// <summary>Musik-Effekte, die Farbe 1 und 2 benutzen; nur sie können die Farben vom Cover nehmen.</summary>
+    public static bool UsesCover(LightMode mode) => NeedsAudio(mode, null) && Info(mode).UsesColor1;
     public static bool NeedsAudio(LightMode mode, BakedEffect? custom) =>
         mode is LightMode.Music or LightMode.BassPulse or LightMode.Spectrum || mode == LightMode.Custom && custom?.Music == true;
 

@@ -67,6 +67,7 @@ public partial class MainWindow
     {
         _engine.CapsColor = Settings.FromHex(_settings.CapsColor, (255, 255, 255));
         CapsColorButton.Background = new SolidColorBrush(WpfOf(Settings.ToHex(_engine.CapsColor)));
+        CapsColorButton.ToolTip ??= Tip(Loc.T("Farbe ändern"));
         CapsColorButton.Visibility = CapsCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 

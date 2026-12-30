@@ -438,7 +438,7 @@
                                                    Text="Strg halten: A, C, V, X, Z, S leuchten blau. Alt Gr halten: alle Tasten mit Sonderzeichen (@ € { [ ] } \ ~ | …) leuchten orange."/>
                                         <DockPanel MaxWidth="420" HorizontalAlignment="Left" LastChildFill="False">
                                             <CheckBox x:Name="CapsCheck" Content="Feststelltaste leuchtet bei Großschreibung" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
-                                            <Button x:Name="CapsColorButton" Style="{StaticResource Swatch}" ToolTip="Farbe ändern" Margin="10,0,0,0" Click="CapsColor_Click"/>
+                                            <Button x:Name="CapsColorButton" Style="{StaticResource Swatch}" Margin="10,0,0,0" Click="CapsColor_Click"/>
                                         </DockPanel>
                                         <TextBlock Style="{StaticResource Hint}" Text="Für Tastaturen, bei denen jede Taste einzeln leuchtet."/>
                                     </StackPanel>

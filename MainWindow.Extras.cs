@@ -59,6 +59,7 @@ public partial class MainWindow
         _statusTimer.Start();
 
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
         // Geräte kamen dazu oder wurden neu verbunden (ASUS braucht oft länger, iCUE nach dem Entsperren)
         _engine.DevicesReplaced += () => Dispatcher.BeginInvoke(() =>
         {
@@ -98,6 +99,7 @@ public partial class MainWindow
     private void DisposeExtras()
     {
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
         _statusTimer?.Stop();
         _idleTimer?.Stop();
         _updateTimer?.Stop();

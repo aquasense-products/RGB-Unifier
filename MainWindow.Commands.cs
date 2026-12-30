@@ -9,6 +9,7 @@ public partial class MainWindow
     /// <summary>Befehle aus einer Verknüpfung oder vom Stream Deck. Das Fenster bleibt dabei, wie es ist.</summary>
     public void RunCommands(List<StartCommand> commands)
     {
+        if (_reallyExit) return;   // sonst würden beim Beenden noch einmal Einstellungen geschrieben
         var shown = new List<string>();
         foreach (var (kind, value) in commands)
         {
@@ -16,7 +17,11 @@ public partial class MainWindow
             {
                 case "profil":
                     int index = _settings.UsageProfiles.FindIndex(p => string.Equals(p.Name.Trim(), value, StringComparison.CurrentCultureIgnoreCase));
-                    if (index >= 0) SelectProfileTab(index);
+                    if (index >= 0)
+                    {
+                        SelectProfileTab(index);
+                        _scheduleDone = DueRule(ValidRules(), DateTime.Now)?.Key;   // gleich nach dem Start würde der Zeitplan es sonst ersetzen
+                    }
                     shown.Add(index >= 0 ? _settings.UsageProfiles[index].Name : Loc.F($"Profil „{value}“ gibt es nicht"));
                     break;
                 case "licht":
@@ -41,6 +46,11 @@ public partial class MainWindow
         }
         catch { ShowOsd(Loc.T("Kopieren ging gerade nicht, bitte nochmal versuchen.")); }
     }
+
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (!_reallyExit && _engine.Mode == LightMode.Screen) FillScreenChoice(ScreenPanel, Monitors.All());
+    });
 
     /// <summary>Welcher Bildschirm gespiegelt wird. Mit nur einem gibt es nichts zu wählen.</summary>
     private void FillScreenChoice(Panel root, List<MonitorArea> screens)

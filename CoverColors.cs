@@ -48,6 +48,7 @@ public static class NowPlaying
 public sealed class CoverColors : IDisposable
 {
     private const double FadeSeconds = 1.5;
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);   // falls ein Player nie antwortet
     private const int Tries = 3;   // Player melden den neuen Titel oft vor dem neuen Bild
 
     private sealed record Look(Pair? From, Pair? To, double Since);
@@ -74,12 +75,14 @@ public sealed class CoverColors : IDisposable
         if (_disposed || Interlocked.Exchange(ref _busy, 1) == 1) return;
         try
         {
-            var track = await _read().ConfigureAwait(false);
+            var track = await _read().WaitAsync(Patience).ConfigureAwait(false);
             if (track == null) { _key = null; Show(null); return; }
             if (track.Key != _key) { _key = track.Key; _tries = 0; }
             if (_tries >= Tries) return;
             _tries++;
-            var colors = Colors(await track.Cover().ConfigureAwait(false));
+            Pair? colors = null;
+            try { colors = Colors(await track.Cover().WaitAsync(Patience).ConfigureAwait(false)); }
+            catch (Exception ex) { DiagLog.Add("Cover laden", ex); }
             if (colors != null || _tries == Tries) Show(colors);
         }
         catch (Exception ex) { DiagLog.Add("Titel lesen", ex); }

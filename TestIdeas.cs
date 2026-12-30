@@ -75,6 +75,8 @@ public partial class MainWindow
                 Is("Regler für Rot, Grün, Blau", sliders.Count == 4);
                 if (sliders.Count == 4) sliders[1].Value = 70;
                 Is("Regler wirkt sofort und wird gemerkt", Math.Abs(_engine.Devices.First(d => d.Id == "kb").Tint[0] - 0.7) < 0.001 && _settings.DeviceTint.ContainsKey("kb"));
+                CloseTint(); UpdateTargetPanel();
+                Is("Werte stehen da, in der richtigen Sprache", Find<TextBlock>(DevicePanel).Any(t => t.Text == (Loc.English ? "Balanced: red 70%, green 100%, blue 100%" : "Abgeglichen: Rot 70 %, Grün 100 %, Blau 100 %")));
                 Is("andere Geräte unverändert", _engine.Devices.First(d => d.Id == "ms").Tint[0] == 1);
             }),
             ("i03-abgleich-zurueck", () =>
@@ -95,6 +97,7 @@ public partial class MainWindow
                 Is("Vorgabe aus", !_settings.CapsLight && !_engine.CapsLight && Shown(0) == (200, 100, 50));
                 var check = FindName("CapsCheck") as CheckBox;
                 Is("Haken unter Anzeigen", check != null);
+                Is("Info-Tafel am Farbknopf in der richtigen Sprache", (CapsColorButton.ToolTip as ToolTip)?.Content as string == Loc.T("Farbe ändern"));
                 if (check != null) check.IsChecked = true;
                 Is("Großschreibung an: Taste in ihrer Farbe", Shown(0) == (0, 255, 0) && Shown(1) == (200, 100, 50));
                 caps = false;
@@ -113,6 +116,8 @@ public partial class MainWindow
                 Is("anderes Gerät warnt selbst", At(10, name: "Headset"));
                 Is("nach dem Laden wieder", !At(12, charging: true) && At(12));
                 Is("nach vollerem Akku wieder (Corsair meldet kein Laden)", !At(80) && At(15));
+                var twins = new List<BatteryInfo> { new(true, "Zwilling", 5), new(true, "Zwilling", 90) };
+                Is("zwei gleiche Mäuse: trotzdem nur einmal", alarm.Pick(twins).Count == 1 && alarm.Pick(twins).Count == 0);
                 Is("0 % = unbekannt, keine Warnung", !At(80) && !At(0));
                 var list = new List<BatteryInfo> { new(true, "G502 X", 12) };
                 var got = new List<BatteryInfo>();
@@ -211,7 +216,16 @@ public partial class MainWindow
                 Check();
                 Is("Musik aus: eigene Farben", Shows(own, own));
 
-                playing = true; title = "sieben";
+                playing = true; title = "acht"; int fails = 0;
+                using (var broken = new CoverColors(() => Task.FromResult<NowTrack?>(new NowTrack(title, () => title == "acht" ? Task.FromResult(cover) : throw new IOException("Player weg"))), () => now))
+                {
+                    broken.Check().Wait(); now += 10; title = "neun";
+                    for (; fails < 4; fails++) broken.Check().Wait();
+                    now += 10;
+                    Is("Cover lässt sich nie laden: nicht die Farben vom vorigen Titel", broken.Apply(own, own).C1 == own);
+                }
+                Is("Farborgel hat eigene Farben: kein Cover", !Effects.UsesCover(LightMode.Spectrum) && Effects.UsesCover(LightMode.Music) && Effects.UsesCover(LightMode.BassPulse) && !Effects.UsesCover(LightMode.Custom));
+                title = "sieben";
                 Check();
                 _engine.Cover = colors;
                 _tiles["Music"].IsChecked = true;
@@ -268,6 +282,18 @@ public partial class MainWindow
                 Is("mehrere auf einmal", !_engine.Off && _settings.ActiveUsageProfile == 0);
                 Run("--helligkeit", "40");
                 Is("Helligkeit", Math.Abs(_engine.Brightness - 0.4) < 0.001);
+                // Kaltstart: der Zeitplan darf das gerade gewählte Profil nicht gleich wieder ablösen
+                var plan = _settings.Schedule.ToList();
+                _settings.Schedule.Clear(); _settings.Schedule.Add(new ScheduleRule { Minutes = 0, ProfileId = _settings.UsageProfiles[0].Id });
+                _settings.ScheduleOn = true; _scheduleDone = null;
+                Run("--profil", "Zocken"); ScheduleTick(DateTime.Now);
+                Is("Zeitplan überschreibt den Startbefehl nicht", ActiveProfile.Name == "Zocken");
+                _settings.ScheduleOn = false; _settings.Schedule.Clear(); _settings.Schedule.AddRange(plan);
+                _reallyExit = true;
+                Run("--licht", "aus");
+                Is("beim Beenden wird nichts mehr geändert", !_engine.Off);
+                _reallyExit = false;
+                Run("--licht", "an", "--profil", _settings.UsageProfiles[0].Name);
             }),
             ("i06-anzeigen", () => { ShowSettings(true); TabDisplay.IsChecked = true; }),
             ("i06b-anzeigen-unten", () => SettingsScroll.ScrollToEnd()),

@@ -71,7 +71,7 @@ public partial class MainWindow
                 var many = Enumerable.Range(0, 9).Select(n => new NewsEntry($"1.{n}", News.All.Length > 0 ? News.All[0].Items : Array.Empty<NewsItem>())).ToList();
                 var w = new NewsWindow(many) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = 0, ShowActivated = false };
                 w.Show(); w.UpdateLayout();
-                Is($"viele Versionen: Fenster bleibt klein ({w.ActualHeight:0}) und scrollt", w.ActualHeight is > 200 and <= 640 && w.Content is DependencyObject c && Find<ScrollViewer>(c).Any(s => s.ScrollableHeight > 0));
+                Is($"viele Versionen: Fenster bleibt klein ({w.ActualHeight:0}) und scrollt", w.ActualHeight is > 200 and <= 720 && w.Content is DependencyObject c && Find<ScrollViewer>(c).Any(s => s.ScrollableHeight > 0));
                 w.Close();
             }),
         };

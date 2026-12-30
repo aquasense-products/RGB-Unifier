@@ -54,14 +54,21 @@ public partial class App : Application
             return;
         }
 
+        // Startbefehl: an die laufende Kopie weitergeben, egal welche Datei gestartet wurde. Beim Warten die Sperre
+        // loslassen, sonst hält sich eine Kopie, die gerade nach einem Update neu startet, für die zweite.
+        var commands = StartCommands.Parse(e.Args);
+        if (!first && commands.Count > 0)
+        {
+            _mutex.Dispose();
+            _mutex = null;
+            if (StartCommands.Send(e.Args, CommandPipe, 5000)) { Shutdown(); return; }
+            _mutex = new Mutex(true, MutexName, out first);
+        }
+
         _ownsMutex = first;
         // Neue Freunde-Version (heruntergeladene exe) gestartet, während eine alte Kopie läuft – z. B. unsichtbar
         // im Infobereich: weitermachen; die alte wird beendet, sobald feststeht, dass die neue sie ersetzt
-        bool replacing = !first && Installer.IsSingleFile && !Installer.RunningInstalled;
-
-        // Startbefehl: an die laufende Kopie weitergeben, egal welche Datei gestartet wurde
-        var commands = StartCommands.Parse(e.Args);
-        if (!first && commands.Count > 0 && StartCommands.Send(e.Args, CommandPipe, 3000)) { Shutdown(); return; }
+        bool replacing = !first && commands.Count == 0 && Installer.IsSingleFile && !Installer.RunningInstalled;
 
         if (!first && !replacing)
         {
@@ -88,7 +95,11 @@ public partial class App : Application
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
 
-        var window = new MainWindow();
+        // schon vor dem Fenster annehmen, ausgeführt wird danach
+        MainWindow? window = null;
+        _commands = StartCommands.Serve(CommandPipe, list => Dispatcher.BeginInvoke(() => window?.RunCommands(list)));
+
+        window = new MainWindow();
         MainWindow = window;
         window.Show();   // beim Windows-Start versteckt sich das Fenster gleich wieder im Infobereich
 
@@ -100,7 +111,6 @@ public partial class App : Application
         listener.Start();
 
         if (commands.Count > 0) window.RunCommands(commands);
-        _commands = StartCommands.Serve(CommandPipe, list => Dispatcher.BeginInvoke(() => window.RunCommands(list)));
 
         // Eine neuere Version bittet um Platz: sauber beenden (Licht an die Hersteller-Programme zurückgeben)
         var quitListener = new Thread(() =>
@@ -246,6 +256,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _commands?.Dispose();
         try { if (_ownsMutex) _mutex?.ReleaseMutex(); } catch { }
         base.OnExit(e);
     }

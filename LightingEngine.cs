@@ -679,7 +679,7 @@ public sealed partial class LightingEngine : IDisposable
         bool music = running.Any(r => Effects.NeedsAudio(r.Mode, r.Custom));
         if (_audio != null && (!music || _audio.Source != MusicSource)) { var old = _audio; _audio = null; Task.Run(old.Dispose); }
         if (music && _audio == null) _audio = new AudioMeter(MusicSource);
-        bool cover = CoverColors && running.Any(r => Effects.NeedsAudio(r.Mode, null));   // eigene Effekte haben ihre eigenen Farben
+        bool cover = CoverColors && running.Any(r => Effects.UsesCover(r.Mode));   // eigene Effekte haben ihre eigenen Farben
         if (cover && Cover == null) Cover = new CoverColors();
         if (!cover && Cover is { } unused) { Cover = null; unused.Dispose(); }
         if (On(LightMode.CpuLoad) && _cpu == null) _cpu = new CpuMeter();
@@ -753,7 +753,7 @@ public sealed partial class LightingEngine : IDisposable
 
     /// <summary>Musik-Effekte nehmen auf Wunsch die Farben vom Cover.</summary>
     private ((byte R, byte G, byte B) C1, (byte R, byte G, byte B) C2) MusicColors(LightMode mode, (byte R, byte G, byte B) c1, (byte R, byte G, byte B) c2) =>
-        Cover is { } cover && Effects.NeedsAudio(mode, null) ? cover.Apply(c1, c2) : (c1, c2);
+        Cover is { } cover && Effects.UsesCover(mode) ? cover.Apply(c1, c2) : (c1, c2);
 
     /// <summary>Zutaten für jedes Gerät mit eigenem Effekt: Es ist dann sein eigener kleiner Aufbau (0…1 im Gerät).</summary>
     private Dictionary<string, EffectContext>? OwnContexts(KeyPress[] keys, double now, bool forLeds)

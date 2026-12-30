@@ -29,7 +29,7 @@ public partial class MainWindow
     private void BatteryLow(List<BatteryInfo> list)
     {
         if (!_settings.BatteryWarn || _engine.Dark || !_engine.Devices.Any(d => d.Enabled)) return;
-        var low = list.Where(_batteryAlarm.Due).ToList();   // alle fragen, sonst blitzt es beim zweiten Gerät noch einmal
+        var low = _batteryAlarm.Pick(list);
         if (low.Count == 0) return;
         _engine.Flash((255, 0, 0), 3);
         if (_settings.Osd) ShowOsd(Loc.T("Akku fast leer"), string.Join(", ", low.Select(b => $"{b.Name}: {b.Percent} %")));

@@ -771,7 +771,7 @@ public static partial class Loc
         ["Tasten leuchten auf, schlagen Wellen oder sprühen Funken, bei jedem Effekt. Idee von RedPanda2507."] = "Keys light up, send out waves or spray sparks, with any effect. Idea by RedPanda2507.",
         ["Farbabgleich …"] = "Color balance …",
         ["Alles leuchtet weiß. Zieh die Farben zurück, von denen dieses Gerät zu viel hat, bis es zu den anderen passt."] = "Everything lights up white. Lower the colors this device has too much of until it matches the others.",
-        ["Abgeglichen: Rot {0} %, Grün {1} %, Blau {2} %"] = "Balanced: red {0}%, green {1}%, blue {2}%",
+        ["Abgeglichen: Rot {0:0} %, Grün {1:0} %, Blau {2:0} %"] = "Balanced: red {0:0}%, green {1:0}%, blue {2:0}%",
         ["Zurücksetzen"] = "Reset",
         ["Feststelltaste leuchtet bei Großschreibung"] = "Caps Lock key lights up while caps are on",
         ["die Feststelltaste"] = "the Caps Lock key",

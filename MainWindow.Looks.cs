@@ -167,7 +167,7 @@ public partial class MainWindow
         bool mirror = _engine.Mode == LightMode.Screen;
         ScreenPanel.Visibility = mirror ? Visibility.Visible : Visibility.Collapsed;
         if (mirror) FillScreenChoice(ScreenPanel, Monitors.All());
-        CoverPanel.Visibility = Effects.NeedsAudio(_engine.Mode, null) ? Visibility.Visible : Visibility.Collapsed;
+        CoverPanel.Visibility = Effects.UsesCover(_engine.Mode) ? Visibility.Visible : Visibility.Collapsed;
         CenterStatus.Text = CenterText(_engine.Center);
         UpdateKeyLayer();
 
@@ -690,6 +690,8 @@ public partial class MainWindow
             if (info.UsesColor2) ColorButton(Loc.T("Farbe 2"), () => look.Color2, h => look.Color2 = h);
             details.Children.Add(row);
         }
+        if (Effects.UsesCover(look.Mode))   // gilt für alle Musik-Effekte zusammen
+            details.Children.Add(Check(Loc.T("Farben vom Albumcover"), _settings.CoverColors, on => { _settings.CoverColors = _engine.CoverColors = on; SaveSoon(); }));
         if (look.Mode == LightMode.Screen)
         {
             var screens = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };

@@ -152,6 +152,10 @@ public sealed class BatteryAlarm
     private const int Low = 15, Fresh = 30;
     private readonly HashSet<(bool, string)> _warned = new();
 
+    /// <summary>Geräte, vor denen jetzt gewarnt wird. Von zwei gleichen zählt das leerere.</summary>
+    public List<BatteryInfo> Pick(List<BatteryInfo> all) =>
+        all.GroupBy(b => (b.IsMouse, b.Name)).Select(g => g.MinBy(b => b.Percent)!).Where(Due).ToList();
+
     public bool Due(BatteryInfo b)
     {
         var key = (b.IsMouse, b.Name);
