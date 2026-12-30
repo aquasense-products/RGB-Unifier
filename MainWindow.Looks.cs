@@ -164,12 +164,17 @@ public partial class MainWindow
         ColorPanel.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
         CenterPanel.Visibility = info.UsesCenter ? Visibility.Visible : Visibility.Collapsed;
         MusicPanel.Visibility = Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? Visibility.Visible : Visibility.Collapsed;
+        bool mirror = _engine.Mode == LightMode.Screen;
+        ScreenPanel.Visibility = mirror ? Visibility.Visible : Visibility.Collapsed;
+        if (mirror) FillScreenChoice(ScreenPanel, Monitors.All());
+        CoverPanel.Visibility = Effects.NeedsAudio(_engine.Mode, null) ? Visibility.Visible : Visibility.Collapsed;
         CenterStatus.Text = CenterText(_engine.Center);
         UpdateKeyLayer();
 
         bool was = _loading;
         _loading = true;
         (_settings.MusicSource switch { MusicSource.MusicOnly => MusicOnly, MusicSource.Everything => MusicAll, _ => MusicNoCalls }).IsChecked = true;
+        CoverCheck.IsChecked = _settings.CoverColors;
         _loading = was;
         UpdateMusicHint();
         UpdateMusicTarget();
@@ -684,6 +689,12 @@ public partial class MainWindow
             if (info.UsesColor1) ColorButton(Loc.T("Farbe 1"), () => look.Color1, h => look.Color1 = h);
             if (info.UsesColor2) ColorButton(Loc.T("Farbe 2"), () => look.Color2, h => look.Color2 = h);
             details.Children.Add(row);
+        }
+        if (look.Mode == LightMode.Screen)
+        {
+            var screens = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+            FillScreenChoice(screens, Monitors.All());
+            details.Children.Add(screens);
         }
         if (info.UsesSpeed) details.Children.Add(Row(Loc.T("Tempo"), 0.1, 3, look.Speed, v => $"{v:0.0}×", v => { look.Speed = v; Apply(); }));
         if (device == null) details.Children.Add(SliderRow(Loc.T("Helligkeit"), 0, 100, look.Brightness * 100, v => $"{v:0} %", v => { look.Brightness = v / 100; Apply(); }));

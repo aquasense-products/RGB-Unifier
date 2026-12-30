@@ -5,7 +5,7 @@ using RGB.NET.Core;
 namespace RgbZentrale;
 
 /// <summary>
-/// Fotografiert den Hauptbildschirm ca. 25-mal pro Sekunde in ganz klein (64 × 36 Punkte).
+/// Fotografiert den gewählten Bildschirm ca. 25-mal pro Sekunde in ganz klein (64 × 36 Punkte).
 /// Daraus holt sich jede LED die Farbe an ihrer Stelle – wie Ambilight.
 /// Hinweis: Spiele im exklusiven Vollbild liefern unter Windows manchmal nur Schwarz; randloses Fenster geht immer.
 /// </summary>
@@ -16,6 +16,11 @@ public sealed class ScreenSampler : IDisposable
     private (double R, double G, double B) _avg;
     private volatile bool _running = true;
     private readonly Thread _thread;
+
+    /// <summary>Windows-Name des Bildschirms, leer = Hauptbildschirm.</summary>
+    public volatile string Screen = "";
+    /// <summary>Was gerade wirklich fotografiert wird.</summary>
+    public volatile MonitorArea? Area;
 
     public ScreenSampler()
     {
@@ -34,6 +39,7 @@ public sealed class ScreenSampler : IDisposable
 
     private void Loop()
     {
+        Monitors.UseRealPixels();   // vor GetDC
         IntPtr screen = GetDC(IntPtr.Zero);
         IntPtr mem = CreateCompatibleDC(screen);
         var bmi = new BITMAPINFO { biSize = 40, biWidth = W, biHeight = -H, biPlanes = 1, biBitCount = 32 };
@@ -42,14 +48,21 @@ public sealed class ScreenSampler : IDisposable
         SetStretchBltMode(mem, 4);   // HALFTONE: mittelt sauber statt Punkte wegzulassen
         SetBrushOrgEx(mem, 0, 0, IntPtr.Zero);
         var pixels = new int[W * H];
+        string wanted = "";
+        long looked = 0;
 
         try
         {
             while (_running)
             {
                 var start = Stopwatch.GetTimestamp();
-                int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
-                if (StretchBlt(mem, 0, 0, W, H, screen, 0, 0, sw, sh, 0x00CC0020))
+                // jede Sekunde nachsehen: Bildschirme werden abgesteckt oder umgestellt
+                if (Area == null || wanted != Screen || Stopwatch.GetElapsedTime(looked).TotalSeconds > 1)
+                {
+                    looked = start;
+                    Area = Monitors.Pick(Monitors.All(), wanted = Screen);
+                }
+                if (Area is { } a && StretchBlt(mem, 0, 0, W, H, screen, a.X, a.Y, a.W, a.H, 0x00CC0020))
                 {
                     Marshal.Copy(bits, pixels, 0, pixels.Length);
                     double ar = 0, ag = 0, ab = 0;
@@ -105,7 +118,6 @@ public sealed class ScreenSampler : IDisposable
 
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
-    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFO bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);

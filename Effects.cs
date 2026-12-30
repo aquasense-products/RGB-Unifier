@@ -132,7 +132,7 @@ public static partial class Effects
         new(LightMode.Police, Loc.T("Blaulicht"), "\uE7BA", EffectCategory.Animated, Loc.T("Links und rechts blinken abwechselnd."), true, true),
 
         new(LightMode.Keys, Loc.T("Tastenbeleuchtung"), "\uE765", EffectCategory.Reactive, Loc.T("Gedrückte Tasten leuchten auf, Ringe laufen über die Geräte. Tasten werden nur für das Licht genutzt, nichts wird gespeichert."), true, true),
-        new(LightMode.Screen, Loc.T("Bildschirm"), "\uE7F4", EffectCategory.Reactive, Loc.T("Spiegelt den Hauptbildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe."), UsesSpeed: false),
+        new(LightMode.Screen, Loc.T("Bildschirm"), "\uE7F4", EffectCategory.Reactive, Loc.T("Spiegelt deinen Bildschirm: die Tastatur zeigt das Bild, kleine Geräte die Durchschnittsfarbe."), UsesSpeed: false),
         new(LightMode.Music, Loc.T("Musik"), "\uE8D6", EffectCategory.Reactive, Loc.T("Säulen für Bass, Mitten und Höhen. Rechts wählst du, welche Programme zählen."), true, true, UsesSpeed: false),
         new(LightMode.BassPulse, Loc.T("Bass-Welle"), "\uE93E", EffectCategory.Reactive, Loc.T("Der Bass drückt einen Lichtkreis vom Mittelpunkt nach außen."), true, true, UsesSpeed: false, UsesCenter: true),
         new(LightMode.Spectrum, Loc.T("Farborgel"), "\uE9E9", EffectCategory.Reactive, Loc.T("Jede Tonhöhe hat ihre eigene Farbe und leuchtet, wenn sie zu hören ist."), UsesSpeed: false),

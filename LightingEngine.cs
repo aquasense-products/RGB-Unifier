@@ -72,6 +72,9 @@ public sealed partial class LightingEngine : IDisposable
     public volatile bool Reverse;
     public volatile BakedEffect? Custom;                        // eigener Effekt (Mode = Custom)
     public volatile EffectCenter Center = EffectCenter.Middle;  // Mittelpunkt des Effekts
+    public volatile string MirrorScreen = "";       // leer = Hauptbildschirm
+    public volatile bool CoverColors;               // Musik-Effekte in den Farben des Covers
+    internal volatile CoverColors? Cover;
     public volatile MusicSource MusicSource = MusicSource.NoCalls;
     public volatile MusicTarget MusicOn = MusicTarget.All;      // auf welchen Geräten die Musik-Effekte laufen
     public volatile bool Off;          // "Licht aus" in der Kopfleiste
@@ -668,10 +671,14 @@ public sealed partial class LightingEngine : IDisposable
         if (loadBar && _load == null) _load = new PcLoadMeter();
         if (!loadBar && _load != null) { _load.Dispose(); _load = null; }
         if (On(LightMode.Screen) && _screen == null) _screen = new ScreenSampler();
+        if (_screen is { } mirror) mirror.Screen = MirrorScreen;
         if (!On(LightMode.Screen) && _screen != null) { _screen.Dispose(); _screen = null; }
         bool music = running.Any(r => Effects.NeedsAudio(r.Mode, r.Custom));
         if (_audio != null && (!music || _audio.Source != MusicSource)) { var old = _audio; _audio = null; Task.Run(old.Dispose); }
         if (music && _audio == null) _audio = new AudioMeter(MusicSource);
+        bool cover = CoverColors && running.Any(r => Effects.NeedsAudio(r.Mode, null));   // eigene Effekte haben ihre eigenen Farben
+        if (cover && Cover == null) Cover = new CoverColors();
+        if (!cover && Cover is { } unused) { Cover = null; unused.Dispose(); }
         if (On(LightMode.CpuLoad) && _cpu == null) _cpu = new CpuMeter();
         if (!On(LightMode.CpuLoad) && _cpu != null) { _cpu.Dispose(); _cpu = null; }
     }
@@ -721,12 +728,13 @@ public sealed partial class LightingEngine : IDisposable
         var ring = Ringing ? Origin(RingDevice, RingX, RingY) : (0.5, 0.5);
         var center = over?.Center ?? Center;
         var musicOn = CurrentMusicTarget();
+        var (c1, c2) = MusicColors(over?.Mode ?? Mode, over?.C1 ?? Color1, over?.C2 ?? Color2);
         // läuft der Effekt je Gerät, gilt der Mittelpunkt als dieselbe Stelle auf dem Gerät
         var (cx, cy) = musicOn.Spread == MusicSpread.Across ? Origin(center.Device, center.X, center.Y) : (center.X, center.Y);
         return new EffectContext
         {
             ForLeds = forLeds, Own = over == null ? OwnContexts(keys, now, forLeds) : null,
-            Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
+            Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = c1, C2 = c2,
             MusicOn = musicOn,
             Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
             KeyLayer = over?.KeyLayer ?? KeyLayer, KeyColor = over?.KeyColor ?? KeyColor,
@@ -740,6 +748,10 @@ public sealed partial class LightingEngine : IDisposable
         };
     }
 
+    /// <summary>Musik-Effekte nehmen auf Wunsch die Farben vom Cover.</summary>
+    private ((byte R, byte G, byte B) C1, (byte R, byte G, byte B) C2) MusicColors(LightMode mode, (byte R, byte G, byte B) c1, (byte R, byte G, byte B) c2) =>
+        Cover is { } cover && Effects.NeedsAudio(mode, null) ? cover.Apply(c1, c2) : (c1, c2);
+
     /// <summary>Zutaten für jedes Gerät mit eigenem Effekt: Es ist dann sein eigener kleiner Aufbau (0…1 im Gerät).</summary>
     private Dictionary<string, EffectContext>? OwnContexts(KeyPress[] keys, double now, bool forLeds)
     {
@@ -749,9 +761,10 @@ public sealed partial class LightingEngine : IDisposable
         {
             if (!d.Enabled || !own.TryGetValue(d.Id, out var look)) continue;
             bool atCenter = look.Center.Device != d.Id;
+            var (c1, c2) = MusicColors(look.Mode, look.C1, look.C2);
             result[d.Id] = new EffectContext
             {
-                ForLeds = forLeds, Mode = look.Mode, Custom = look.Custom, C1 = look.C1, C2 = look.C2,
+                ForLeds = forLeds, Mode = look.Mode, Custom = look.Custom, C1 = c1, C2 = c2,
                 CX = atCenter ? 0.5 : look.Center.X, CY = atCenter ? 0.5 : look.Center.Y,
                 T = _ownPhase.GetValueOrDefault(d.Id), RealTime = now, Screen = _screen, Audio = _audio, Cpu = _cpu,
                 Keys = Effects.NeedsKeys(look.Mode) ? OwnKeys(keys, d) : Array.Empty<KeyPress>(),
@@ -865,6 +878,7 @@ public sealed partial class LightingEngine : IDisposable
         _screen?.Dispose();
         _audio?.Dispose();
         _cpu?.Dispose();
+        Cover?.Dispose();
         _load?.Dispose();
 
         lock (_orderLock) _g502?.Dispose();

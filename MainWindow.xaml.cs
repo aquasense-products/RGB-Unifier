@@ -35,7 +35,8 @@ public partial class MainWindow : Window
     private bool _devicesShownOnce;
 
     // Infobereich, Autostart, Discord
-    private readonly bool _startedByAutostart = Environment.GetCommandLineArgs().Contains(Autostart.Flag);
+    // auch ein Startbefehl soll nicht das Fenster in den Vordergrund holen
+    private readonly bool _startedByAutostart = Environment.GetCommandLineArgs().Contains(Autostart.Flag) || StartCommands.Parse(Environment.GetCommandLineArgs().Skip(1).ToList()).Count > 0;
     private System.Windows.Forms.NotifyIcon? _tray;
     private DiscordCallWatcher? _discord;
     private System.Windows.Threading.DispatcherTimer? _ringTest;
@@ -243,6 +244,8 @@ public partial class MainWindow : Window
         BakeCustom();
         _engine.Mode = mode;
         _engine.MusicSource = _settings.MusicSource;
+        _engine.MirrorScreen = _settings.MirrorScreen ?? "";
+        _engine.CoverColors = _settings.CoverColors;
         _engine.MusicOn = new MusicTarget(_settings.MusicSpread, _settings.MusicDevice ?? "");
         _engine.ShortcutKeys = _settings.ShortcutKeys;
         _engine.KeyLayer = Enum.IsDefined(_settings.KeyLayer) ? _settings.KeyLayer : KeyLayer.Off;

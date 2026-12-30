@@ -30,6 +30,25 @@ public static class ImagePalette
         return FromPixels(pixels, max);
     }
 
+    /// <summary>Farben aus einem Bild im Speicher, auch aus einem Hintergrund-Thread; wirft, wenn es kein lesbares Bild ist.</summary>
+    public static List<string> FromImage(byte[] file, int max)
+    {
+        using var stream = new MemoryStream(file);
+        using var image = new System.Drawing.Bitmap(stream);
+        using var small = new System.Drawing.Bitmap(Side, Side, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = System.Drawing.Graphics.FromImage(small))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.DrawImage(image, 0, 0, Side, Side);
+        }
+        var pixels = new byte[Side * Side * 4];
+        var data = small.LockBits(new System.Drawing.Rectangle(0, 0, Side, Side), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try { System.Runtime.InteropServices.Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
+        finally { small.UnlockBits(data); }
+        return FromPixels(pixels, max);
+    }
+
     /// <summary>Farben aus Bildpunkten (B, G, R, A). Gleiches Bild ergibt immer gleiche Farben; mindestens eine kommt heraus.</summary>
     public static List<string> FromPixels(byte[] bgra, int max)
     {

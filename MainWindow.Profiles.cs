@@ -178,6 +178,7 @@ public partial class MainWindow
             var p = _settings.UsageProfiles[index];
             CopyCode(ShareCode.Create(p, _settings.CustomEffects), p.Name);
         }));
+        items.Add((Loc.T("Startbefehl kopieren"), () => CopyCommand(_settings.UsageProfiles[index].Name)));
         if (_settings.UsageProfiles.Count > 1) items.Add((Loc.T("Löschen"), () => DeleteProfile(index)));
         ShowPicker(anchor, items, "");
     }

@@ -22,11 +22,14 @@ public static class News
     {
         new("1.12", new NewsItem[]
         {
-            new("Licht beim Tippen", "Zu jedem Effekt: Tasten leuchten auf, schicken eine Welle los oder sprühen Funken. Rechts unter „Beim Tippen“. Idee von RedPanda2507."),
+            new("Licht beim Tippen", "Tasten leuchten auf, schlagen Wellen oder sprühen Funken, bei jedem Effekt. Idee von RedPanda2507."),
             new("Favoriten abwechseln", "Deine Lieblings-Effekte laufen der Reihe nach, du bestimmst die Zeit. Zu finden unter „Einstellungen“ › „Automatik“."),
-            new("Farben aus einem Bild", "Beim eigenen Effekt auf „Aus Bild …“ klicken und ein Foto oder Hintergrundbild wählen."),
+            new("Farben aus Covern und Bildern", "Musik-Effekte nehmen auf Wunsch die Farben vom Albumcover, eigene Effekte über „Aus Bild …“ die Farben eines Fotos."),
+            new("Zweiter Bildschirm", "Der Effekt „Bildschirm“ spiegelt jetzt jeden Monitor."),
+            new("Farbabgleich", "Damit Weiß überall gleich aussieht: Gerät anklicken."),
+            new("Feststelltaste und Akku-Warnung", "Zwei neue Schalter unter „Einstellungen“ › „Anzeigen“."),
+            new("Startbefehle", "Profil wechseln per Verknüpfung oder Stream Deck, siehe Hilfe."),
             new("Logitech und SteelSeries verbinden sich selbst", "Startest du G Hub oder SteelSeries GG erst später, kommen die Geräte ohne Neustart dazu."),
-            new("Dunkle Titelleiste", "Der Streifen ganz oben ist jetzt in allen Fenstern der App dunkel."),
         }),
     };
 

@@ -111,6 +111,10 @@ public sealed class Settings
     public string CapsColor { get; set; } = "#FFFFFF";
     /// <summary>Kurz rot aufblitzen, wenn Maus oder Headset fast leer ist.</summary>
     public bool BatteryWarn { get; set; }
+    /// <summary>Bildschirm-Spiegelung: Windows-Name des Bildschirms, leer = Hauptbildschirm.</summary>
+    public string MirrorScreen { get; set; } = "";
+    /// <summary>Musik-Effekte nehmen die Farben vom Cover des laufenden Titels.</summary>
+    public bool CoverColors { get; set; }
     /// <summary>Bis zu dieser Version hat der Nutzer die Neuigkeiten gesehen; leer = von 1.11 oder älter aktualisiert.</summary>
     public string SeenVersion { get; set; } = "";
 

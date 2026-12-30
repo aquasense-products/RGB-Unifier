@@ -20,9 +20,11 @@ public partial class App : Application
 #endif
     private const string MutexName = "RGBUnifier.EineKopie" + Suffix;
     private const string ShowEventName = "RGBUnifier.Zeigen" + Suffix;
+    private static string CommandPipe => StartCommands.PipeName(Suffix);
     private const string QuitEventName = "RGBUnifier.Beenden" + Suffix;
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent, _quitEvent;
+    private IDisposable? _commands;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -39,6 +41,7 @@ public partial class App : Application
         if (e.Args.Length == 2 && e.Args[0] == "--verbindung-test") { ConnectionTest.Run(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--pegel-test") { AudioLevelTest.Run(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--ton-test") { Task.Run(() => RgbZentrale.MainWindow.AudioTest(e.Args[1])).Wait(); Shutdown(); return; }
+        if (e.Args.Length == 2 && e.Args[0] == "--cover-test") { Task.Run(() => CoverTest.Run(e.Args[1])).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--akku-test") { BatteryTest.Run(e.Args[1], Shutdown); return; }
         if (e.Args.Length >= 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
 #endif
@@ -54,6 +57,10 @@ public partial class App : Application
         // Neue Freunde-Version (heruntergeladene exe) gestartet, während eine alte Kopie läuft – z. B. unsichtbar
         // im Infobereich: weitermachen; die alte wird beendet, sobald feststeht, dass die neue sie ersetzt
         bool replacing = !first && Installer.IsSingleFile && !Installer.RunningInstalled;
+
+        // Startbefehl: an die laufende Kopie weitergeben, egal welche Datei gestartet wurde
+        var commands = StartCommands.Parse(e.Args);
+        if (!first && commands.Count > 0 && StartCommands.Send(e.Args, CommandPipe, 3000)) { Shutdown(); return; }
 
         if (!first && !replacing)
         {
@@ -91,6 +98,9 @@ public partial class App : Application
         }) { IsBackground = true, Name = "Fenster zeigen" };
         listener.Start();
 
+        if (commands.Count > 0) window.RunCommands(commands);
+        _commands = StartCommands.Serve(CommandPipe, list => Dispatcher.BeginInvoke(() => window.RunCommands(list)));
+
         // Eine neuere Version bittet um Platz: sauber beenden (Licht an die Hersteller-Programme zurückgeben)
         var quitListener = new Thread(() =>
         {
@@ -114,6 +124,7 @@ public partial class App : Application
         string log = Path.Combine(Environment.GetEnvironmentVariable("UPDATETEST_LOG") ?? Path.GetTempPath(), "updatetest.log");
         void W(string m) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} pid {Environment.ProcessId} v{Installer.Version} {Environment.ProcessPath}: {m}\n");
         W("läuft");
+        _commands = StartCommands.Serve(CommandPipe, list => W("Befehl: " + string.Join(", ", list.Select(c => c.Kind + "=" + c.Value))));
         if (Environment.GetEnvironmentVariable("UPDATETEST_OLD") == "1") { W("alte Version (ohne Beenden-Signal)"); return; }
         _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
         new Thread(() => { if (_quitEvent.WaitOne()) { W("Beenden-Signal erhalten"); Dispatcher.Invoke(Shutdown); } }) { IsBackground = true }.Start();

@@ -215,6 +215,12 @@
                         </StackPanel>
 
                         <!-- nur bei Musik-Effekten -->
+                        <StackPanel x:Name="ScreenPanel" Margin="0,14,0,0" Visibility="Collapsed"/>
+                        <StackPanel x:Name="CoverPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                            <CheckBox x:Name="CoverCheck" Content="Farben vom Albumcover" Checked="Cover_Changed" Unchecked="Cover_Changed"/>
+                            <TextBlock Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Nimmt die Farben vom Cover des laufenden Titels, zum Beispiel aus Spotify oder dem Browser. Ohne Cover gelten deine Farben."/>
+                        </StackPanel>
                         <StackPanel x:Name="MusicPanel" Margin="0,14,0,0">
                             <TextBlock Text="Wo läuft der Effekt?" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
                             <WrapPanel>

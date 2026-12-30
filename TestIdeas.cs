@@ -134,6 +134,141 @@ public partial class MainWindow
                 _settings.BatteryWarn = false;
                 bool Flashing() { var c = _engine.Context(); return c.RealTime - c.FlashStart < c.FlashLength; }
             }),
+            ("i07-bildschirme", () =>
+            {
+                var main = new MonitorArea("A", 0, 0, 3440, 1440, true);
+                var side = new MonitorArea("B", -1920, 200, 1920, 1080, false);
+                var both = new[] { side, main };
+                Is("gewählter Bildschirm", Monitors.Pick(both, "B") == side);
+                Is("nichts gewählt oder abgesteckt: Hauptbildschirm", Monitors.Pick(both, "") == main && Monitors.Pick(both, "weg") == main);
+                Is("gar kein Bildschirm", Monitors.Pick(Array.Empty<MonitorArea>(), "B") == null);
+                var real = Monitors.All();
+                Is($"echte Bildschirme: {string.Join(", ", real.Select(m => $"{m.X}/{m.Y} {m.W}×{m.H}"))}", real.Count == System.Windows.Forms.Screen.AllScreens.Length && real.Count(m => m.Primary) == 1 && real.All(m => m.W > 100 && m.H > 100));
+                using var sampler = new ScreenSampler();
+                foreach (var m in real)
+                {
+                    sampler.Screen = m.Name;
+                    System.Threading.Thread.Sleep(700);
+                    var c = sampler.Sample(-1, 0);
+                    Is($"fotografiert Bildschirm {m.X}/{m.Y} (Durchschnitt {c.R:0} {c.G:0} {c.B:0})", sampler.Area == m && c.R + c.G + c.B > 1);
+                }
+                var panel = new StackPanel();
+                FillScreenChoice(panel, new() { main });
+                Is("ein Bildschirm: keine Auswahl", !Find<RadioButton>(panel).Any());
+                FillScreenChoice(panel, both.ToList());
+                var choices = Find<RadioButton>(panel).ToList();
+                Is("zwei Bildschirme: Auswahl, Hauptbildschirm vorne", choices.Count == 2 && choices[0].IsChecked == true && choices[0].Content as string == Loc.T("Hauptbildschirm"));
+                if (choices.Count == 2) choices[1].IsChecked = true;
+                Is("Wahl wirkt und wird gemerkt", _engine.MirrorScreen == "B" && _settings.MirrorScreen == "B");
+                _settings.MirrorScreen = _engine.MirrorScreen = "";
+                _tiles["Screen"].IsChecked = true;
+            }),
+            ("i08-cover", () =>
+            {
+                static byte[] Picture(System.Drawing.Color left, System.Drawing.Color right)
+                {
+                    using var bmp = new System.Drawing.Bitmap(300, 300);
+                    using (var g = System.Drawing.Graphics.FromImage(bmp)) { g.Clear(left); using var b = new System.Drawing.SolidBrush(right); g.FillRectangle(b, 150, 0, 150, 300); }
+                    using var file = new MemoryStream();
+                    bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                    return file.ToArray();
+                }
+                double now = 0;
+                int loaded = 0;
+                string title = "eins";
+                byte[]? cover = Picture(System.Drawing.Color.Red, System.Drawing.Color.Blue);
+                bool playing = true;
+                var own = ((byte)1, (byte)2, (byte)3);
+                using var colors = new CoverColors(() => Task.FromResult(playing ? new NowTrack(title, () => { loaded++; return Task.FromResult(cover); }) : null), () => now);
+                bool Shows((byte, byte, byte) a, (byte, byte, byte) b) { var (x, y) = colors.Apply(own, own); return x == a && y == b || x == b && y == a; }
+                void Check(int times = 1) { for (int i = 0; i < times; i++) colors.Check().Wait(); now += 10; }
+                Is("vor dem ersten Titel: eigene Farben", Shows(own, own));
+                Check();
+                Is("Farben vom Cover", Shows((255, 0, 0), (0, 0, 255)));
+                Check(10);
+                Is("Cover wird nicht ständig neu geladen", loaded <= 3);
+                // Titel wechselt, das Bild kommt erst danach
+                title = "zwei";
+                colors.Check().Wait();
+                cover = Picture(System.Drawing.Color.Lime, System.Drawing.Color.Lime);
+                Check();
+                Is("neuer Titel, Bild kommt verspätet", Shows((0, 255, 0), (0, 255, 0)));
+                title = "drei"; cover = Picture(System.Drawing.Color.Red, System.Drawing.Color.Red);
+                colors.Check().Wait();
+                now += 0.5;
+                var (half, _) = colors.Apply(own, own);
+                Is($"weicher Übergang ({half})", half.R is > 20 and < 235 && half.G is > 20 and < 235);
+                now += 10;
+                title = "vier"; cover = null;
+                Check(4);
+                Is("Titel ohne Cover: eigene Farben", Shows(own, own));
+                title = "fünf"; cover = new byte[] { 1, 2, 3 };
+                Check(4);
+                Is("kaputtes Bild: eigene Farben", Shows(own, own));
+                title = "sechs"; cover = Picture(System.Drawing.Color.Red, System.Drawing.Color.Red);
+                Check();
+                playing = false;
+                Check();
+                Is("Musik aus: eigene Farben", Shows(own, own));
+
+                playing = true; title = "sieben";
+                Check();
+                _engine.Cover = colors;
+                _tiles["Music"].IsChecked = true;
+                Is("Musik-Effekt nimmt die Cover-Farben", _engine.Context().C1 == (255, 0, 0));
+                _tiles["Solid"].IsChecked = true;
+                Is("andere Effekte nicht", _engine.Context().C1 != (255, 0, 0));
+                _engine.Cover = null;
+                _tiles["Music"].IsChecked = true;
+                Is("Vorgabe aus", !_settings.CoverColors);
+                var check = FindName("CoverCheck") as CheckBox;
+                Is("Haken beim Musik-Effekt", check?.IsVisible == true);
+                if (check != null) check.IsChecked = true;
+                Is("Haken wirkt und wird gemerkt", _engine.CoverColors && _settings.CoverColors);
+            }),
+            ("i09-startbefehle", () =>
+            {
+                static string Read(params string[] args) => string.Join(" ", StartCommands.Parse(args).Select(c => $"{c.Kind}={c.Value}"));
+                Is("Profil", Read("--profil", "Zocken") == "profil=Zocken" && Read("--profil=Mein Spiel") == "profil=Mein Spiel");
+                Is("Licht", Read("--licht", "aus") == "licht=aus" && Read("--licht", "AN") == "licht=an" && Read("--licht", "um") == "licht=um");
+                Is("Helligkeit", Read("--helligkeit", "40") == "helligkeit=40" && Read("--helligkeit", "900") == "" && Read("--helligkeit", "x") == "");
+                Is("englisch", Read("--profile", "A", "--light", "off", "--brightness", "5") == "profil=A licht=aus helligkeit=5" && Read("--light", "toggle", "--light", "on") == "licht=um licht=an");
+                Is("Unbekanntes und Halbes bleibt liegen", Read("--autostart") == "" && Read("--profil") == "" && Read("--licht", "blau") == "" && Read("--profil", "--licht", "aus") == "licht=aus");
+                Is("Zeile zum Kopieren", StartCommands.For(@"C:\A B\RGB Unifier.exe", "Zocken") == "\"C:\\A B\\RGB Unifier.exe\" --profil \"Zocken\"");
+
+                string pipe = "RGBU-Test-" + Guid.NewGuid().ToString("N");
+                var got = new List<string>();
+                Is("keine Kopie läuft: Senden meldet das", !StartCommands.Send(new[] { "--licht", "aus" }, pipe, 200));
+                using (StartCommands.Serve(pipe, l => { lock (got) got.AddRange(l.Select(c => c.Kind + "=" + c.Value)); }))
+                {
+                    Is("Senden klappt", StartCommands.Send(new[] { "--profil", "Zöcken ü „1“" }, pipe, 2000));
+                    using (var junk = new System.IO.Pipes.NamedPipeClientStream(".", pipe, System.IO.Pipes.PipeDirection.Out))
+                    {
+                        junk.Connect(2000);
+                        try { junk.Write(new byte[100_000]); } catch (IOException) { }
+                    }
+                    Is("nach Müll geht es weiter", StartCommands.Send(new[] { "--licht", "um" }, pipe, 2000));
+                    System.Threading.Thread.Sleep(300);
+                    lock (got) Is("beides kommt an: " + string.Join(", ", got), got.SequenceEqual(new[] { "profil=Zöcken ü „1“", "licht=um" }));
+                }
+
+                _settings.UsageProfiles.Add(new UsageProfile { Name = "Zocken" }); BuildProfileTabs();
+                void Run(params string[] args) => RunCommands(StartCommands.Parse(args));
+                Run("--profil", "zocken ");
+                Is("Profil gewechselt", ActiveProfile.Name == "Zocken" && _settings.ActiveUsageProfile == 1);
+                Run("--profil", "gibt es nicht");
+                Is("unbekanntes Profil ändert nichts", _settings.ActiveUsageProfile == 1);
+                Run("--licht", "aus"); Run("--licht", "aus");
+                Is("Licht aus bleibt aus", _engine.Off);
+                Run("--licht", "an");
+                Is("Licht an", !_engine.Off);
+                Run("--licht", "um");
+                Is("umschalten", _engine.Off);
+                Run("--licht", "an", "--helligkeit", "40", "--profil", _settings.UsageProfiles[0].Name);
+                Is("mehrere auf einmal", !_engine.Off && _settings.ActiveUsageProfile == 0);
+                Run("--helligkeit", "40");
+                Is("Helligkeit", Math.Abs(_engine.Brightness - 0.4) < 0.001);
+            }),
             ("i06-anzeigen", () => { ShowSettings(true); TabDisplay.IsChecked = true; }),
             ("i06b-anzeigen-unten", () => SettingsScroll.ScrollToEnd()),
         };

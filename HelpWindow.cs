@@ -143,6 +143,17 @@ public sealed class HelpWindow : Window
             Array.Empty<(string, string)>(),
             Loc.T("Die Maus speichert jede Änderung und läuft deshalb nicht mit den Live-Effekten mit. DPI und Tasten bleiben unberührt. Klappt es nicht: bitte einen Fehlerbericht schicken.")),
 
+        new("befehle", Loc.T("Startbefehle"), Array.Empty<string>(),
+            Loc.T("Profil und Licht per Verknüpfung oder Stream Deck umschalten. Läuft RGB Unifier schon, öffnet sich dabei kein Fenster."),
+            new[]
+            {
+                Loc.T("Rechtsklick auf ein Profil › „Startbefehl kopieren“. In der Zwischenablage liegt dann zum Beispiel: \"C:\\…\\RGB Unifier.exe\" --profil \"Zocken\""),
+                Loc.T("Verknüpfung: Rechtsklick auf den Desktop › „Neu“ › „Verknüpfung“ und die Zeile einfügen."),
+                Loc.T("Stream Deck: Aktion „System: Öffnen“ wählen und die Zeile bei „App/Datei“ einfügen."),
+                Loc.T("Statt --profil geht auch --licht an, --licht aus, --licht um (umschalten) und --helligkeit 40. Mehrere hintereinander sind erlaubt."),
+            },
+            Array.Empty<(string, string)>()),
+
         new("probleme", Loc.T("Wenn etwas nicht geht"), Array.Empty<string>(),
             Loc.T("So findest du schnell heraus, woran es liegt."),
             new[]
