@@ -57,6 +57,8 @@ public sealed class EffectContext
     public MusicTarget MusicOn = MusicTarget.All;   // nur bei Musik-Effekten etwas anderes als All
     public BakedEffect? Custom;                 // eigener Effekt (Mode = Custom)
     public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
+    public KeyLayer KeyLayer;        // Zusatz beim Tippen, liegt über dem Effekt (siehe KeyLayer.cs)
+    public (byte R, byte G, byte B) KeyColor;
     public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
 
     // Extras über jedem Effekt
@@ -323,7 +325,7 @@ public static partial class Effects
     public static (double R, double G, double B) Final(in LedPoint p, EffectContext c)
     {
         if (c.TestT >= 0) return TestPattern(p, c.TestT);
-        var color = Placed(p, c);
+        var color = WithKeyLayer(p, c, Placed(p, c));
         if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
 
         if (p.Key != RGB.NET.Core.LedId.Invalid)

@@ -245,6 +245,8 @@ public partial class MainWindow : Window
         _engine.MusicSource = _settings.MusicSource;
         _engine.MusicOn = new MusicTarget(_settings.MusicSpread, _settings.MusicDevice ?? "");
         _engine.ShortcutKeys = _settings.ShortcutKeys;
+        _engine.KeyLayer = Enum.IsDefined(_settings.KeyLayer) ? _settings.KeyLayer : KeyLayer.Off;
+        _engine.KeyColor = Settings.FromHex(_settings.KeyColor, (255, 255, 255));
         if (_settings.Mode == LightMode.SixtyPercent)
         {
             // 60%-Keyboard war kurz ein eigener Effekt – jetzt ein Schalter über jedem Effekt
@@ -321,6 +323,8 @@ public partial class MainWindow : Window
         _settings.Reverse = _engine.Reverse;
         _settings.DiscordCalls = DiscordCheck.IsChecked == true;
         _settings.ShortcutKeys = _engine.ShortcutKeys;
+        _settings.KeyLayer = _engine.KeyLayer;
+        _settings.KeyColor = Settings.ToHex(_engine.KeyColor);
         var devices = _engine.Devices;
         if (devices.Count > 0)
         {
@@ -384,10 +388,10 @@ public partial class MainWindow : Window
         UpdateKeyHook();
     }
 
-    /// <summary>Tasten-Erkennung nur, solange die Tastenbeleuchtung läuft (auch über ein Programm-Profil).</summary>
+    /// <summary>Tasten-Erkennung nur, solange ein Effekt oder der Zusatz beim Tippen sie braucht (auch über ein Programm-Profil).</summary>
     private void UpdateKeyHook()
     {
-        bool needed = _engine.Running().Any(r => Effects.NeedsKeys(r.Mode));
+        bool needed = _engine.WantsKeys;
         if (needed && _keyHook == null)
         {
             _keyHook = new KeyHook();

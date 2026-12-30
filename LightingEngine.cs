@@ -77,6 +77,8 @@ public sealed partial class LightingEngine : IDisposable
     public volatile bool Off;          // "Licht aus" in der Kopfleiste
     public volatile bool Ringing;      // Discord-Anruf kommt rein
     public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
+    public volatile KeyLayer KeyLayer; // Zusatz beim Tippen über dem Effekt
+    public (byte R, byte G, byte B) KeyColor = (255, 255, 255);
     private double _ringStart;
     // Startpunkt der Anruf-Wellen: Gerät (Id) + Stelle darin (0…1); leer = Mitte aller Geräte
     public volatile string RingDevice = "";
@@ -147,6 +149,9 @@ public sealed partial class LightingEngine : IDisposable
         foreach (var d in Devices)
             if (d.Enabled && own.TryGetValue(d.Id, out var look)) yield return (look.Mode, look.Custom);
     }
+
+    /// <summary>Reagiert gerade irgendetwas auf Tasten? Nur dann werden sie überhaupt erkannt.</summary>
+    public bool WantsKeys => (Active?.KeyLayer ?? KeyLayer) != KeyLayer.Off || Running().Any(r => Effects.NeedsKeys(r.Mode));
 
     private bool Runs(LightMode mode) => Running().Any(r => r.Mode == mode);
 
@@ -715,6 +720,7 @@ public sealed partial class LightingEngine : IDisposable
             Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = over?.C1 ?? Color1, C2 = over?.C2 ?? Color2,
             MusicOn = musicOn,
             Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
+            KeyLayer = over?.KeyLayer ?? KeyLayer, KeyColor = over?.KeyColor ?? KeyColor,
             MicMuted = (over?.MicIndicator ?? MicIndicator) && MicMuted,
             Highlight = _highlight, HighlightColor = _highlightColor,
             LoadBar = load != null, LoadSplit = over?.LoadSplit ?? LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,

@@ -69,6 +69,8 @@ public partial class MainWindow
         _settings.Brightness = p.Brightness;
         _settings.Reverse = p.Reverse;
         _settings.ShortcutKeys = p.ShortcutKeys;
+        _settings.KeyLayer = p.KeyLayer;
+        _settings.KeyColor = p.KeyColor;
     }
 
     /// <summary>Aktuelles Licht ins gewählte Profil schreiben (läuft bei jedem Speichern mit).</summary>
@@ -84,6 +86,8 @@ public partial class MainWindow
         p.Brightness = _engine.Brightness;
         p.Reverse = _engine.Reverse;
         p.ShortcutKeys = _engine.ShortcutKeys;
+        p.KeyLayer = _engine.KeyLayer;
+        p.KeyColor = Settings.ToHex(_engine.KeyColor);
     }
 
     private static string ClipName(string name)

@@ -351,6 +351,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.NewsSteps(dir);
         }
+        // UPDATETEST_NUR=taste: Zusatz beim Tippen über dem Effekt, Ergebnis in taste.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "taste")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.KeyLayerSteps(dir);
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {

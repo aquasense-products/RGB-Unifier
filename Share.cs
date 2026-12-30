@@ -87,6 +87,8 @@ public static class ShareCode
         p.CustomId = p.Mode == LightMode.Custom ? effect!.Id : "";
         if (!IsColor(p.Color1)) p.Color1 = "#00AAFF";
         if (!IsColor(p.Color2)) p.Color2 = "#FF008C";
+        if (!Enum.IsDefined(p.KeyLayer)) p.KeyLayer = KeyLayer.Off;
+        if (!IsColor(p.KeyColor)) p.KeyColor = "#FFFFFF";
         p.Speed = Math.Clamp(p.Speed, 0.1, 3);
         p.Brightness = Math.Clamp(p.Brightness, 0, 1);
         p.Centers = new();

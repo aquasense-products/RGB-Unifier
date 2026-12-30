@@ -14,6 +14,8 @@ public sealed class Settings
     public bool Reverse { get; set; }
     public bool DiscordCalls { get; set; } = true;
     public bool ShortcutKeys { get; set; }
+    public KeyLayer KeyLayer { get; set; }
+    public string KeyColor { get; set; } = "#FFFFFF";
     public List<string> DeviceOrder { get; set; } = new();
     public List<string> DisabledDevices { get; set; } = new();
     /// <summary>Platz jedes Geräts in der Vorschau-Anordnung: Id → [x, y].</summary>

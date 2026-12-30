@@ -233,6 +233,10 @@
                             <TextBlock x:Name="MusicHint" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         </StackPanel>
 
+                        <!-- Zusatz beim Tippen, liegt über dem Effekt -->
+                        <TextBlock Text="Beim Tippen" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
+                        <StackPanel x:Name="KeyLayerPanel"/>
+
                         <TextBlock Text="Regler" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
                         <Grid>
                             <Grid.ColumnDefinitions>

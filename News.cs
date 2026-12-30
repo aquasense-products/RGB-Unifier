@@ -22,6 +22,7 @@ public static class News
     {
         new("1.12", new NewsItem[]
         {
+            new("Licht beim Tippen", "Zu jedem Effekt: Tasten leuchten auf, schicken eine Welle los oder sprühen Funken. Rechts unter „Beim Tippen“. Idee von RedPanda2507."),
             new("Favoriten abwechseln", "Deine Lieblings-Effekte laufen der Reihe nach, du bestimmst die Zeit. Zu finden unter „Einstellungen“ › „Automatik“."),
             new("Farben aus einem Bild", "Beim eigenen Effekt auf „Aus Bild …“ klicken und ein Foto oder Hintergrundbild wählen."),
             new("Logitech und SteelSeries verbinden sich selbst", "Startest du G Hub oder SteelSeries GG erst später, kommen die Geräte ohne Neustart dazu."),

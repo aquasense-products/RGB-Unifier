@@ -165,6 +165,7 @@ public partial class MainWindow
         CenterPanel.Visibility = info.UsesCenter ? Visibility.Visible : Visibility.Collapsed;
         MusicPanel.Visibility = Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? Visibility.Visible : Visibility.Collapsed;
         CenterStatus.Text = CenterText(_engine.Center);
+        UpdateKeyLayer();
 
         bool was = _loading;
         _loading = true;
@@ -691,6 +692,16 @@ public partial class MainWindow
         if (info.UsesSpeed) switches.Children.Add(Check(Loc.T("Richtung umkehren"), look.Reverse, on => { look.Reverse = on; Apply(); }));
         if (device == null) switches.Children.Add(Check(Loc.T("60%-Keyboard"), look.ShortcutKeys, on => { look.ShortcutKeys = on; Apply(); }));
         details.Children.Add(switches);
+
+        if (look is AppProfile)
+        {
+            var label = new TextBlock { Text = Loc.T("Beim Tippen"), FontSize = 12, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 6, 0, 4) };
+            var keys = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+            FillKeyLayer(keys, "KeyLayer" + Guid.NewGuid().ToString("N"), look.Mode, Enum.IsDefined(look.KeyLayer) ? look.KeyLayer : KeyLayer.Off, look.KeyColor,
+                (layer, hex) => { look.KeyLayer = layer; look.KeyColor = hex; Apply(); });
+            details.Children.Add(label);
+            details.Children.Add(keys);
+        }
 
         if (info.UsesCenter)
         {
