@@ -145,6 +145,21 @@ public static class CorsairBattery
     }
 }
 
+/// <summary>Wann vor einem fast leeren Akku gewarnt wird: einmal, und erst nach dem Aufladen wieder.</summary>
+public sealed class BatteryAlarm
+{
+    /// <summary>Gewarnt wird ab 15 %. Erst ab 30 % gilt der Akku als aufgeladen – Corsair meldet das Laden selbst nicht.</summary>
+    private const int Low = 15, Fresh = 30;
+    private readonly HashSet<(bool, string)> _warned = new();
+
+    public bool Due(BatteryInfo b)
+    {
+        var key = (b.IsMouse, b.Name);
+        if (b.Charging || b.Percent >= Fresh) { _warned.Remove(key); return false; }
+        return b.Percent is > 0 and <= Low && _warned.Add(key);   // 0 % melden Geräte, die gerade nicht antworten
+    }
+}
+
 /// <summary>Zeichnet Maus oder Headset, von unten bis zum Akkustand gefüllt.</summary>
 public static class BatteryIcon
 {
@@ -231,11 +246,18 @@ public sealed class BatteryTray : IDisposable
         _timer.Tick += (_, _) => Refresh();
     }
 
-    public void Show(bool mouse, bool headset)
+    /// <summary>Frisch gelesene Stände, auch wenn kein Symbol zu sehen ist.</summary>
+    public event Action<List<BatteryInfo>>? Updated;
+    private bool _watch;
+    private bool Needed => _watch || _mouse.Visible || _headset.Visible;
+
+    /// <param name="watch">Auch ohne Symbole lesen, für die Warnung bei fast leerem Akku.</param>
+    public void Show(bool mouse, bool headset, bool watch = false)
     {
         _mouse.SetVisible(mouse);
         _headset.SetVisible(headset);
-        if (mouse || headset) Refresh(); else _timer.Stop();
+        _watch = watch;
+        if (Needed) Refresh(); else _timer.Stop();
     }
 
     public static Task<List<BatteryInfo>> ReadAll() => Task.Run(async () =>
@@ -247,7 +269,7 @@ public sealed class BatteryTray : IDisposable
 
     public async void Refresh()
     {
-        if (_disposed || !(_mouse.Visible || _headset.Visible)) return;
+        if (_disposed || !Needed) return;
         if (_busy) { _again = true; return; }
         _busy = true;
         _timer.Stop();
@@ -262,10 +284,11 @@ public sealed class BatteryTray : IDisposable
                 if (_disposed) return;
                 _mouse.Set(list.FirstOrDefault(b => b.IsMouse));
                 _headset.Set(list.FirstOrDefault(b => !b.IsMouse));
+                Updated?.Invoke(list);
             } while (_again);
         }
         finally { _busy = false; }
-        if (!(_mouse.Visible || _headset.Visible)) return;
+        if (!Needed) return;
         _timer.Interval = TimeSpan.FromSeconds(_mouse.Missing || _headset.Missing ? 15 : 60);
         _timer.Start();
     }

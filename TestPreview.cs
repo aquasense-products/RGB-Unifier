@@ -357,6 +357,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.KeyLayerSteps(dir);
         }
+        // UPDATETEST_NUR=ideen: Farbabgleich, Feststelltaste, Akku-Warnung, Bildschirmwahl, Cover-Farben, Startbefehle; Ergebnis in ideen.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "ideen")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.IdeaSteps(dir);
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {

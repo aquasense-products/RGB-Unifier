@@ -430,6 +430,11 @@
                                         <CheckBox x:Name="HelperCheck" Content="Shortcut-Helfer" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
                                         <TextBlock Style="{StaticResource Hint}"
                                                    Text="Strg halten: A, C, V, X, Z, S leuchten blau. Alt Gr halten: alle Tasten mit Sonderzeichen (@ € { [ ] } \ ~ | …) leuchten orange."/>
+                                        <DockPanel MaxWidth="420" HorizontalAlignment="Left" LastChildFill="False">
+                                            <CheckBox x:Name="CapsCheck" Content="Feststelltaste leuchtet bei Großschreibung" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                            <Button x:Name="CapsColorButton" Style="{StaticResource Swatch}" ToolTip="Farbe ändern" Margin="10,0,0,0" Click="CapsColor_Click"/>
+                                        </DockPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Für Tastaturen, bei denen jede Taste einzeln leuchtet."/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Group}">
@@ -455,6 +460,7 @@
                                     <StackPanel>
                                         <CheckBox x:Name="BatteryMouseCheck" Content="Akkustand der Maus unten rechts" Margin="0,0,0,10" Checked="Battery_Changed" Unchecked="Battery_Changed"/>
                                         <CheckBox x:Name="BatteryHeadsetCheck" Content="Akkustand des Headsets unten rechts" Checked="Battery_Changed" Unchecked="Battery_Changed"/>
+                                        <CheckBox x:Name="BatteryWarnCheck" Content="Rot aufblitzen, wenn ein Akku fast leer ist" Margin="0,10,0,0" Checked="Battery_Changed" Unchecked="Battery_Changed"/>
                                         <TextBlock Style="{StaticResource Hint}" Text="Das Symbol füllt sich je nach Akku, Prozent beim Draufzeigen. Für kabellose Geräte von Logitech (G Hub) und Corsair (iCUE). Versteckt Windows es hinter dem kleinen Pfeil, zieh es einmal heraus."/>
                                     </StackPanel>
                                 </Border>

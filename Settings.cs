@@ -104,6 +104,13 @@ public sealed class Settings
     public bool FavoritesLoop { get; set; }
     public int FavoritesLoopMinutes { get; set; } = 10;
     public bool FavoritesLoopShuffle { get; set; }
+    /// <summary>Farbabgleich je Gerät: Anteil Rot, Grün, Blau (0,2…1). Fehlt eins, bleibt alles, wie es ist.</summary>
+    public Dictionary<string, double[]> DeviceTint { get; set; } = new();
+    /// <summary>Feststelltaste leuchtet, solange Großschreibung an ist.</summary>
+    public bool CapsLight { get; set; }
+    public string CapsColor { get; set; } = "#FFFFFF";
+    /// <summary>Kurz rot aufblitzen, wenn Maus oder Headset fast leer ist.</summary>
+    public bool BatteryWarn { get; set; }
     /// <summary>Bis zu dieser Version hat der Nutzer die Neuigkeiten gesehen; leer = von 1.11 oder älter aktualisiert.</summary>
     public string SeenVersion { get; set; } = "";
 

@@ -30,6 +30,8 @@ public abstract class DeviceEntry
     public volatile bool Enabled = true;
     /// <summary>Eigene Helligkeit dieses Geräts (0…1), zusätzlich zur allgemeinen.</summary>
     public double Level = 1;
+    /// <summary>Farbabgleich: Anteil von Rot, Grün und Blau (0…1), damit Weiß bei allen Marken gleich aussieht.</summary>
+    public volatile double[] Tint = { 1, 1, 1 };
 
     /// <summary>Flach = kaum Höhe (Leiste, Headset, Mausrad …): Effekte, die von oben nach unten laufen, wirken hier anders.</summary>
     public bool IsFlat => LedY.Length == 0 || LedY.Max() - LedY.Min() < 0.2;

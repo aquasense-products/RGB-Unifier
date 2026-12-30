@@ -82,6 +82,7 @@ public partial class MainWindow
     {
         MicCheck.IsChecked = _settings.MicIndicator;
         HelperCheck.IsChecked = _settings.ModifierHelp;
+        CapsCheck.IsChecked = _settings.CapsLight;
         LoadCheck.IsChecked = _settings.LoadBar;
         LoadSplitCheck.IsChecked = _settings.LoadSplit;
         NotifyCheck.IsChecked = _settings.NotifyFlash;
@@ -196,6 +197,8 @@ public partial class MainWindow
     {
         _engine.MicIndicator = MicCheck.IsChecked == true;
         _engine.ModifierHelp = HelperCheck.IsChecked == true;
+        _engine.CapsLight = CapsCheck.IsChecked == true;
+        ShowCapsColor();
         _engine.LoadBar = LoadCheck.IsChecked == true;
         _engine.LoadSplit = LoadSplitCheck.IsChecked == true;
         LoadSplitCheck.IsEnabled = _engine.LoadBar;
@@ -237,6 +240,7 @@ public partial class MainWindow
     {
         _settings.MicIndicator = MicCheck.IsChecked == true;
         _settings.ModifierHelp = HelperCheck.IsChecked == true;
+        _settings.CapsLight = CapsCheck.IsChecked == true;
         _settings.LoadBar = LoadCheck.IsChecked == true;
         _settings.LoadSplit = LoadSplitCheck.IsChecked == true;
         _settings.NotifyFlash = NotifyCheck.IsChecked == true;
@@ -292,8 +296,11 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(UpdateDark);
     }
 
-    private void UpdateDark() =>
+    private void UpdateDark()
+    {
         _engine.Dark = DarkCheck.IsChecked == true && (_locked || _displayOff || _suspended);
+        UpdateKeyHook();
+    }
 
     private static Guid ConsoleDisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
 

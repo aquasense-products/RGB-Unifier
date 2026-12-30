@@ -204,7 +204,8 @@ public static class KeyMap
 
     public static IEnumerable<LedId> Find(int scan, bool ext)
     {
-        if (!Map.TryGetValue(scan | (ext ? 0x100 : 0), out var names) && !Map.TryGetValue(scan, out names)) yield break;
+        // Nur Num und Umschalt rechts melden sich mal mit, mal ohne „erweitert“. Bei allen anderen wäre es eine fremde Taste (Lauter ist nicht B).
+        if (!Map.TryGetValue(scan | (ext ? 0x100 : 0), out var names) && !(scan is 0x45 or 0x36 && Map.TryGetValue(scan, out names))) yield break;
         foreach (var n in names)
             if (Enum.TryParse<LedId>("Keyboard_" + n, out var id)) yield return id;
     }

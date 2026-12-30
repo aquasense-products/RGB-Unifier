@@ -88,6 +88,12 @@ public sealed partial class LightingEngine : IDisposable
     public volatile bool MicIndicator;     // Mikrofon stumm → Esc und Headset rot
     public volatile bool MicMuted;
     public volatile bool ModifierHelp;     // Strg / Alt Gr halten → passende Tasten leuchten
+    public volatile bool CapsLight;        // Großschreibung an → Feststelltaste leuchtet
+    public (byte R, byte G, byte B) CapsColor = (255, 255, 255);
+    internal Func<bool> CapsState = () => (GetKeyState(0x14) & 1) != 0;
+    private double _whiteUntil = -1;
+    /// <summary>Alles weiß, damit man beim Farbabgleich vergleichen kann. 0 = wieder der Effekt.</summary>
+    public void ShowWhite(double seconds) => _whiteUntil = RealTime + seconds;
     public volatile bool LoadBar;          // PC-Auslastung auf der Zahlenreihe
     public volatile bool LoadSplit;        // links CPU, rechts GPU
     public volatile bool Dark;             // PC gesperrt oder Bildschirm aus
@@ -150,8 +156,8 @@ public sealed partial class LightingEngine : IDisposable
             if (d.Enabled && own.TryGetValue(d.Id, out var look)) yield return (look.Mode, look.Custom);
     }
 
-    /// <summary>Reagiert gerade irgendetwas auf Tasten? Nur dann werden sie überhaupt erkannt.</summary>
-    public bool WantsKeys => (Active?.KeyLayer ?? KeyLayer) != KeyLayer.Off || Running().Any(r => Effects.NeedsKeys(r.Mode));
+    /// <summary>Reagiert gerade irgendetwas auf Tasten? Nur dann werden sie überhaupt erkannt – bei dunklem Licht nie.</summary>
+    public bool WantsKeys => !Off && !Dark && !IdleDark && Devices.Any(d => d.Enabled) && ((Active?.KeyLayer ?? KeyLayer) != KeyLayer.Off || Running().Any(r => Effects.NeedsKeys(r.Mode)));
 
     private bool Runs(LightMode mode) => Running().Any(r => r.Mode == mode);
 
@@ -498,8 +504,10 @@ public sealed partial class LightingEngine : IDisposable
     // Tasten (für die Tastenbeleuchtung)
     // ======================================================================
 
-    public void KeyDown(int scan, bool ext)
+    public void KeyDown(int scan, bool ext, bool demo = false)
     {
+        // z. B. das künstliche Strg, das Windows bei Alt Gr mitschickt, oder Medientasten: gibt es auf keiner Tastatur als LED
+        if (!KeyMap.Find(scan, ext).Any()) return;
         var devices = Devices;
         var active = devices.Where(d => d.Enabled).ToList();
         var (places, bounds) = ActivePlaces(active);
@@ -513,17 +521,17 @@ public sealed partial class LightingEngine : IDisposable
                 int led = d.FindKey(id);
                 if (led < 0) continue;
                 var g = DeviceLayout.Global(places[d], bounds, d.LedX[led], d.LedY[led]);
-                AddKey(new KeyPress(g.X, g.Y, now, d, led));
+                AddKey(new KeyPress(g.X, g.Y, now, d, led) { Demo = demo });
                 found = true;
             }
             if (found) break;
         }
         if (!found)
         {
-            // Taste unbekannt (oder keine Tastatur mit Einzeltasten): Ring aus der Mitte der Tastatur
+            // keine Tastatur mit dieser Einzeltaste: Ring aus der Mitte der Tastatur
             var kb = active.FirstOrDefault(d => d.IsKeyboard);
             var g = kb != null ? DeviceLayout.Global(places[kb], bounds, 0.5, 0.5) : (X: 0.5, Y: 0.5);
-            AddKey(new KeyPress(g.X, g.Y, now, null, -1));
+            AddKey(new KeyPress(g.X, g.Y, now, null, -1) { Demo = demo });
         }
     }
 
@@ -699,6 +707,7 @@ public sealed partial class LightingEngine : IDisposable
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetKeyState(int key);
 
     /// <summary>Für die Vorschau in der App: dieselben Zutaten wie für die echten Geräte.</summary>
     public EffectContext Context(bool forLeds = false)
@@ -726,6 +735,7 @@ public sealed partial class LightingEngine : IDisposable
             LoadBar = load != null, LoadSplit = over?.LoadSplit ?? LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,
             TimerLeft = timerLeft, TimerColor = _timerColor, TimerOnFRow = HasFRow(),
             FlashStart = _flashStart, FlashLength = _flashLength, FlashColor = _flashColor,
+            White = now < _whiteUntil && !Dark, CapsOn = CapsLight && CapsState(), CapsColor = CapsColor,
             TestT = now - _testStart is >= 0 and < TestLength ? now - _testStart : -1,
         };
     }
@@ -792,6 +802,8 @@ public sealed partial class LightingEngine : IDisposable
 
     public RenderStats Stats { get; } = new();
 
+    private static readonly double[] NoTint = { 1, 1, 1 };
+
     private void RenderFrame()
     {
         long start = Stopwatch.GetTimestamp();
@@ -803,7 +815,7 @@ public sealed partial class LightingEngine : IDisposable
         var ctx = Context(forLeds: true);
         double brightness = Off || Dark || IdleDark ? 0 : Math.Clamp(EffectiveBrightness, 0, 1);
         if (IsNight) brightness = Math.Min(brightness, NightBrightness);
-        if (ctx.Ringing || ctx.TestT >= 0) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"
+        if (ctx.Ringing || ctx.TestT >= 0 || ctx.White) brightness = Math.Max(brightness, 0.8);   // ein Anruf (und das Testbild) ist immer zu sehen, auch bei "Licht aus"
         else if (!Dark && ctx.RealTime - ctx.FlashStart < ctx.FlashLength) brightness = Math.Max(brightness, 0.6);   // Benachrichtigung auch
 
         foreach (var entry in devices)
@@ -811,8 +823,9 @@ public sealed partial class LightingEngine : IDisposable
             int index = active.IndexOf(entry);
             bool flat = entry.IsFlat;
             double level = ctx.TestT >= 0 ? brightness : brightness * entry.Level;   // Testbild immer voll
+            var tint = ctx.TestT >= 0 ? NoTint : entry.Tint;
             if (!_faders.TryGetValue(entry.Id, out var fader)) _faders[entry.Id] = fader = new Fader();
-            fader.Begin(index < 0 ? default : KeyOf(entry.Id, ctx), ctx.RealTime, entry.LedCount, instant: ctx.TestT >= 0 || Dark);
+            fader.Begin(index < 0 ? default : KeyOf(entry.Id, ctx), ctx.RealTime, entry.LedCount, instant: ctx.TestT >= 0 || ctx.White || Dark);
             for (int i = 0; i < entry.LedCount; i++)
             {
                 if (index < 0) { var (r0, g0, b0) = fader.Mix(i, 0, 0, 0); entry.SetColor(i, ToByte(r0), ToByte(g0), ToByte(b0)); continue; }
@@ -823,7 +836,7 @@ public sealed partial class LightingEngine : IDisposable
                                      i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
                                      entry.Id, places[entry].H / places[entry].W, entry.Heat);
                 var (r, g, b) = Effects.Final(p, ctx);
-                (r, g, b) = fader.Mix(i, r * level, g * level, b * level);
+                (r, g, b) = fader.Mix(i, r * level * tint[0], g * level * tint[1], b * level * tint[2]);
                 entry.SetColor(i, ToByte(r), ToByte(g), ToByte(b));
             }
         }

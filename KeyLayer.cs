@@ -65,8 +65,9 @@ public partial class MainWindow
         _ => Loc.T("Legt ein Licht über den Effekt, sobald du tippst."),
     } + (layer == KeyLayer.Off ? "" : " " + Loc.T("Tasten werden nur für das Licht genutzt, nichts wird gespeichert."));
 
+    /// <param name="set">Nur was sich geändert hat, das andere ist null.</param>
     /// <summary>Auswahl „Beim Tippen“ für das Licht hier vorne und für Programm-Profile.</summary>
-    private void FillKeyLayer(Panel root, string group, LightMode mode, KeyLayer layer, string hex, Action<KeyLayer, string> set)
+    private void FillKeyLayer(Panel root, string group, LightMode mode, KeyLayer layer, string hex, Action<KeyLayer?, string?> set)
     {
         root.Children.Clear();
         bool blocked = Effects.NeedsKeys(mode);
@@ -85,16 +86,16 @@ public partial class MainWindow
             {
                 layer = value;
                 Show();
-                set(layer, hex);
-                if (layer != KeyLayer.Off) _engine.KeyDown(0x22, false);   // einmal vorführen, als wäre G gedrückt
+                set(layer, null);
+                if (layer != KeyLayer.Off) _engine.KeyDown(0x22, false, demo: true);   // einmal vorführen, als wäre G gedrückt
             };
             row.Children.Add(b);
         }
-        color.Click += (_, _) => ShowColorPicker(color, Loc.T("Farbe beim Tippen"), hex, picked =>
+        color.Click += (_, _) => ShowColorPicker(color, Loc.T("das Tippen"), hex, picked =>
         {
             hex = picked;
             color.Background = new SolidColorBrush(WpfOf(hex));
-            set(layer, hex);
+            set(null, hex);   // nur die Farbe: die Auswahl kann noch offen sein, wenn längst ein anderes Profil läuft
         });
         row.Children.Add(color);
         Show();
@@ -104,8 +105,8 @@ public partial class MainWindow
 
     private void UpdateKeyLayer() => FillKeyLayer(KeyLayerPanel, "KeyLayerMain", _engine.Mode, _engine.KeyLayer, Settings.ToHex(_engine.KeyColor), (layer, hex) =>
     {
-        _engine.KeyLayer = layer;
-        _engine.KeyColor = Settings.FromHex(hex, (255, 255, 255));
+        if (layer is { } l) _engine.KeyLayer = l;
+        if (hex != null) _engine.KeyColor = Settings.FromHex(hex, (255, 255, 255));
         UpdateKeyHook();
         SaveSoon();
     });

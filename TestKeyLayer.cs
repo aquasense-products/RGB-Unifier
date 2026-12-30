@@ -134,6 +134,40 @@ public partial class MainWindow
                 _engine.Override = null;
                 UpdateKeyHook();
             }),
+            ("k09b-licht-aus", () =>
+            {
+                Is("Tasten werden erkannt", _keyHook != null);
+                TogglePower();
+                Is("Licht aus: Tasten werden nicht mitgelesen", _keyHook == null);
+                TogglePower();
+                Is("Licht an: wieder da", _keyHook != null);
+                _engine.IdleDark = true; UpdateKeyHook();
+                Is("Ruhemodus dunkel: Tasten werden nicht mitgelesen", _keyHook == null);
+                _engine.IdleDark = false; UpdateKeyHook();
+            }),
+            ("k09c-besondere-tasten", () =>
+            {
+                Is("Lauter-Taste ist nicht B", !KeyMap.Find(0x30, true).Any() && KeyMap.Find(0x30, false).Any());
+                Is("Num und Umschalt rechts gehen weiter", KeyMap.Find(0x45, true).Contains(LedId.Keyboard_NumLock) && KeyMap.Find(0x36, true).Contains(LedId.Keyboard_RightShift));
+                var before = _engine.Devices.ToList();
+                _engine.SetOrder(new DeviceEntry[] { kb });
+                int Count() => _engine.Context().Keys.Count(k => _engine.RealTime - k.Time < 0.2);
+                System.Threading.Thread.Sleep(250);
+                _engine.KeyDown(0x21D, false); _engine.KeyDown(0x30, true);
+                Is("AltGr (Zusatz-Strg) und Lauter lösen nichts aus", Count() == 0);
+                _engine.KeyDown(A, false);
+                Is("Taste A schon", Count() == 1);
+                double heat = _engine.Context().TotalHeat;
+                _engine.KeyDown(A, false, demo: true);
+                Is("Vorführung zählt nicht im Wärmebild", Math.Abs(_engine.Context().TotalHeat - heat) < 0.002);
+                _engine.KeyDown(A, false);
+                Is("echter Druck schon", _engine.Context().TotalHeat - heat > 0.01);
+                _engine.SetOrder(before);
+                _engine.KeyColor = (1, 2, 3);
+                Pick(KeyLayer.Glow);
+                Is("andere Art ändert die Farbe nicht", _engine.KeyColor == (1, 2, 3));
+                _engine.KeyColor = (255, 90, 0); Pick(KeyLayer.Sparks); SaveSettings();
+            }),
             ("k10-teilen", () =>
             {
                 var back = ShareCode.Read(ShareCode.Create(ActiveProfile, _settings.CustomEffects))!.Profile!;

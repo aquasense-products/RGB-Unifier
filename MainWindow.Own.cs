@@ -114,6 +114,7 @@ public partial class MainWindow
         DevicePanel.Visibility = device == null ? Visibility.Collapsed : Visibility.Visible;
         DevicePanel.Children.Clear();
         MarkTarget();
+        if (_tintFor != null && _tintFor != device?.Id) CloseTint();
         if (device == null) return;
 
         var look = OwnLook(device.Id);
@@ -135,6 +136,7 @@ public partial class MainWindow
         on.Margin = new Thickness(0, 12, 0, 6);
         DevicePanel.Children.Add(on);
         DevicePanel.Children.Add(FullWidth(SliderRow(Loc.T("Helligkeit"), 5, 100, device.Level * 100, v => $"{v:0} %", v => SetDeviceLevel(device, v))));
+        AddTintSection(device);
 
         DevicePanel.Children.Add(Section(Loc.T("Effekt")));
         if (look == null)

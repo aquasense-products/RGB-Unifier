@@ -49,7 +49,7 @@ public sealed class EffectContext
     public IReadOnlyList<KeyPress> Keys = Array.Empty<KeyPress>();
     private double? _totalHeat;
     /// <summary>Wärmebild: 0…1, wie viel zuletzt getippt und geklickt wurde (einmal je Bild berechnet).</summary>
-    public double TotalHeat => _totalHeat ??= 1 - Math.Exp(-0.03 * Keys.Sum(k => Math.Clamp(1 - (RealTime - k.Time) / KeyPress.HeatSeconds, 0, 1)));
+    public double TotalHeat => _totalHeat ??= 1 - Math.Exp(-0.03 * Keys.Sum(k => k.Demo ? 0 : Math.Clamp(1 - (RealTime - k.Time) / KeyPress.HeatSeconds, 0, 1)));
     public bool Ringing;             // Discord-Anruf kommt rein
     public double RingStart;         // RealTime, wann es angefangen hat zu klingeln
     public double CX = 0.5, CY = 0.5;           // Mittelpunkt des Effekts (0…1 im ganzen Aufbau)
@@ -72,6 +72,9 @@ public sealed class EffectContext
     public bool TimerOnFRow;
     public double FlashStart = -99, FlashLength;           // kurzes Aufblitzen (Benachrichtigung)
     public (byte R, byte G, byte B) FlashColor;
+    public bool White;                                     // zum Farbabgleich alles weiß
+    public bool CapsOn;                                    // Großschreibung an → Feststelltaste leuchtet
+    public (byte R, byte G, byte B) CapsColor;
     public double TestT = -1;                              // Testbild läuft seit … Sekunden, -1 = aus
 }
 
@@ -79,6 +82,8 @@ public readonly record struct KeyPress(double GX, double GY, double Time, Device
 {
     /// <summary>Mausklick statt Taste: Stelle auf der Maus (0…1).</summary>
     public (double X, double Y)? Click { get; init; }
+    /// <summary>Nur vorgeführt, nicht wirklich gedrückt – zählt im Wärmebild nicht.</summary>
+    public bool Demo { get; init; }
 
     /// <summary>So lange wärmt ein Tastendruck im Wärmebild nach.</summary>
     public const double HeatSeconds = 18;
@@ -325,6 +330,7 @@ public static partial class Effects
     public static (double R, double G, double B) Final(in LedPoint p, EffectContext c)
     {
         if (c.TestT >= 0) return TestPattern(p, c.TestT);
+        if (c.White) return (255, 255, 255);
         var color = WithKeyLayer(p, c, Placed(p, c));
         if (c.ShortcutKeys && ShortcutColor(p.Key) is { } key) color = key;
 
@@ -339,6 +345,8 @@ public static partial class Effects
                 color = LoadColor(num, c);
 
             if (c.Highlight != null && c.Highlight.Contains(p.Key)) color = c.HighlightColor;
+
+            if (c.CapsOn && p.Key == RGB.NET.Core.LedId.Keyboard_CapsLock) color = (c.CapsColor.R, c.CapsColor.G, c.CapsColor.B);
 
             if (c.MicMuted && p.Key == RGB.NET.Core.LedId.Keyboard_Escape)
                 color = Scale(((double)255, 0d, 0d), 0.75 + 0.25 * Math.Sin(c.RealTime * 4));

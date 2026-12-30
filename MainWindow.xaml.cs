@@ -292,6 +292,7 @@ public partial class MainWindow : Window
         {
             d.Enabled = !_settings.DisabledDevices.Contains(d.Id);
             d.Level = _settings.DeviceBrightness.TryGetValue(d.Id, out double level) ? Math.Clamp(level, 0.05, 1) : 1;
+            d.Tint = CleanTint(_settings.DeviceTint.TryGetValue(d.Id, out var tint) ? tint : null);
         }
 
         // gespeicherte Reihenfolge wiederherstellen, neue Geräte hinten anhängen
@@ -1061,6 +1062,7 @@ public partial class MainWindow : Window
     private void TogglePower()
     {
         _engine.Off = !_engine.Off;
+        UpdateKeyHook();
         PowerButton.Content = _engine.Off ? Loc.T("Licht an") : Loc.T("Licht aus");
         PowerButton.Style = (Style)FindResource(_engine.Off ? "KnopfLeise" : "Knopf");
         if (_tray?.ContextMenuStrip?.Items["power"] is System.Windows.Forms.ToolStripItem item)

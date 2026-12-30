@@ -396,7 +396,7 @@ public static partial class Effects
                 foreach (var k in c.Keys)
                 {
                     double age = c.RealTime - k.Time;
-                    if (age < 0 || age > KeyPress.HeatSeconds) continue;
+                    if (k.Demo || age < 0 || age > KeyPress.HeatSeconds) continue;
                     double cooled = 1 - age / KeyPress.HeatSeconds;
                     if (k.Click is { } spot)
                     {
