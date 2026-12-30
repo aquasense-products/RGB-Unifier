@@ -16,6 +16,8 @@ public sealed class FakeAsus
     public int Opened, Closed;
     private readonly List<byte[]> _sent = new();
     private int _channel;
+    /// <summary>Was die Tasten gerade zeigen (Nummer → Farbe); schläft die Tastatur, geht ein Paket verloren.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<byte, (byte, byte, byte)> Shown = new();
 
     public static byte[] Config(int argb, int onboard, int rgb)
     {
@@ -60,6 +62,7 @@ public sealed class FakeAsus
             if (device.Unplugged) throw new IOException("abgesteckt");
             lock (device._sent) device._sent.Add((byte[])p.Clone());
             if (device.Silent) return;
+            if (p[0] == 0 && p[1] == 0xC0) for (int i = 0; i < p[3]; i++) device.Shown[p[5 + i * 4]] = (p[6 + i * 4], p[7 + i * 4], p[8 + i * 4]);
             var r = new byte[65];
             if (device.Garbage) { Array.Fill(r, (byte)0xFF); _replies.Enqueue(r); return; }
             if (device.Noise) _replies.Enqueue(new byte[65]);
@@ -193,8 +196,10 @@ public static class AsusDirectTest
             Is("AULA3-AR32 ohne Kanalabfrage: Header ab 0, Onboard danach", ar32!.HeaderChannels.SequenceEqual(new byte[] { 0, 1, 2 }) && ar32.BoardChannels.SequenceEqual(new byte[] { 3 }));
             var asked = Info(new FakeAsus { Firmware = "AULA3-AR32-0304", Table = FakeAsus.Config(3, 5, 1), Channels = new() { [0] = 0x10, [1] = 0x11, [2] = 0x12, [3] = 0x20, [4] = 0x21, [5] = 0x22 } });
             Is("AULA3-AR32 mit Kanalabfrage: 0–2 fest, 3–5 Header", asked!.BoardChannels.SequenceEqual(new byte[] { 0, 1, 2 }) && asked.HeaderChannels.SequenceEqual(new byte[] { 3, 4, 5 }));
-            var half = Info(new FakeAsus { Table = FakeAsus.Config(2, 3, 0), Channels = new() { [0] = 0x10, [1] = 0x20 } });
-            Is("unvollständige Kanalliste: feste Regel", half!.HeaderChannels.SequenceEqual(new byte[] { 1, 2 }));
+            var half = Info(new FakeAsus { Firmware = "AULA3-AR32-0304", Table = FakeAsus.Config(2, 3, 0), Channels = new() { [0] = 0x10, [1] = 0x20 } });
+            Is("unvollständige Kanalliste: feste Regel", half!.HeaderChannels.SequenceEqual(new byte[] { 0, 1 }) && half.BoardChannels.SequenceEqual(new byte[] { 2 }));
+            var plain = new FakeAsus { Channels = new() { [0] = 0x10, [1] = 0x20, [2] = 0x21 } };
+            Is("andere Firmware: nur die zwei Abfragen, kein EC 31", Info(plain) is { Headers: 2 } && plain.Sent.Count == 2 && !plain.Sent.Any(p => p[1] is 0x31 or 0xB1));
             var bare = Info(new FakeAsus { Table = FakeAsus.Config(2, 0, 2) });
             Is("ohne Onboard-LEDs: Header ab 0", bare is { Onboard: 0 } && bare.HeaderChannels.SequenceEqual(new byte[] { 0, 1 }));
             Is("fremde Meldungen dazwischen stören nicht", Info(new FakeAsus { Noise = true }) is { Headers: 2 });
@@ -353,6 +358,31 @@ public static class AsusDirectTest
             fake.Silent = false;
             Is("aufgewacht: ganzes Bild neu", Until(() => fake.Changing.Sum(p => p[3]) == kb.LedCount));
             AsusConnection.IdleMs = 5000;
+
+            // Schläft bei bewegtem Effekt: Q bewegt sich weiter, L wechselt im Schlaf nur einmal die Farbe
+            Paint(kb, 1, 1, 1);
+            Until(() => fake.Shown.Values.All(c => c == (1, 1, 1)));
+            int step = 0;
+            void Move(int count) { for (int i = 0; i < count; i++) { kb.SetColor(kb.FindKey(LedId.Keyboard_Q), (byte)++step, 0, 0); kb.Flush(); Thread.Sleep(45); } }
+            fake.Silent = true;
+            kb.SetColor(kb.FindKey(LedId.Keyboard_L), 7, 7, 7);
+            Move(25);
+            Is("schläft: L kam nicht an", fake.Shown[0x53] == (1, 1, 1) && kb.Problem == null);
+            fake.Silent = false;
+            for (int i = 0; i < 10 && fake.Shown[0x53] != (7, 7, 7); i++) Move(5);
+            Is("aufgewacht bei bewegtem Effekt: auch L stimmt", fake.Shown[0x53] == (7, 7, 7));
+            Thread.Sleep(1300);
+            fake.Forget();
+            Move(10);
+            Is("danach wieder nur die bewegte Taste", fake.Changing.Count > 0 && fake.Changing.All(p => p[3] == 1));
+
+            // Nach dem Energiesparen: neu verbinden, während sie noch schläft
+            fake.Silent = true;
+            fake.Forget();
+            kb.Refresh();
+            Is("schläft beim Neuverbinden: mehr als drei Versuche, nicht aufgegeben", Until(() => fake.Sent.Count >= 5, 8000) && kb.Problem == null && fake.Changing.Count == 0);
+            fake.Silent = false;
+            Is("dann aufgewacht: ganzes Bild da", Until(() => fake.Changing.Sum(p => p[3]) == kb.LedCount));
             kb.Dispose();
             Is("beendet, Verbindung zu, nichts Verbotenes", fake.Opened == fake.Closed && !fake.Forbidden);
 
@@ -388,6 +418,9 @@ public static class AsusDirectTest
                 return (engine, board, keyboard);
             }
 
+            static BrandStatus Status(LightingEngine e) => e.Statuses.FirstOrDefault(s => s.Brand == "ASUS") ?? new("ASUS", false, "");
+            LightingEngine.AsusArmoury = () => false;
+
             var (off, b1, k1) = Make();
             off.CheckAsusDirect();
             Thread.Sleep(200);
@@ -415,8 +448,9 @@ public static class AsusDirectTest
             int replaced = 0;
             on.DevicesReplaced += () => Interlocked.Increment(ref replaced);
             on.SetAsusDirect(true, new[] { 0, 12 });
-            Is("eingeschaltet: Mainboard, Header 2 und Tastatur kommen dazu", Until(() => on.Devices.Count == 4) && Until(() => replaced == 1) && on.Statuses.Any(s => s is { Brand: "ASUS", Connected: true }));
+            Is("eingeschaltet: Mainboard, Header 2 und Tastatur kommen dazu", Until(() => on.Devices.Count == 4) && Until(() => replaced == 1) && Until(() => Status(on).Connected));
             foreach (var d in on.Devices) Paint(d, 1, 2, 3);
+            Is("verbunden: drei Geräte gezählt", Until(() => Status(on).Text.Contains("(3 ")));
             Is("beide bekommen Farben", Until(() => b3.Changing.Count > 0 && k3.Changing.Count > 0));
             string report = DiagnosticReport.Build(on, new Settings());
             Is("Fehlerbericht: Firmware und Konfiguration", report.Contains("ASUS AM USB") && report.Contains("AULA3-6K75-0206") && report.Contains("Header 2"));
@@ -447,6 +481,95 @@ public static class AsusDirectTest
             Is("zwei Mainboard-Controller: nur der erste", Until(() => two.Devices.Count == 1) && second.Opened == 0);
             two.Dispose();
 
+            // Tastatur schläft schon beim Start der App
+            var (early, b5, k5) = Make();
+            k5.Silent = true;
+            early.AsusDirectOn = true;
+            early.CheckAsusDirect();
+            Is("Tastatur schläft beim Start: Hinweis im Status, Mainboard läuft schon", Until(() => Status(early) is { Connected: true } s && s.Text.Contains("eine Taste drücken")) && early.Devices.Count == 1);
+            Is("… mehr als drei Versuche, nicht aufgegeben", Until(() => k5.Opened >= 5, 8000) && k5.Changing.Count == 0 && Status(early).Text.Contains("eine Taste drücken"));
+            k5.Silent = false;
+            Is("… aufgewacht: kommt dazu, Hinweis weg", Until(() => early.Devices.Count == 2) && Until(() => !Status(early).Text.Contains("eine Taste drücken")));
+
+            // Abziehen und Wiederkommen im Status
+            int told = 0;
+            early.StatusesChanged += () => Interlocked.Increment(ref told);
+            AsusConnection.IdleMs = 80;
+            b5.Unplugged = k5.Unplugged = true;
+            Is("abgezogen: Status nicht mehr verbunden, Oberfläche erfährt es", Until(() => !Status(early).Connected) && Until(() => told > 0));
+            b5.Unplugged = k5.Unplugged = false;
+            Is("wieder da: Status wieder verbunden", Until(() => Status(early).Connected && Status(early).Text.Contains("(2 ")));
+            k5.Unplugged = true;
+            Is("nur die Tastatur weg: Mainboard zählt weiter", Until(() => Status(early) is { Connected: true } s && s.Text.Contains("(1 ") && s.Text.Contains("nicht angesteckt")));
+            k5.Unplugged = false;
+            Until(() => Status(early).Text.Contains("(2 "));
+            AsusConnection.IdleMs = 5000;
+
+            // Aufgegeben, dann „Übernehmen“
+            k5.Garbage = true;
+            early.RefreshAsusDirect();
+            Is("falsche Antworten: aufgegeben, steht im Status", Until(() => Status(early).Text.Contains("Fehlerbericht"), 8000));
+            k5.Garbage = false;
+            Thread.Sleep(300);
+            Is("… und bleibt es von selbst", Status(early).Text.Contains("Fehlerbericht"));
+            early.SetAsusDirect(true, Array.Empty<int>());
+            Is("„Übernehmen“ versucht es neu", Until(() => Status(early) is { Connected: true } s && s.Text.Contains("(2 ") && !s.Text.Contains("Fehlerbericht")));
+            early.Dispose();
+
+            // Mainboard ohne eigene LEDs
+            var (bare, b6, k6) = Make();
+            LightingEngine.AsusSearch = () => new() { new(0x19AF, b6.Open) };
+            b6.Table = FakeAsus.Config(2, 0, 0);
+            bare.CheckAsusDirect();
+            bare.SetAsusDirect(true, new[] { 0, 0 });
+            Is("nur ARGB, noch keine Zahlen: verbunden, bitte eintragen", Until(() => Status(bare) is { Connected: true } s && s.Text.Contains("LED-Zahlen eintragen")) && bare.AsusHeaders == 2 && b6.Changing.Count == 0);
+            bare.SetAsusDirect(true, new[] { 5, 0 });
+            Is("… eingetragen: ein Gerät", Until(() => Status(bare).Text.Contains("(1 ")) && !Status(bare).Text.Contains("eintragen"));
+            bare.Dispose();
+
+            // Armoury Crate läuft
+            var (paused, b7, k7) = Make();
+            bool armoury = true;
+            LightingEngine.AsusArmoury = () => armoury;
+            paused.AsusDirectOn = true;
+            paused.CheckAsusDirect();
+            Thread.Sleep(200);
+            Is("Armoury Crate läuft: startet nicht von selbst, kein Paket", b7.Opened + k7.Opened == 0 && paused.AsusDirectOffered && Status(paused) is { Connected: false } s1 && s1.Text.Contains("pausiert"));
+            paused.SetAsusDirect(true, Array.Empty<int>());
+            Thread.Sleep(200);
+            Is("… auch „Übernehmen“ wartet", b7.Opened + k7.Opened == 0 && Status(paused).Text.Contains("pausiert"));
+            armoury = false;
+            paused.SetAsusDirect(true, Array.Empty<int>());
+            Is("… beendet und „Übernehmen“: läuft", Until(() => paused.Devices.Count == 2 && Status(paused).Connected));
+            armoury = true;
+            paused.SetAsusDirect(true, Array.Empty<int>());
+            Is("… wieder gestartet und „Übernehmen“: pausiert, Verbindungen zu", paused.Devices.Count == 0 && Status(paused).Text.Contains("pausiert") && Until(() => b7.Opened == b7.Closed && k7.Opened == k7.Closed));
+            paused.SetAsusDirect(false, Array.Empty<int>());
+            Is("… ausgeschaltet: nicht mehr „pausiert“", Status(paused).Text.Contains("nicht eingeschaltet"));
+            paused.Dispose();
+            LightingEngine.AsusArmoury = () => false;
+
+            // Ausschalten, während noch Meldungen unterwegs sind
+            var (race, b8, k8) = Make();
+            race.CheckAsusDirect();
+            AsusConnection.IdleMs = 1;
+            bool clean = true;
+            for (int i = 0; i < 25; i++)
+            {
+                race.SetAsusDirect(true, Array.Empty<int>());
+                Thread.Sleep(i * 6);
+                b8.Unplugged = i % 2 == 0;
+                race.SetAsusDirect(false, Array.Empty<int>());
+                clean &= Status(race).Text.Contains("nicht eingeschaltet");
+                Thread.Sleep(40);
+                clean &= Status(race).Text.Contains("nicht eingeschaltet") && race.Devices.Count == 0;
+                b8.Unplugged = false;
+            }
+            AsusConnection.IdleMs = 5000;
+            Is("25-mal schnell an und aus: Status bleibt „nicht eingeschaltet“", clean && Until(() => b8.Opened == b8.Closed && k8.Opened == k8.Closed));
+            race.Dispose();
+            Is("überall nichts Verbotenes", new[] { b5, k5, b6, b7, k7, b8, k8 }.All(d => !d.Forbidden));
+
             var (broken, b4, k4) = Make();
             b4.Garbage = true;
             broken.CheckAsusDirect();
@@ -467,6 +590,7 @@ public static class AsusDirectTest
 
         AsusConnection.RetryMs = retry;
         LightingEngine.AsusSearch = AsusUsb.Plugged;
+        LightingEngine.AsusArmoury = AsusAuraDevice.ArmouryCrateRuns;
         File.WriteAllLines(file, lines.Append($"{lines.Count(l => l.StartsWith("ok "))} ok, {lines.Count(l => l.StartsWith("FALSCH"))} falsch"));
     }
 }
@@ -478,6 +602,7 @@ public partial class MainWindow
     {
         var board = new FakeAsus(); var keyboard = new FakeAsus();
         LightingEngine.AsusSearch = () => new() { new(0x19AF, board.Open), new(0x18F8, keyboard.Open) };
+        LightingEngine.AsusArmoury = () => false;
         void Is(string what, bool ok) => File.AppendAllText(Path.Combine(dir, "asus.txt"), (ok ? "ok      " : "FALSCH  ") + what + "\n");
         AsusDirectWindow Win() => Application.Current.Windows.OfType<AsusDirectWindow>().First();
         void Shot(string name) => SavePng((System.Windows.Media.Visual)Win().Content, 524, (int)((FrameworkElement)Win().Content).ActualHeight, Path.Combine(dir, name + ".png"));

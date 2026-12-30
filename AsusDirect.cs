@@ -18,8 +18,14 @@ public interface IAsusLink : IDisposable
     byte[]? Read(int timeoutMs);
 }
 
-/// <summary>Das Gerät ist da, antwortet aber nicht wie erwartet.</summary>
-public sealed class AsusException(string message) : Exception(message);
+/// <summary>Das Gerät ist da, antwortet aber falsch oder ablehnend. Nach drei Mal ist Schluss.</summary>
+public class AsusException(string message) : Exception(message);
+
+/// <summary>Gar keine Antwort, etwa weil eine Funktastatur schläft: kein Fehler, später nochmal fragen.</summary>
+public sealed class AsusSilentException() : AsusException(Loc.T("keine Antwort"));
+
+/// <summary>Wie es um ein Gerät steht.</summary>
+public enum AsusState { Connecting, Ready, Silent, Gone, Failed }
 
 /// <summary>
 /// Zulassungsliste: Nur diese Pakete dürfen zum Gerät, alles andere wird abgewiesen. Damit sind Speichern (EC 3F, 00 50),
@@ -120,11 +126,22 @@ public sealed class AsusPort(IAsusLink link, bool board) : IDisposable
         return Wait(fits, AnswerMs);
     }
 
+    /// <summary>Wie <see cref="Ask"/>, wirft aber: <see cref="AsusSilentException"/> bei Stille, <see cref="AsusException"/> bei falscher Antwort.</summary>
+    public byte[] Require(byte[] question, Func<byte[], bool> fits, string wrong)
+        => Ask(question, fits) ?? throw (_heardOther ? new AsusException(wrong) : new AsusSilentException());
+
+    private bool _heardOther;
+
     public byte[]? Wait(Func<byte[], bool> fits, int timeoutMs)
     {
+        _heardOther = false;
         long end = Environment.TickCount64 + timeoutMs;
         for (int left = timeoutMs; left > 0; left = (int)(end - Environment.TickCount64))
-            if (link.Read(left) is { Length: AsusProtocol.Length } r && fits(r)) return r;
+        {
+            if (link.Read(left) is not { Length: AsusProtocol.Length } r) continue;
+            if (fits(r)) return r;
+            _heardOther |= r.AsSpan(1).IndexOfAnyExcept((byte)0) >= 0;   // leere Meldungen zählen nicht
+        }
         return null;
     }
 
@@ -133,12 +150,14 @@ public sealed class AsusPort(IAsusLink link, bool board) : IDisposable
 
 /// <summary>
 /// Hält die Verbindung in einem eigenen Thread, damit kein anderes Gerät warten muss: höchstens 25 Bilder je Sekunde,
-/// nach einem Fehler neuer Versuch mit wachsendem Abstand. Antwortet das Gerät dreimal unpassend, ist Schluss.
+/// nach einem Fehler neuer Versuch mit wachsendem Abstand. Nur wenn das Gerät dreimal falsch antwortet, ist Schluss,
+/// bis <see cref="Refresh"/> es neu versucht. Stille oder Abziehen führt nie zum Aufgeben.
 /// </summary>
 public sealed class AsusConnection : IDisposable
 {
     public static int[] RetryMs = { 3000, 10000, 30000 };   // nur Tests ändern das
     public static int IdleMs = 5000;
+    public const int MaxRefused = 3;
     private const int FrameMs = 40;
 
     private readonly string _name;
@@ -149,12 +168,15 @@ public sealed class AsusConnection : IDisposable
     private readonly AutoResetEvent _wake = new(false);
     private Thread? _thread;
     private volatile bool _stop, _reopen;
+    private volatile AsusState _state;
 
     /// <summary>Farben kommen an (soweit die App das sehen kann).</summary>
     public volatile bool Live;
     /// <summary>Aufgegeben: Das Gerät versteht uns nicht.</summary>
     public volatile string? Problem;
-    public event Action? Failed;
+    public AsusState State => _state;
+    /// <summary>Der Zustand hat sich geändert (kommt aus dem Sende-Thread).</summary>
+    public event Action? Changed;
 
     /// <param name="open">prüft das frisch verbundene Gerät, wirft bei unpassender Antwort</param>
     /// <param name="send">schickt, was sich geändert hat; false = nichts zu tun</param>
@@ -174,7 +196,7 @@ public sealed class AsusConnection : IDisposable
     /// <summary>Es gibt ein neues Bild.</summary>
     public void Wake() => _wake.Set();
 
-    /// <summary>Neu verbinden und alles neu schicken (nach dem Energiesparen hat das Gerät den Direktmodus vergessen).</summary>
+    /// <summary>Sofort neu verbinden und alles neu schicken: nach dem Energiesparen (das Gerät hat den Direktmodus vergessen) oder wenn es aufgegeben war.</summary>
     public void Refresh() { _reopen = true; _wake.Set(); }
 
     public void Dispose()
@@ -184,46 +206,71 @@ public sealed class AsusConnection : IDisposable
         if (_thread != Thread.CurrentThread) _thread?.Join(3000);
     }
 
+    /// <summary>Wartezeit nach dem wievielten vergeblichen Versuch (ab 0).</summary>
+    public static int Delay(int tries) => RetryMs[Math.Min(tries, RetryMs.Length - 1)];
+
+    /// <summary>Was ein Fehler bedeutet; refused zählt falsche Antworten.</summary>
+    public static AsusState Judge(Exception ex, ref int refused) => ex switch
+    {
+        AsusSilentException => AsusState.Silent,
+        AsusException => ++refused >= MaxRefused ? AsusState.Failed : AsusState.Connecting,
+        _ => AsusState.Gone,
+    };
+
+    private void Set(AsusState state)
+    {
+        if (_state == state || _stop) return;
+        _state = state;
+        Changed?.Invoke();
+    }
+
     private void Run()
     {
         AsusPort? port = null;
         long nextTry = 0, lastFrame = 0, lastTalk = 0;
         int tries = 0, refused = 0;
         void Close() { try { port?.Dispose(); } catch { } port = null; Live = false; }
-        void Later() => nextTry = Environment.TickCount64 + RetryMs[Math.Min(tries++, RetryMs.Length - 1)];
+        void Later() => nextTry = Environment.TickCount64 + Delay(tries++);
 
         while (!_stop)
         {
-            _wake.WaitOne(port == null ? 50 : Math.Min(100, IdleMs));
+            _wake.WaitOne(_state == AsusState.Failed ? Timeout.Infinite : port == null ? 50 : Math.Min(100, IdleMs));
             if (_stop) break;
             try
             {
-                if (_reopen) { _reopen = false; Close(); nextTry = 0; }
+                if (_reopen)
+                {
+                    _reopen = false;
+                    Close();
+                    (nextTry, tries, refused, Problem) = (0, 0, 0, null);
+                    if (_state == AsusState.Failed) Set(AsusState.Connecting);
+                }
+                if (_state == AsusState.Failed) continue;
                 if (port == null)
                 {
                     if (Environment.TickCount64 < nextTry) continue;
-                    if (_connect() is not { } link) { Later(); continue; }   // abgesteckt: später nochmal schauen
+                    if (_connect() is not { } link) { Later(); Set(AsusState.Gone); continue; }   // abgesteckt: später nochmal schauen
                     port = new AsusPort(link, _board);
                     _open(port);
                     tries = 0;
                     lastTalk = Environment.TickCount64;
+                    Set(AsusState.Ready);
                 }
                 int wait = (int)(lastFrame + FrameMs - Environment.TickCount64);
                 if (wait > 0) Thread.Sleep(wait);
                 if (_stop) break;
                 long now = Environment.TickCount64;
                 if (_send(port)) { lastFrame = lastTalk = now; Live = true; refused = 0; }
-                else if (now - lastTalk >= IdleMs) { _ping(port); lastTalk = now; }
+                else if (now - lastTalk >= IdleMs) { _ping(port); lastTalk = Environment.TickCount64; }
             }
             catch (Exception ex)
             {
                 DiagLog.Add(_name, ex);
                 Close();
                 Later();
-                if (ex is not AsusException || ++refused < 3) continue;
-                Problem = ex.Message;
-                Failed?.Invoke();
-                break;
+                var state = Judge(ex, ref refused);
+                if (state == AsusState.Failed) Problem = ex.Message;
+                Set(state);
             }
         }
         Close();
@@ -242,13 +289,11 @@ public sealed record AsusBoardInfo(string Firmware, int Onboard, int Headers, by
     /// <summary>Nur Abfragen. Wirft, sobald etwas nicht plausibel ist – dann wird auch nichts gesendet.</summary>
     public static AsusBoardInfo Read(AsusPort port)
     {
-        var reply = port.Ask(AsusProtocol.AskFirmware(), r => r[0] == AsusProtocol.BoardReport && r[1] == 0x02)
-            ?? throw new AsusException(Loc.T("keine Antwort auf die Frage nach der Firmware"));
+        var reply = port.Require(AsusProtocol.AskFirmware(), r => r[0] == AsusProtocol.BoardReport && r[1] == 0x02, Loc.T("Firmware nicht lesbar"));
         string firmware = Encoding.Latin1.GetString(reply, 2, 16).TrimEnd('\0', ' ');
         if (firmware.Length < 4 || firmware.Any(c => c is < ' ' or > '~')) throw new AsusException(Loc.T("Firmware nicht lesbar"));
 
-        reply = port.Ask(AsusProtocol.AskConfig(), r => r[0] == AsusProtocol.BoardReport && r[1] == 0x30)
-            ?? throw new AsusException(Loc.T("keine Antwort auf die Frage nach den Anschlüssen"));
+        reply = port.Require(AsusProtocol.AskConfig(), r => r[0] == AsusProtocol.BoardReport && r[1] == 0x30, Loc.T("Anschlüsse nicht lesbar"));
         var table = reply[4..64];
         int headers = table[0x02], onboard = table[0x1B];
         if (headers > MaxHeaders || onboard > MaxOnboard || headers + onboard == 0)
@@ -260,7 +305,12 @@ public sealed record AsusBoardInfo(string Firmware, int Onboard, int Headers, by
 
     private static (byte[] Board, byte[] Header) Channels(AsusPort port, string firmware, int onboard, int headers)
     {
-        // Neuere Firmware sagt selbst, welcher Kanal wozu gehört: oberes Halbbyte 1 = fest (Onboard, 12 V), 2 = ARGB mit Nummer im unteren
+        // Der Direktmodus gilt je Effekt-Kanal. Üblich ist: erst Onboard, dann ARGB.
+        if (!firmware.StartsWith("AULA3-AR32", StringComparison.Ordinal))
+            return onboard == 0 ? (Array.Empty<byte>(), From(0, headers)) : (new byte[] { 0 }, From(1, headers));
+
+        // Nur „AULA3-AR32“ zählt je nach Version anders (0304: 0–2 fest, 3–5 ARGB; ältere: ARGB ab 0). Deshalb wird dort gefragt (EC 31 wählt
+        // den Kanal nur für die Abfrage B1). Oberes Halbbyte 1 = fest (Onboard, 12 V), 2 = ARGB mit Nummer im unteren.
         var board = new List<byte>();
         var header = new int[headers];
         Array.Fill(header, -1);
@@ -273,12 +323,9 @@ public sealed record AsusBoardInfo(string Firmware, int Onboard, int Headers, by
             else if ((kind & 0xF0) == 0x20 && (kind & 0x0F) < headers) header[kind & 0x0F] = ch;
         }
         if ((onboard == 0 || board.Count > 0) && board.Count + headers > 0 && header.All(c => c >= 0)) return (board.ToArray(), header.Select(c => (byte)c).ToArray());
+        return (onboard == 0 ? Array.Empty<byte>() : new[] { (byte)headers }, From(0, headers));
 
-        // Sonst feste Regel: erst Onboard, dann ARGB. Bei „AULA3-AR32“ umgekehrt.
-        bool argbFirst = firmware.StartsWith("AULA3-AR32", StringComparison.Ordinal);
-        int first = argbFirst || onboard == 0 ? 0 : 1;
-        return (onboard == 0 ? Array.Empty<byte>() : new[] { (byte)(argbFirst ? headers : 0) },
-            Enumerable.Range(first, headers).Select(c => (byte)c).ToArray());
+        static byte[] From(int first, int count) => Enumerable.Range(first, count).Select(c => (byte)c).ToArray();
     }
 
     public bool SameAs(AsusBoardInfo o) => Firmware == o.Firmware && Onboard == o.Onboard && Headers == o.Headers
@@ -296,7 +343,7 @@ public sealed class AsusBoardPart : DeviceEntry
     internal bool Painted, Changed, Direct;
     internal int DarkUpTo;   // vorher waren mehr LEDs eingetragen: die übrigen einmal ausschalten
 
-    public override string? DirectInfo => $"Direkt per USB: läuft {Board.Live}, Problem: {Board.Problem ?? "keins"}";
+    public override string? DirectInfo => $"Direkt per USB: läuft {Board.Live}, Zustand {Board.State}, Problem: {Board.Problem ?? "keins"}";
 
     public override void SetColor(int led, byte r, byte g, byte b) => (Next[led * 3], Next[led * 3 + 1], Next[led * 3 + 2]) = (r, g, b);
     public override void Flush() => Board.Show(this);
@@ -315,7 +362,8 @@ public sealed class AsusBoard : IDisposable
     public AsusBoardInfo Info { get; }
     public bool Live => _usb.Live;
     public string? Problem => _usb.Problem;
-    public event Action? Failed { add => _usb.Failed += value; remove => _usb.Failed -= value; }
+    public AsusState State => _usb.State;
+    public event Action? Changed { add => _usb.Changed += value; remove => _usb.Changed -= value; }
     public IReadOnlyList<AsusBoardPart> Parts { get { lock (_lock) return _parts; } }
 
     /// <summary>Fragt das Mainboard ab, ohne etwas zu ändern. Wirft, wenn es nicht passend antwortet.</summary>
@@ -484,13 +532,17 @@ public sealed class AsusKeyboard : DeviceEntry, IDisposable
     private readonly byte[][] _codes;
     private readonly object _lock = new();
     private readonly byte[] _next, _colors, _sent;
-    private bool _painted, _all = true, _asleep;
+    private bool _painted;
+    // nur im Sende-Thread
+    private bool _all = true, _acks, _missed, _pingMissed, _answered;
     private int _unanswered;
+    private long _lastAll;
 
     public bool Live => _usb.Live;
     public string? Problem => _usb.Problem;
-    public event Action? Failed { add => _usb.Failed += value; remove => _usb.Failed -= value; }
-    public override string? DirectInfo => $"Direkt per USB: läuft {Live}, Problem: {Problem ?? "keins"}";
+    public AsusState State => _usb.State;
+    public event Action? Changed { add => _usb.Changed += value; remove => _usb.Changed -= value; }
+    public override string? DirectInfo => $"Direkt per USB: läuft {Live}, Zustand {State}, Problem: {Problem ?? "keins"}";
 
     /// <summary>Fragt die Tastatur ab, ohne etwas zu ändern. Wirft, wenn sie nicht passend antwortet.</summary>
     public static AsusKeyboard Find(int productId, Func<IAsusLink?> connect)
@@ -514,27 +566,27 @@ public sealed class AsusKeyboard : DeviceEntry, IDisposable
         _next = new byte[codes.Length * 3];
         _colors = new byte[codes.Length * 3];
         _sent = new byte[codes.Length * 3];
-        _usb = new AsusConnection("ASUS " + name, board: false, connect, port => { Check(port); _all = true; _unanswered = 0; }, SendChanges, Ping);
+        _usb = new AsusConnection("ASUS " + name, board: false, connect, port => { Check(port); (_all, _missed, _pingMissed, _answered, _unanswered) = (true, false, false, false, 0); }, SendChanges, Ping);
     }
 
     public void Start() => _usb.Start();
     public void Refresh() => _usb.Refresh();
     public void Dispose() => _usb.Dispose();
 
-    private static bool Answers(AsusPort port)
-        => port.Ask(AsusProtocol.AskKeyboard(), r => r[0] == 0 && r[1] == 0x12 && r[2] == 0x00) is { } reply && reply[5] != 0xFA;
-
     private static void Check(AsusPort port)
     {
-        if (!Answers(port)) throw new AsusException(Loc.T("Tastatur antwortet nicht wie erwartet"));
+        var reply = port.Require(AsusProtocol.AskKeyboard(), r => r[0] == 0 && r[1] == 0x12 && r[2] == 0x00, Loc.T("Tastatur antwortet nicht wie erwartet"));
+        if (reply[5] == 0xFA) throw new AsusSilentException();   // keine Versionsnummer: gerade nicht bereit, nichts senden und später nochmal fragen
     }
 
     /// <summary>Eine Funktastatur antwortet nicht, solange sie schläft. Wacht sie auf, bekommt sie das ganze Bild neu.</summary>
     private void Ping(AsusPort port)
     {
-        if (!Answers(port)) { _asleep = true; return; }
-        if (_asleep) { _all = true; _unanswered = 0; }
-        _asleep = false;
+        try { Check(port); }
+        catch (AsusException) { _pingMissed = _missed = true; return; }
+        // Manche Firmware bestätigt Farben nie: Dann sagt nur eine verpasste Abfrage etwas aus
+        _answered |= _pingMissed || _acks;
+        _pingMissed = false;
     }
 
     public static bool? IsIso(int shape, int language) => language is 3 or 4 or 5 or 7 or 8 or 11 or 12 or 15 or 18 or 19 or 20 or 23 or 25 || shape == 2 ? true
@@ -591,6 +643,9 @@ public sealed class AsusKeyboard : DeviceEntry, IDisposable
             if (!_painted) return false;
             now = (byte[])_colors.Clone();
         }
+        // Unbeantwortete Pakete können verloren sein. Antwortet die Tastatur wieder, bekommt sie alles neu (höchstens einmal je Sekunde)
+        if (_missed && _answered && Environment.TickCount64 - _lastAll >= 1000) (_all, _missed) = (true, false);
+        if (_all) _lastAll = Environment.TickCount64;
         var keys = new List<(byte, byte, byte, byte)>();
         for (int i = 0; i < _codes.Length; i++)
         {
@@ -598,14 +653,17 @@ public sealed class AsusKeyboard : DeviceEntry, IDisposable
             foreach (byte code in _codes[i]) keys.Add((code, now[i * 3], now[i * 3 + 1], now[i * 3 + 2]));
         }
         if (keys.Count == 0) return false;
+        bool patient = _unanswered < 5;   // sonst schläft sie oder bestätigt nie: nur noch einmal je Bild kurz horchen
+        bool first = true;
         foreach (var packet in AsusProtocol.KeyColors(keys))
         {
             port.Send(packet);
-            if (_unanswered >= 5) continue;   // diese Firmware bestätigt nicht: nicht jedes Mal warten
-            var reply = port.Wait(r => r[1] == 0xC0 || r[1] == 0xFF && r[2] == 0xAA, 20);
-            if (reply == null) _unanswered++;
+            if (!patient && !first) continue;
+            first = false;
+            var reply = port.Wait(r => r[1] == 0xC0 || r[1] == 0xFF && r[2] == 0xAA, patient ? 20 : 1);
+            if (reply == null) { _unanswered++; _missed = true; _answered = false; }
             else if (reply[1] == 0xFF) throw new AsusException(Loc.T("Tastatur lehnt die Farben ab"));
-            else _unanswered = 0;
+            else { _unanswered = 0; _acks = _answered = true; }
         }
         now.CopyTo(_sent, 0);
         _all = false;

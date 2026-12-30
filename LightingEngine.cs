@@ -867,7 +867,7 @@ public sealed partial class LightingEngine : IDisposable
         }
         try { _roccat?.Dispose(); } catch { }
         try { _gk61?.Dispose(); } catch { }   // zurück in den normalen Modus
-        StopAsusDirect(wait: true);
+        StopAsusDirect(null);
         AsusAuraDevice.Release(_asusSdk);   // Licht an Armoury Crate zurückgeben
     }
 }

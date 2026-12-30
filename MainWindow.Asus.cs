@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     /// <summary>Nur wenn ein unterstütztes Gerät steckt, das niemand sonst steuert.</summary>
     private FrameworkElement? AsusLine() => !_engine.AsusDirectOffered ? null
-        : ActionLine(_engine.AsusDirectOn ? Loc.T("ASUS ROG direkt ansteuern: einstellen") : Loc.T("ASUS ROG gefunden – hier direkt ansteuern (experimentell)"),
+        : ActionLine(_engine.AsusDirectOn ? _engine.Statuses.FirstOrDefault(s => s is { Brand: "ASUS", Connected: false }) is { } waiting ? $"ASUS: {waiting.Text}" : Loc.T("ASUS ROG direkt ansteuern: einstellen") : Loc.T("ASUS ROG gefunden – hier direkt ansteuern (experimentell)"),
             string.Join("\n", _engine.Statuses.Where(s => s.Brand == "ASUS").Select(s => $"{s.Brand}: {s.Text}")), OpenAsusDirect);
 
     private void OpenAsusDirect() => new AsusDirectWindow(_engine, (on, leds) =>
@@ -51,7 +51,7 @@ public sealed class AsusDirectWindow : Window
         panel.Children.Add(new TextBlock { Text = Loc.T("ASUS ROG direkt ansteuern"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
         panel.Children.Add(Hint(Loc.T("Steuert ROG-Mainboards und ROG-Strix-Tastaturen ohne Armoury Crate, direkt per USB. Das ist neu und noch nicht mit echten Geräten getestet.")));
         panel.Children.Add(Hint(Loc.T("Die App schickt nur das laufende Licht und keinen Befehl zum Speichern. Nach dem Ausschalten kann das letzte Bild stehen bleiben, bis das Gerät kurz keinen Strom hat.")));
-        panel.Children.Add(Hint(Loc.T("Armoury Crate, OpenRGB und die dynamische Beleuchtung von Windows sollten das Gerät nicht gleichzeitig steuern.")));
+        panel.Children.Add(Hint(Loc.T("Armoury Crate, OpenRGB und die dynamische Beleuchtung von Windows sollten das Gerät nicht gleichzeitig steuern. Läuft Armoury Crate, pausiert die direkte Steuerung, bis du es beendest und „Übernehmen“ drückst.")));
         On = new CheckBox { Content = Loc.T("ASUS ROG direkt ansteuern (experimentell)"), IsChecked = engine.AsusDirectOn, Margin = new Thickness(0, 4, 0, 10) };
         panel.Children.Add(On);
         panel.Children.Add(_rows);
