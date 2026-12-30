@@ -286,6 +286,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.V112Steps(dir);
         }
+        // UPDATETEST_NUR=asus: ASUS ROG direkt per USB mit erfundenen Geräten
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "asus")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.AsusSteps(dir);
+        }
         // UPDATETEST_NUR=schnee: Schnee im Vorschaufeld, am Anfang und nach einer, drei und zehn Minuten; Höhe in schnee.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "schnee")
         {

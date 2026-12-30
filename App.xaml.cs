@@ -43,6 +43,7 @@ public partial class App : Application
         if (e.Args.Length == 2 && e.Args[0] == "--ton-test") { Task.Run(() => RgbZentrale.MainWindow.AudioTest(e.Args[1])).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--cover-test") { Task.Run(() => CoverTest.Run(e.Args[1])).Wait(); Shutdown(); return; }
         if (e.Args.Length == 2 && e.Args[0] == "--akku-test") { BatteryTest.Run(e.Args[1], Shutdown); return; }
+        if (e.Args.Length == 2 && e.Args[0] == "--asus-test") { AsusDirectTest.Run(e.Args[1]); Shutdown(); return; }
         if (e.Args.Length >= 2 && e.Args[0] == "--ui-png") { RgbZentrale.MainWindow.RenderUiPreview(e.Args[1]); return; }
 #endif
         _mutex = new Mutex(true, MutexName, out bool first);

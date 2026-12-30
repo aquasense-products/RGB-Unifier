@@ -29,6 +29,7 @@ public static class News
             new("Farbabgleich", "Damit Weiß überall gleich aussieht: Gerät anklicken."),
             new("Feststelltaste und Akku-Warnung", "Zwei neue Schalter unter „Einstellungen“ › „Anzeigen“."),
             new("Startbefehle", "Profil wechseln per Verknüpfung oder Stream Deck, siehe Hilfe."),
+            new("ASUS ROG ohne Armoury Crate", "Mainboards und Strix-Tastaturen direkt per USB. Noch ein Versuch, Tester gesucht."),
             new("Logitech und SteelSeries verbinden sich selbst", "Startest du G Hub oder SteelSeries GG erst später, kommen die Geräte ohne Neustart dazu."),
         }),
     };
@@ -47,7 +48,7 @@ public sealed class NewsWindow : Window
         TitleBar.Dark(this);
         Width = 480;
         SizeToContent = SizeToContent.Height;
-        MaxHeight = 640;
+        MaxHeight = Math.Min(720, SystemParameters.WorkArea.Height - 20);   // auch auf kleinen Laptops ganz zu sehen
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
