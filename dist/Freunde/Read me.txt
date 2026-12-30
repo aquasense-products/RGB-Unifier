@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.11.0.6
+﻿RGB Unifier 1.12
 ====================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
@@ -54,6 +54,11 @@ Good to know
   Ctrl+Alt+P = next profile. Change them under "General".
 - Favorites: click the star on an effect tile. With two or more, the hotkeys only switch between those.
 - Rotate favorites: under "Automation". Colors from a photo: "From image …" in your own effect.
+- Light while typing: on the right, works on top of any effect.
+- Color balance: click a device, then "Color balance", so white looks the same everywhere.
+- Caps Lock light, battery warning (Logitech, Corsair): in the settings. Colors from the album cover: in the music effects.
+- Start commands for shortcuts or Stream Deck: right-click a profile. More in the help.
+- ASUS ROG without Armoury Crate (experimental, off by default): a supported device appears on the left.
 - Undo: Ctrl+Z or the arrow at the top right, Ctrl+Y redoes.
 - Own effect per device: click a device in the preview or on the left, then pick an effect. "Same as all" removes it,
   Esc clears the selection. Own effects belong to the profile.

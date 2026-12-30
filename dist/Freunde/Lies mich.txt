@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.11.0.6
+﻿RGB Unifier 1.12
 ====================
 (English: see "Read me.txt")
 
@@ -103,6 +103,12 @@ Extras (oben "Einstellungen", nach Reitern sortiert)
   Strg+Alt+P = nächstes Profil. Unter "Allgemein" frei änderbar.
 - Favoriten: Stern auf einer Effekt-Kachel. Ab zwei Favoriten wechseln die Kürzel nur zwischen diesen.
 - Favoriten abwechseln: unter "Automatik". Farben aus einem Foto: beim eigenen Effekt "Aus Bild …".
+- Licht beim Tippen: rechts unter "Beim Tippen", geht zu jedem Effekt.
+- Farbabgleich: Gerät anklicken > "Farbabgleich …", damit Weiß überall gleich aussieht.
+- Feststelltaste und Akku-Warnung (Logitech, Corsair): unter "Anzeigen".
+- Bildschirm-Spiegelung: Monitor rechts beim Effekt "Bildschirm" wählen. Farben vom Albumcover: bei "Musik" und "Bass-Welle".
+- Startbefehle für Verknüpfung oder Stream Deck: Rechtsklick auf ein Profil > "Startbefehl kopieren". Mehr in der Hilfe.
+- ASUS ROG ohne Armoury Crate (Versuch, ab Werk aus): Wird ein passendes Gerät gefunden, steht es links unter "Geräte".
 - Rückgängig: Strg+Z oder der Pfeil oben rechts, Strg+Y stellt wieder her.
 - Eigener Effekt pro Gerät: Gerät in der Vorschau oder links anklicken, dann einen Effekt wählen. "Wie alle" nimmt ihn
   wieder weg, Esc hebt die Auswahl auf. Eigene Effekte gehören zum Profil.
