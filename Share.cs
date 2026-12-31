@@ -89,6 +89,7 @@ public static class ShareCode
         if (!IsColor(p.Color2)) p.Color2 = "#FF008C";
         if (!Enum.IsDefined(p.KeyLayer)) p.KeyLayer = KeyLayer.Off;
         if (!IsColor(p.KeyColor)) p.KeyColor = "#FFFFFF";
+        p.KeySpeed = Effects.KeySpeed(p.KeySpeed);
         p.Speed = Math.Clamp(p.Speed, 0.1, 3);
         p.Brightness = Math.Clamp(p.Brightness, 0, 1);
         p.Centers = new();

@@ -220,7 +220,7 @@ public sealed class DiscordCallWatcher : IDisposable
 
                     string text = Text(n);
                     bool call = CallWords.IsMatch(text);
-                    Log(call ? "ANRUF" : "Meldung", "Windows-Meldung: " + text);
+                    Log(call ? "ANRUF" : "Meldung", call ? "Windows-Meldung erkannt" : "Windows-Meldung, kein Anruf");   // nie den Text: das kann eine private Nachricht sein
                     if (call)
                     {
                         if (ringing.Count == 0) { ringStart = DateTime.Now; SetSource(fromSound: false, true); }
@@ -263,8 +263,8 @@ public sealed class DiscordCallWatcher : IDisposable
     }
 
     /// <summary>
-    /// Merkt sich die letzten Discord-Meldungen (nur auf diesem PC), damit man die Erkennung anpassen kann,
-    /// falls ein Anruf mal nicht erkannt wird. Höchstens 30 Zeilen, Text gekürzt.
+    /// Merkt sich, wann zuletzt etwas von Discord kam und ob es als Anruf zählte (nur auf diesem PC), falls ein Anruf mal nicht erkannt wird.
+    /// Höchstens 40 Zeilen, nie Namen oder Texte aus den Meldungen.
     /// </summary>
     private readonly object _logLock = new();
 
@@ -280,6 +280,16 @@ public sealed class DiscordCallWatcher : IDisposable
             File.WriteAllLines(_logPath, lines);
         }
         catch { }
+    }
+
+    /// <summary>Bis 1.12.0 stand der Text der Meldungen im Protokoll, auch von privaten Nachrichten. So ein altes Protokoll wird einmal gelöscht.</summary>
+    public static void ForgetOldTexts(string logPath)
+    {
+        try
+        {
+            if (File.Exists(logPath) && File.ReadAllText(logPath).Contains("| Windows-Meldung: ")) File.Delete(logPath);
+        }
+        catch { }   // gerade gesperrt: beim nächsten Start
     }
 
     public void Dispose() => _cts.Cancel();

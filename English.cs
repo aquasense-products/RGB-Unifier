@@ -806,6 +806,20 @@ public static partial class Loc
         ["Zwei neue Schalter unter „Einstellungen“ › „Anzeigen“."] = "Two new switches under “Settings” › “Indicators”.",
         ["Profil wechseln per Verknüpfung oder Stream Deck, siehe Hilfe."] = "Switch profiles by shortcut or Stream Deck, see the help.",
 
+        // Seit 1.12.1
+        ["Startanimation zeigen"] = "Show start animation",
+        ["Beim Öffnen dreht sich kurz das Logo auf. Ein Klick überspringt es, beim Start mit Windows kommt es nicht."] = "The logo spins up briefly when you open the app. A click skips it, and it does not appear when the app starts with Windows.",
+        ["Diese Probierversion lädt keine Updates. Bitte die neue Version von der Projektseite laden."] = "This test version does not download updates. Please get the new version from the project page.",
+        ["Bei dieser Version fehlt die Unterschrift. Sie wird deshalb nicht installiert."] = "This version is missing its signature, so it will not be installed.",
+        ["Die Unterschrift dieser Version stimmt nicht. Sie wird deshalb nicht installiert."] = "The signature of this version is not valid, so it will not be installed.",
+        ["Neues Logo"] = "New logo",
+        ["Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Allgemein“."] = "Red, green and blue interlock. It spins up briefly when you open the app; you can turn that off under “Settings” › “General”.",
+        ["Tempo beim Tippen"] = "Speed while typing",
+        ["Aufleuchten, Wellen und Funken laufen jetzt so schnell oder langsam, wie du willst."] = "Glow, waves and sparks now run as fast or as slowly as you like.",
+        ["Sicherere Updates"] = "Safer updates",
+        ["Jede neue Version ist unterschrieben. Passt die Unterschrift nicht, installiert die App sie nicht."] = "Every new version is signed. If the signature does not match, the app will not install it.",
+        ["Weniger im Protokoll"] = "Less in the log",
+        ["Für die Discord-Wellen merkt sich die App nur noch, dass eine Meldung kam, nie den Text. Alte Protokolle mit Text sind gelöscht."] = "For the Discord waves, the app now only notes that a notification came in, never its text. Old logs containing text are deleted.",
         // Seit 1.12: ASUS ROG
         ["ASUS ROG"] = "ASUS ROG",
         ["ASUS ROG direkt ansteuern"] = "Control ASUS ROG directly",

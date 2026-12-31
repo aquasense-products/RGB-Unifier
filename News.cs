@@ -20,6 +20,13 @@ public static class News
 
     public static readonly NewsEntry[] All =
     {
+        new("1.12.1", new NewsItem[]
+        {
+            new("Neues Logo", "Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Allgemein“."),
+            new("Tempo beim Tippen", "Aufleuchten, Wellen und Funken laufen jetzt so schnell oder langsam, wie du willst."),
+            new("Sicherere Updates", "Jede neue Version ist unterschrieben. Passt die Unterschrift nicht, installiert die App sie nicht."),
+            new("Weniger im Protokoll", "Für die Discord-Wellen merkt sich die App nur noch, dass eine Meldung kam, nie den Text. Alte Protokolle mit Text sind gelöscht."),
+        }),
         new("1.12", new NewsItem[]
         {
             new("Licht beim Tippen", "Tasten leuchten auf, schlagen Wellen oder sprühen Funken, bei jedem Effekt. Idee von RedPanda2507."),
@@ -33,6 +40,13 @@ public static class News
             new("Logitech und SteelSeries verbinden sich selbst", "Startest du G Hub oder SteelSeries GG erst später, kommen die Geräte ohne Neustart dazu."),
         }),
     };
+
+    /// <summary>Bis zu dieser Version werden Neuigkeiten gezeigt. Eine Probierversion (1.12.0.1) zeigt schon die der kommenden.</summary>
+#if PROBE
+    public static string Current => All[0].Version;
+#else
+    public static string Current => Installer.Version;
+#endif
 
     /// <summary>Neues seit der zuletzt gesehenen Version, das Neueste zuerst.</summary>
     public static List<NewsEntry> Since(string seen, string current, IEnumerable<NewsEntry>? all = null) =>
@@ -103,10 +117,10 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
             if (!IsVisible) return;
-            var news = News.Since(_settings.SeenVersion, Installer.Version);
-            if (_settings.SeenVersion == "" || GitHubProject.IsNewer(Installer.Version, _settings.SeenVersion))
+            var news = News.Since(_settings.SeenVersion, News.Current);
+            if (_settings.SeenVersion == "" || GitHubProject.IsNewer(News.Current, _settings.SeenVersion))
             {
-                _settings.SeenVersion = Installer.Version;   // vor dem Zeigen merken: kommt wirklich nur einmal
+                _settings.SeenVersion = News.Current;   // vor dem Zeigen merken: kommt wirklich nur einmal
                 _settings.Save();
             }
             if (news.Count == 0) return;

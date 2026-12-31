@@ -12,15 +12,29 @@
     <AssemblyName>RGB Unifier</AssemblyName>
     <RootNamespace>RgbZentrale</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.12.0</Version>
+    <Version>1.12.1</Version>
     <Product>RGB Unifier</Product>
     <Description>RGB-Beleuchtung aller Marken in einer App</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;docs/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- Nur zum Testen des Update-Ablaufs: dotnet publish ... -p:UpdateTest=true -->
   <PropertyGroup Condition="'$(UpdateTest)' == 'true'">
     <DefineConstants>$(DefineConstants);UPDATETEST</DefineConstants>
   </PropertyGroup>
+
+  <!-- Probierversion: dotnet publish ... -p:Probe=true -p:Version=1.12.0.1. Zeigt die Neuigkeiten der kommenden Version, darf ohne Update-Schlüssel gebaut werden. -->
+  <PropertyGroup Condition="'$(Probe)' == 'true'">
+    <DefineConstants>$(DefineConstants);PROBE</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Öffentlicher Schlüssel für die Unterschrift der Updates (tools/Signieren). Ohne ihn könnte die fertige Version nie wieder ein Update annehmen. -->
+  <ItemGroup>
+    <EmbeddedResource Include="update-schluessel.pem" Condition="Exists('update-schluessel.pem')" LogicalName="update-schluessel.pem" />
+  </ItemGroup>
+  <Target Name="CheckUpdateKey" BeforeTargets="BeforeBuild" Condition="'$(PublishSingleFile)' == 'true' and '$(Probe)' != 'true' and '$(UpdateTest)' != 'true' and !Exists('update-schluessel.pem')">
+    <Error Text="update-schluessel.pem fehlt – erst mit tools/Signieren einen Schlüssel anlegen (siehe README)." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="RGB.NET.Core" Version="3.2.0" />

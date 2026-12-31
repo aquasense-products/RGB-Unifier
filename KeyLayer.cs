@@ -9,6 +9,11 @@ public enum KeyLayer { Off, Glow, Wave, Sparks }
 
 public static partial class Effects
 {
+    /// <summary>So lange dauert der Zusatz nach einem Tastendruck bei normalem Tempo.</summary>
+    public const double KeyLayerSeconds = 1.6;
+    public const double KeySpeedMin = 0.3, KeySpeedMax = 3;
+    public static double KeySpeed(double v) => double.IsFinite(v) ? Math.Clamp(v, KeySpeedMin, KeySpeedMax) : 1;
+
     /// <summary>
     /// Zusatz beim Tippen über die Effekt-Farbe legen. Effekte, die selbst auf Tasten reagieren, bleiben unverändert –
     /// der für alle genauso wie der eigene eines Geräts.
@@ -20,8 +25,8 @@ public static partial class Effects
         double light = 0;
         foreach (var k in c.Keys)
         {
-            double age = c.RealTime - k.Time;
-            if (k.Click != null || age < 0 || age > 1.6) continue;
+            double age = (c.RealTime - k.Time) * c.KeySpeed;   // Tempo: die Zeit läuft schneller oder langsamer
+            if (k.Click != null || age < 0 || age > KeyLayerSeconds) continue;
             light = Math.Max(light, c.KeyLayer switch
             {
                 KeyLayer.Glow => KeySpot(p, k) * Math.Exp(-Math.Max(0, age - 0.1) * 4),
@@ -65,18 +70,25 @@ public partial class MainWindow
         _ => Loc.T("Legt ein Licht über den Effekt, sobald du tippst."),
     } + (layer == KeyLayer.Off ? "" : " " + Loc.T("Tasten werden nur für das Licht genutzt, nichts wird gespeichert."));
 
-    /// <param name="set">Nur was sich geändert hat, das andere ist null.</param>
+    /// <param name="set">Nur was sich geändert hat, der Rest ist null.</param>
     /// <summary>Auswahl „Beim Tippen“ für das Licht hier vorne und für Programm-Profile.</summary>
-    private void FillKeyLayer(Panel root, string group, LightMode mode, KeyLayer layer, string hex, Action<KeyLayer?, string?> set)
+    private void FillKeyLayer(Panel root, string group, LightMode mode, KeyLayer layer, string hex, double speed, Action<KeyLayer?, string?, double?> set)
     {
         root.Children.Clear();
         bool blocked = Effects.NeedsKeys(mode);
         var hint = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 6, 0, 0) };
         var row = new WrapPanel();
         var color = new Button { Style = (Style)FindResource("Swatch"), Background = new SolidColorBrush(WpfOf(hex)), ToolTip = Tip(Loc.T("Farbe ändern")), Margin = new Thickness(6, 0, 0, 0) };
+        void Demo() => _engine.KeyDown(0x22, false, demo: true);   // einmal vorführen, als wäre G gedrückt
+        var tempo = SliderRow(Loc.T("Tempo"), Effects.KeySpeedMin, Effects.KeySpeedMax, Effects.KeySpeed(speed), v => $"{v:0.0}×", v => set(null, null, v), 0.1);
+        tempo.Margin = new Thickness(0, 8, 0, 0);
+        tempo.Width = double.NaN;   // so breit wie Platz ist, höchstens wie die anderen Regler
+        tempo.MaxWidth = 460;
+        tempo.HorizontalAlignment = HorizontalAlignment.Stretch;
+        tempo.PreviewMouseLeftButtonUp += (_, _) => Demo();
         void Show()
         {
-            color.Visibility = layer == KeyLayer.Off || blocked ? Visibility.Collapsed : Visibility.Visible;
+            color.Visibility = tempo.Visibility = layer == KeyLayer.Off || blocked ? Visibility.Collapsed : Visibility.Visible;
             hint.Text = blocked ? Loc.F($"„{Effects.Info(mode).Name}“ reagiert schon selbst auf Tasten.") : KeyLayerHint(layer);
         }
         foreach (var (value, name) in new[] { (KeyLayer.Off, Loc.T("Aus")), (KeyLayer.Glow, Loc.T("Aufleuchten")), (KeyLayer.Wave, Loc.T("Welle")), (KeyLayer.Sparks, Loc.T("Funken")) })
@@ -86,8 +98,8 @@ public partial class MainWindow
             {
                 layer = value;
                 Show();
-                set(layer, null);
-                if (layer != KeyLayer.Off) _engine.KeyDown(0x22, false, demo: true);   // einmal vorführen, als wäre G gedrückt
+                set(layer, null, null);
+                if (layer != KeyLayer.Off) Demo();
             };
             row.Children.Add(b);
         }
@@ -95,18 +107,20 @@ public partial class MainWindow
         {
             hex = picked;
             color.Background = new SolidColorBrush(WpfOf(hex));
-            set(null, hex);   // nur die Farbe: die Auswahl kann noch offen sein, wenn längst ein anderes Profil läuft
+            set(null, hex, null);   // nur die Farbe: die Auswahl kann noch offen sein, wenn längst ein anderes Profil läuft
         });
         row.Children.Add(color);
         Show();
         root.Children.Add(row);
+        root.Children.Add(tempo);
         root.Children.Add(hint);
     }
 
-    private void UpdateKeyLayer() => FillKeyLayer(KeyLayerPanel, "KeyLayerMain", _engine.Mode, _engine.KeyLayer, Settings.ToHex(_engine.KeyColor), (layer, hex) =>
+    private void UpdateKeyLayer() => FillKeyLayer(KeyLayerPanel, "KeyLayerMain", _engine.Mode, _engine.KeyLayer, Settings.ToHex(_engine.KeyColor), _engine.KeySpeed, (layer, hex, speed) =>
     {
         if (layer is { } l) _engine.KeyLayer = l;
         if (hex != null) _engine.KeyColor = Settings.FromHex(hex, (255, 255, 255));
+        if (speed is { } v) _engine.KeySpeed = v;
         UpdateKeyHook();
         SaveSoon();
     });

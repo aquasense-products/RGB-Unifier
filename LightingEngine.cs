@@ -82,6 +82,7 @@ public sealed partial class LightingEngine : IDisposable
     public volatile bool ShortcutKeys; // 60%-Keyboard: Shortcut-Tasten über jedem Effekt
     public volatile KeyLayer KeyLayer; // Zusatz beim Tippen über dem Effekt
     public (byte R, byte G, byte B) KeyColor = (255, 255, 255);
+    public double KeySpeed = 1;       // Tempo dieses Zusatzes
     private double _ringStart;
     // Startpunkt der Anruf-Wellen: Gerät (Id) + Stelle darin (0…1); leer = Mitte aller Geräte
     public volatile string RingDevice = "";
@@ -547,8 +548,10 @@ public sealed partial class LightingEngine : IDisposable
         {
             _keys.Add(k);
             bool heat = Runs(LightMode.Heatmap);   // das Wärmebild braucht die Tasten länger
-            _keys.RemoveAll(x => k.Time - x.Time > (heat ? KeyPress.HeatSeconds : 2));
-            if (_keys.Count > (heat ? 240 : 40)) _keys.RemoveAt(0);
+            // langsames „Licht beim Tippen“ braucht sie auch länger
+            double layer = (Active?.KeyLayer ?? KeyLayer) == KeyLayer.Off ? 0 : Effects.KeyLayerSeconds / (Active?.KeySpeed ?? KeySpeed);
+            _keys.RemoveAll(x => k.Time - x.Time > (heat ? KeyPress.HeatSeconds : Math.Max(2, layer)));
+            if (_keys.Count > (heat ? 240 : layer > 2 ? 90 : 40)) _keys.RemoveAt(0);
         }
     }
 
@@ -740,7 +743,7 @@ public sealed partial class LightingEngine : IDisposable
             Mode = over?.Mode ?? Mode, Custom = over != null ? over.Custom : Custom, CX = cx, CY = cy, T = Phase, RealTime = now, C1 = c1, C2 = c2,
             MusicOn = musicOn,
             Screen = _screen, Audio = _audio, Cpu = _cpu, Keys = keys, Ringing = Ringing, RingStart = _ringStart, RingX = ring.Item1, RingY = ring.Item2, ShortcutKeys = over?.ShortcutKeys ?? ShortcutKeys,
-            KeyLayer = over?.KeyLayer ?? KeyLayer, KeyColor = over?.KeyColor ?? KeyColor,
+            KeyLayer = over?.KeyLayer ?? KeyLayer, KeyColor = over?.KeyColor ?? KeyColor, KeySpeed = over?.KeySpeed ?? KeySpeed,
             MicMuted = (over?.MicIndicator ?? MicIndicator) && MicMuted,
             Highlight = _highlight, HighlightColor = _highlightColor,
             LoadBar = load != null, LoadSplit = over?.LoadSplit ?? LoadSplit, CpuLoad = load?.Cpu ?? 0, GpuLoad = load?.Gpu ?? 0,

@@ -710,8 +710,8 @@ public partial class MainWindow
         {
             var label = new TextBlock { Text = Loc.T("Beim Tippen"), FontSize = 12, Foreground = (Brush)FindResource("Text2"), Margin = new Thickness(0, 6, 0, 4) };
             var keys = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
-            FillKeyLayer(keys, "KeyLayer" + Guid.NewGuid().ToString("N"), look.Mode, Enum.IsDefined(look.KeyLayer) ? look.KeyLayer : KeyLayer.Off, look.KeyColor,
-                (layer, hex) => { look.KeyLayer = layer ?? look.KeyLayer; look.KeyColor = hex ?? look.KeyColor; Apply(); });
+            FillKeyLayer(keys, "KeyLayer" + Guid.NewGuid().ToString("N"), look.Mode, Enum.IsDefined(look.KeyLayer) ? look.KeyLayer : KeyLayer.Off, look.KeyColor, look.KeySpeed,
+                (layer, hex, speed) => { look.KeyLayer = layer ?? look.KeyLayer; look.KeyColor = hex ?? look.KeyColor; look.KeySpeed = speed ?? look.KeySpeed; Apply(); });
             details.Children.Add(label);
             details.Children.Add(keys);
         }

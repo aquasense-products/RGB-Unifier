@@ -35,7 +35,7 @@ public partial class MainWindow
                 Is("nur das Neue", Which("1.12.0", "1.12.1") == "1.12.1");
                 Is("übersprungene Versionen kommen mit", Which("1.12.0", "1.13") == "1.13 1.12.1");
                 Is("ältere Version gestartet: nichts", Which("1.13", "1.12.0") == "");
-                Is("Texte für diese Version sind da", News.All.Any(n => !GitHubProject.IsNewer(n.Version, Installer.Version) && !GitHubProject.IsNewer(Installer.Version, n.Version)));
+                Is("Texte für diese Version sind da", News.All.Any(n => !GitHubProject.IsNewer(n.Version, News.Current) && !GitHubProject.IsNewer(News.Current, n.Version)));
                 var texts = News.All.SelectMany(n => n.Items).SelectMany(i => new[] { i.Title, i.Text }).ToList();
                 Is("alle Texte übersetzt", texts.Count > 0 && (!Loc.English || texts.All(t => Loc.T(t) != t)));
             }),
@@ -43,7 +43,7 @@ public partial class MainWindow
             {
                 Is("Fenster geht nach dem Update von selbst auf", Open() != null);
                 Is("Oberfläche läuft dahinter weiter", IsLoaded && _rendering);
-                Is("gemerkt und gespeichert", _settings.SeenVersion == Installer.Version && Settings.Load().SeenVersion == Installer.Version);
+                Is("gemerkt und gespeichert", _settings.SeenVersion == News.Current && Settings.Load().SeenVersion == News.Current);
                 if (Open() is not { } w) return;
                 w.UpdateLayout();
                 var content = (FrameworkElement)w.Content;
@@ -60,10 +60,10 @@ public partial class MainWindow
                 var old = Settings.FromBackup("{\"UsageProfiles\":[{\"Name\":\"Alt\"}]}")!;
                 PrepareReplace(old);
                 _replaceWith = null;
-                Is("alte Sicherung laden zeigt es nicht erneut", old.SeenVersion == Installer.Version);
+                Is("alte Sicherung laden zeigt es nicht erneut", old.SeenVersion == News.Current);
                 string? file = Environment.GetEnvironmentVariable("UPDATETEST_SETTINGS");
                 Environment.SetEnvironmentVariable("UPDATETEST_SETTINGS", Path.Combine(dir, "gibt-es-nicht.json"));
-                Is("Neuinstallation: kein Fenster", Settings.Load().SeenVersion == Installer.Version);
+                Is("Neuinstallation: kein Fenster", Settings.Load().SeenVersion == News.Current);
                 Environment.SetEnvironmentVariable("UPDATETEST_SETTINGS", file);
             }),
             ("neu5-lange-liste", () =>

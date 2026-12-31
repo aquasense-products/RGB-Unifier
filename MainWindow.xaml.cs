@@ -67,6 +67,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loc.Apply(this);
+        HeaderLogo.Child = new StartLogo(small: true);
         Themes.Apply(_settings);
         Backdrop.Current = BackdropLayer;   // muss vor dem ersten Zeichnen der Glas-Karten stehen
         _cards = new[] { TopBar, PreviewCard, DevicesCard, EffectsCard, SettingsCard, SettingsViewCard };
@@ -94,7 +95,12 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
-            Reveal(_cards);
+            bool logo = WantsStartLogo;
+#if UPDATETEST
+            logo &= !UiPreview;
+#endif
+            if (logo) PlayStartLogo(() => { Reveal(_cards); ShowNews(); });
+            else Reveal(_cards);
             MoveDroplet(instant: true);
             // Einstellungen immer von oben zeigen (Schalter, die beim Laden umspringen, scrollen sonst mittendrin hin)
             _ = Dispatcher.BeginInvoke(() => SettingsScroll.ScrollToTop(), System.Windows.Threading.DispatcherPriority.ContextIdle);
@@ -104,7 +110,7 @@ public partial class MainWindow : Window
             if (_startedByAutostart) HideToTray();   // beim Windows-Start nur im Infobereich
             if (Environment.GetCommandLineArgs().Contains(SettingsFlag)) ShowSettings(true);   // nach dem Umstellen der Sprache
             ShowStatuses(connecting: true);
-            if (!_startedByAutostart) ShowNews();
+            if (!_startedByAutostart && !logo) ShowNews();
 
 #if UPDATETEST
             if (UiPreview) return;   // Bilder der Oberfläche: kein Licht, keine Geräte
@@ -253,6 +259,7 @@ public partial class MainWindow : Window
         _engine.ShortcutKeys = _settings.ShortcutKeys;
         _engine.KeyLayer = Enum.IsDefined(_settings.KeyLayer) ? _settings.KeyLayer : KeyLayer.Off;
         _engine.KeyColor = Settings.FromHex(_settings.KeyColor, (255, 255, 255));
+        _engine.KeySpeed = Effects.KeySpeed(_settings.KeySpeed);
         if (_settings.Mode == LightMode.SixtyPercent)
         {
             // 60%-Keyboard war kurz ein eigener Effekt – jetzt ein Schalter über jedem Effekt
@@ -285,6 +292,7 @@ public partial class MainWindow : Window
         // Eintrag zeigt evtl. noch auf eine alte/andere Kopie der App – immer auf diese hier setzen
 #if !UPDATETEST
         if (Autostart.IsEnabled) { try { Autostart.Set(true); } catch { } }
+        DiscordCallWatcher.ForgetOldTexts(DiscordLog);   // auch wenn die Erkennung aus ist
 #endif
         UpdateDiscordWatcher();
         UpdateLabels();
@@ -332,6 +340,7 @@ public partial class MainWindow : Window
         _settings.ShortcutKeys = _engine.ShortcutKeys;
         _settings.KeyLayer = _engine.KeyLayer;
         _settings.KeyColor = Settings.ToHex(_engine.KeyColor);
+        _settings.KeySpeed = _engine.KeySpeed;
         var devices = _engine.Devices;
         if (devices.Count > 0)
         {
@@ -1166,13 +1175,14 @@ public partial class MainWindow : Window
         SaveSoon();
     }
 
+    private static string DiscordLog => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RGB Unifier", "discord-anrufe.log");
+
     private void UpdateDiscordWatcher()
     {
         bool on = DiscordCheck.IsChecked == true;
         if (on && _discord == null)
         {
-            string log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RGB Unifier", "discord-anrufe.log");
-            _discord = new DiscordCallWatcher(log);
+            _discord = new DiscordCallWatcher(DiscordLog);
             _discord.RingingChanged += ringing => _engine.SetRinging(ringing);
             UpdateDiscordStatusLater();
         }

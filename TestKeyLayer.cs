@@ -30,9 +30,9 @@ public partial class MainWindow
             typeof(LightingEngine).GetMethod("AddKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(_engine, new object[] { new KeyPress(g.X, g.Y, _engine.RealTime + 1.1 - ago, d, 0) });
         }
         double At(KeyLayer layer, double x, double age, LightMode mode = LightMode.Solid, KeyPress? key = null, LedId id = LedId.Invalid, string device = "", int seed = 1,
-                  Dictionary<string, EffectContext>? own = null) =>
+                  Dictionary<string, EffectContext>? own = null, double speed = 1) =>
             Effects.Final(new LedPoint(x, 0.5, x, 0.5, seed, false, 3, 99, id, 0.33, Device: device),
-                new EffectContext { Mode = mode, C1 = (0, 0, 200), C2 = (0, 0, 200), RealTime = 100 + age, Keys = new[] { key ?? press }, KeyLayer = layer, KeyColor = (255, 255, 255), Own = own }).R;
+                new EffectContext { Mode = mode, C1 = (0, 0, 200), C2 = (0, 0, 200), RealTime = 100 + age, Keys = new[] { key ?? press }, KeyLayer = layer, KeyColor = (255, 255, 255), KeySpeed = speed, Own = own }).R;
         int Lit(double from, double to, double age) => Enumerable.Range(0, 200).Count(i => At(KeyLayer.Sparks, from + (to - from) * i / 200, age, seed: i * 7 + 3) > 60);
 
         return new()
@@ -49,6 +49,9 @@ public partial class MainWindow
                 Is("Funken: nah viele, aber nicht alle", Lit(0.16, 0.24, 0.12) is > 20 and < 180);
                 Is("Funken: weit weg keine", Lit(0.5, 0.9, 0.12) == 0);
                 Is("alles nach 2 s vorbei", new[] { KeyLayer.Glow, KeyLayer.Wave, KeyLayer.Sparks }.All(l => Enumerable.Range(0, 50).All(i => At(l, i / 50.0, 2, seed: i) < 1)));
+                Is("Tempo 2×: Aufleuchten ist nach 0,4 s so weit wie sonst nach 0,8 s", Math.Abs(At(KeyLayer.Glow, 0.2, 0.4, speed: 2) - At(KeyLayer.Glow, 0.2, 0.8)) < 0.5);
+                Is("Tempo 0,3×: Welle ist nach 4 s noch unterwegs, nach 6 s vorbei", Enumerable.Range(0, 100).Any(i => At(KeyLayer.Wave, i / 100.0, 4, speed: 0.3) > 20) && Enumerable.Range(0, 100).All(i => At(KeyLayer.Wave, i / 100.0, 6, speed: 0.3) < 1));
+                Is("Tempo 3×: nach 0,6 s alles vorbei", new[] { KeyLayer.Glow, KeyLayer.Wave, KeyLayer.Sparks }.All(l => Enumerable.Range(0, 50).All(i => At(l, i / 50.0, 0.6, seed: i, speed: 3) < 6)));
                 Is("Mausklick löst nichts aus", At(KeyLayer.Glow, 0.2, 0.05, key: press with { Click = (0.2, 0.5) }) == 0);
                 Is("Wärmebild und Tastenbeleuchtung bleiben unverändert", new[] { LightMode.Heatmap, LightMode.Keys }.All(m =>
                     Enumerable.Range(0, 20).All(i => At(KeyLayer.Wave, i / 20.0, 0.3, m) == At(KeyLayer.Off, i / 20.0, 0.3, m))));
@@ -87,7 +90,12 @@ public partial class MainWindow
                 Is("anderer Effekt: wieder da", Choices(KeyLayerPanel) is { Count: 4 } c && c[2] is { IsEnabled: true, IsChecked: true });
                 Pick(KeyLayer.Sparks);
                 _engine.KeyColor = (255, 90, 0);
+                var slider = KeyLayerPanel.Children.OfType<DockPanel>().Single().Children.OfType<Slider>().Single();
+                Is("Tempo-Regler ist da und steht auf 1", slider.Value == 1 && ((FrameworkElement)slider.Parent).Visibility == Visibility.Visible);
+                slider.Value = 0.5;
+                Is("Regler stellt das Tempo", _engine.KeySpeed == 0.5 && _engine.Context().KeySpeed == 0.5);
                 SaveSettings();
+                Is("Tempo gespeichert", ActiveProfile.KeySpeed == 0.5 && Settings.Load().KeySpeed == 0.5);
                 Is("Farbe gespeichert", ActiveProfile.KeyColor == "#FF5A00");
             }),
             ("k06-funken", () => { _tiles["Aurora"].IsChecked = true; UpdateKeyLayer(); PressForPicture(0.15); }),
@@ -102,8 +110,9 @@ public partial class MainWindow
                 Is("anderes Profil: aus", _engine.KeyLayer == KeyLayer.Off && Choices(KeyLayerPanel).FirstOrDefault()?.IsChecked == true && _keyHook == null);
                 SelectProfileTab(0);
                 Is("zurück: Funken in Orange", _engine.KeyLayer == KeyLayer.Sparks && _engine.KeyColor == (255, 90, 0) && _keyHook != null);
+                Is("Tempo gehört zum Profil", _engine.KeySpeed == 0.5);
                 var copy = new DeviceLook(); copy.CopyLookFrom(ActiveProfile);
-                Is("Kopie nimmt es mit", copy.KeyLayer == KeyLayer.Sparks && copy.KeyColor == "#FF5A00");
+                Is("Kopie nimmt es mit", copy.KeyLayer == KeyLayer.Sparks && copy.KeyColor == "#FF5A00" && copy.KeySpeed == 0.5);
             }),
             ("k08-rueckgaengig", () =>
             {
@@ -171,12 +180,12 @@ public partial class MainWindow
             ("k10-teilen", () =>
             {
                 var back = ShareCode.Read(ShareCode.Create(ActiveProfile, _settings.CustomEffects))!.Profile!;
-                Is("Teilen-Code nimmt es mit", back.KeyLayer == KeyLayer.Sparks && back.KeyColor == "#FF5A00");
-                var odd = new UsageProfile { KeyLayer = (KeyLayer)77, KeyColor = "rot" };
+                Is("Teilen-Code nimmt es mit", back.KeyLayer == KeyLayer.Sparks && back.KeyColor == "#FF5A00" && back.KeySpeed == 0.5);
+                var odd = new UsageProfile { KeyLayer = (KeyLayer)77, KeyColor = "rot", KeySpeed = 900 };
                 var clean = ShareCode.Read(ShareCode.Create(odd, _settings.CustomEffects))!.Profile!;
-                Is("Unsinn im Code wird ersetzt", clean.KeyLayer == KeyLayer.Off && clean.KeyColor == "#FFFFFF");
+                Is("Unsinn im Code wird ersetzt", clean.KeyLayer == KeyLayer.Off && clean.KeyColor == "#FFFFFF" && clean.KeySpeed == 3);
                 var old = Settings.FromBackup("{\"UsageProfiles\":[{\"Name\":\"Alt\",\"KeyColor\":null}]}")!;
-                Is("alte Sicherung: aus", old.UsageProfiles[0].KeyLayer == KeyLayer.Off && EffectOverride.From("x", old.UsageProfiles[0], old.CustomEffects).KeyLayer == KeyLayer.Off);
+                Is("alte Sicherung: aus", old.UsageProfiles[0].KeyLayer == KeyLayer.Off && old.UsageProfiles[0].KeySpeed == 1 && EffectOverride.From("x", old.UsageProfiles[0], old.CustomEffects).KeyLayer == KeyLayer.Off);
                 var texts = new[] { "Beim Tippen", "Aufleuchten", "Welle", "Funken" };
                 Is("Texte übersetzt", !Loc.English || texts.All(t => Loc.T(t) != t));
             }),

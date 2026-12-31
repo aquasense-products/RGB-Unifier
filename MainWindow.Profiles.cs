@@ -71,6 +71,7 @@ public partial class MainWindow
         _settings.ShortcutKeys = p.ShortcutKeys;
         _settings.KeyLayer = p.KeyLayer;
         _settings.KeyColor = p.KeyColor;
+        _settings.KeySpeed = p.KeySpeed;
     }
 
     /// <summary>Aktuelles Licht ins gewählte Profil schreiben (läuft bei jedem Speichern mit).</summary>
@@ -88,6 +89,7 @@ public partial class MainWindow
         p.ShortcutKeys = _engine.ShortcutKeys;
         p.KeyLayer = _engine.KeyLayer;
         p.KeyColor = Settings.ToHex(_engine.KeyColor);
+        p.KeySpeed = _engine.KeySpeed;
     }
 
     private static string ClipName(string name)

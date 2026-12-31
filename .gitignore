@@ -17,6 +17,7 @@ dist/Freunde/*
 # Sicherheit: keine Geheimnisse
 *.pfx
 *.snk
+*geheim*.pem
 .env
 secrets.json
 

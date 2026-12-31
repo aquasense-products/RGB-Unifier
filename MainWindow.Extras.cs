@@ -94,6 +94,7 @@ public partial class MainWindow
         NightLevelSlider.Value = Math.Clamp(_settings.NightBrightness, 0, 1) * 100;
         HotkeyCheck.IsChecked = _settings.Hotkeys;
         AutoUpdateCheck.IsChecked = _settings.AutoUpdateCheck;
+        StartLogoCheck.IsChecked = _settings.StartAnimation;
     }
 
     private void DisposeExtras()
@@ -253,6 +254,7 @@ public partial class MainWindow
         _settings.NightBrightness = NightLevelSlider.Value / 100;
         _settings.Hotkeys = HotkeyCheck.IsChecked == true;
         _settings.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
+        _settings.StartAnimation = StartLogoCheck.IsChecked == true;
     }
 
     private void UpdateExtraStatus()

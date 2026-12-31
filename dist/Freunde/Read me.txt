@@ -1,4 +1,4 @@
-﻿RGB Unifier 1.12
+﻿RGB Unifier 1.12.1
 ====================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,

@@ -96,6 +96,20 @@ dotnet publish -c Release -o publish
 dotnet publish -c Release -p:PublishSingleFile=true -p:SelfContained=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/Freunde
 ```
 
+Für die fertige Freunde-Version muss `update-schluessel.pem` im Projekt liegen, sonst bricht das Bauen ab (Probierversion ohne Schlüssel: `-p:Probe=true -p:Version=1.12.0.1`).
+
+**Updates unterschreiben:** Ab 1.12.1 nimmt die App nur Updates mit gültiger Unterschrift an. Jedes Release braucht deshalb neben der exe die Datei `RGB-Unifier.sig`.
+
+```powershell
+# einmalig: Schlüsselpaar anlegen (fragt nach einem Passwort)
+dotnet run --project tools/Signieren -- neu <geheimer Ordner außerhalb des Projekts> update-schluessel.pem
+
+# bei jedem Release, mit der Versionsnummer aus dem Release-Namen
+dotnet run --project tools/Signieren -- unterschreiben <geheimer Ordner> update-schluessel.pem "dist/Freunde/RGB Unifier.exe" 1.12.2
+```
+
+Der geheime Schlüssel gehört nie ins Projekt. Geht er verloren, nehmen installierte Apps keine Updates mehr an.
+
 Die Treiber-DLLs der Hersteller liegen nicht in diesem Projekt:
 
 - **Logitech** (nötig für die Freunde-Version): [LED SDK 9.00](https://www.logitechg.com/sdk/LED_SDK_9.00.zip) bei Logitech laden und

@@ -16,6 +16,7 @@ public sealed class Settings
     public bool ShortcutKeys { get; set; }
     public KeyLayer KeyLayer { get; set; }
     public string KeyColor { get; set; } = "#FFFFFF";
+    public double KeySpeed { get; set; } = 1;
     public List<string> DeviceOrder { get; set; } = new();
     public List<string> DisabledDevices { get; set; } = new();
     /// <summary>Platz jedes Geräts in der Vorschau-Anordnung: Id → [x, y].</summary>
@@ -121,6 +122,10 @@ public sealed class Settings
     public bool AsusDirectOn { get; set; }
     public List<int> AsusHeaderLeds { get; set; } = new();
 
+    // Seit 1.12.1
+    /// <summary>Beim Öffnen dreht sich kurz das Logo auf (StartLogo.cs).</summary>
+    public bool StartAnimation { get; set; } = true;
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
     // Testversion: eigene Einstellungs-Datei, die echte bleibt unberührt
@@ -164,7 +169,7 @@ public sealed class Settings
     }
 
     /// <summary>Allererster Start: da ist nichts „neu“, das Fenster mit den Neuigkeiten kommt erst nach einem Update.</summary>
-    private static Settings Fresh() => new() { SeenVersion = Installer.Version };
+    private static Settings Fresh() => new() { SeenVersion = News.Current };
 
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 

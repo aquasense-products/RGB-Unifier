@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace RgbZentrale;
 
 /// <summary>Eine neuere Version auf GitHub.</summary>
-public sealed record UpdateInfo(string Version, string Notes, string DownloadUrl, long Size, string Sha256);
+public sealed record UpdateInfo(string Version, string Notes, string DownloadUrl, long Size, string Sha256, string SignatureUrl = "");
 
 /// <summary>Ein Eintrag der öffentlichen Feedback-Liste.</summary>
 public sealed record FeedbackItem(string Title, string Text, string Url, DateTime Date, bool Done, int Comments);
@@ -19,16 +19,37 @@ public sealed record FeedbackItem(string Title, string Text, string Url, DateTim
 public static class GitHubProject
 {
     public const string Repo = "aquasense-products/RGB-Unifier";
+    /// <summary>Dorthin zieht das Projekt um. GitHub leitet Anfragen von der alten Adresse weiter, die Antworten nennen dann die neue.</summary>
+    public const string NextRepo = "rgbunifierapp/RGB-Unifier";
 #if UPDATETEST
     // Testversion: kleiner eigener Server statt GitHub
     private static readonly string? TestServer = Environment.GetEnvironmentVariable("UPDATETEST_SERVER");
-    public static readonly string Page = (TestServer ?? "https://github.com") + "/" + Repo;
+    private static readonly string Host = TestServer ?? "https://github.com";
+    public static readonly string Page = Host + "/" + Repo;
+    /// <summary>Test: eigener Schlüssel statt des echten.</summary>
+    public static string PublicKey = Environment.GetEnvironmentVariable("UPDATETEST_KEY") ?? "";
     private static readonly string Api = (TestServer ?? "https://api.github.com") + "/repos/" + Repo;
 #else
-    public const string Page = "https://github.com/" + Repo;
+    private const string Host = "https://github.com";
+    public const string Page = Host + "/" + Repo;
+    private static readonly string PublicKey = ReadPublicKey();
     private const string Api = "https://api.github.com/repos/" + Repo;
 #endif
     public const string FeedbackPrefix = "[Feedback]";
+
+    /// <summary>Öffentlicher Schlüssel aus update-schluessel.pem, beim Bauen eingebettet. Leer = Probierversion ohne Schlüssel, die lädt keine Updates.</summary>
+    private static string ReadPublicKey()
+    {
+        using var s = typeof(GitHubProject).Assembly.GetManifestResourceStream("update-schluessel.pem");
+        if (s == null) return "";
+        using var r = new StreamReader(s);
+        return r.ReadToEnd();
+    }
+
+    /// <summary>Gehört die Adresse zu unserem Projekt, am alten oder am neuen Ort?</summary>
+    private static bool IsOurs(string url, string path) =>
+        new[] { Repo, NextRepo }.Any(r => url.StartsWith($"{Host}/{r}/{path}/", StringComparison.OrdinalIgnoreCase)) && !url.Contains("..") && !url.Contains('\\') && !url.Contains('%');
+
     private static readonly HttpClient Http = Create();
 
     private static HttpClient Create()
@@ -56,13 +77,16 @@ public static class GitHubProject
         var root = doc.RootElement;
         string version = root.GetProperty("tag_name").GetString()!.TrimStart('v', 'V');
         if (!IsNewer(version, current)) return null;
-        foreach (var a in root.GetProperty("assets").EnumerateArray())
+        var assets = root.GetProperty("assets").EnumerateArray().ToList();
+        string signature = assets.Where(a => a.GetProperty("name").GetString()!.EndsWith(UpdateSignature.Extension, StringComparison.OrdinalIgnoreCase))
+            .Select(a => a.GetProperty("browser_download_url").GetString()!).FirstOrDefault() ?? "";
+        foreach (var a in assets)
         {
             if (!a.GetProperty("name").GetString()!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
             string digest = a.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : "";
             return new UpdateInfo(version, root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "",
                 a.GetProperty("browser_download_url").GetString()!, a.GetProperty("size").GetInt64(),
-                digest.StartsWith("sha256:") ? digest[7..] : "");
+                digest.StartsWith("sha256:") ? digest[7..] : "", signature);
         }
         return null;   // Version ohne exe (z. B. noch beim Hochladen) – beim nächsten Mal
     }
@@ -78,13 +102,14 @@ public static class GitHubProject
         return string.Join('.', parts);
     }
 
-    /// <summary>Lädt die neue exe und prüft Größe und Prüfsumme. Ergebnis: Pfad der fertigen Datei.</summary>
+    /// <summary>Lädt die neue exe und prüft Unterschrift, Größe und Prüfsumme. Ergebnis: Pfad der fertigen Datei.</summary>
     public static async Task<string> DownloadAsync(UpdateInfo update, Action<double> progress, CancellationToken stop)
     {
         // nur vom eigenen Projekt laden, und nur, wenn GitHub eine Prüfsumme dazu nennt
-        if (!update.DownloadUrl.StartsWith(Page + "/releases/download/", StringComparison.OrdinalIgnoreCase))
+        if (!IsOurs(update.DownloadUrl, "releases/download"))
             throw new InvalidDataException(Loc.T("Unerwartete Download-Adresse."));
         if (update.Sha256.Length != 64) throw new InvalidDataException(Loc.T("GitHub nennt keine Prüfsumme für diese Datei."));
+        await CheckSignature(update, stop);   // vor dem großen Download: ohne gültige Unterschrift gar nicht erst laden
 
         string dir = Path.Combine(Path.GetTempPath(), "RGB Unifier Update");
         Directory.CreateDirectory(dir);
@@ -116,6 +141,22 @@ public static class GitHubProject
         return path;
     }
 
+    private static async Task CheckSignature(UpdateInfo update, CancellationToken stop)
+    {
+        if (PublicKey == "") throw new InvalidDataException(Loc.T("Diese Probierversion lädt keine Updates. Bitte die neue Version von der Projektseite laden."));
+        if (update.SignatureUrl == "") throw new InvalidDataException(Loc.T("Bei dieser Version fehlt die Unterschrift. Sie wird deshalb nicht installiert."));
+        if (!IsOurs(update.SignatureUrl, "releases/download")) throw new InvalidDataException(Loc.T("Unerwartete Download-Adresse."));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        using var answer = await Http.GetAsync(update.SignatureUrl, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+        answer.EnsureSuccessStatusCode();
+        await using var from = await answer.Content.ReadAsStreamAsync(limit.Token);
+        var buffer = new byte[UpdateSignature.MaxLength + 1];
+        int n = await from.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, limit.Token);
+        if (!UpdateSignature.Check(PublicKey, System.Text.Encoding.ASCII.GetString(buffer, 0, n), update.Version, update.Size, update.Sha256))
+            throw new InvalidDataException(Loc.T("Die Unterschrift dieser Version stimmt nicht. Sie wird deshalb nicht installiert."));
+    }
+
     /// <summary>Alle Rückmeldungen (öffentlich lesbar, neueste zuerst).</summary>
     public static async Task<List<FeedbackItem>> FeedbackAsync()
     {
@@ -126,7 +167,7 @@ public static class GitHubProject
             string title = i.GetProperty("title").GetString() ?? "";
             if (i.TryGetProperty("pull_request", out _) || !title.StartsWith(FeedbackPrefix, StringComparison.OrdinalIgnoreCase)) continue;
             string url = i.GetProperty("html_url").GetString() ?? "";
-            if (!url.StartsWith(Page, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsOurs(url, "issues")) continue;
             list.Add(new FeedbackItem(title[FeedbackPrefix.Length..].Trim(), i.GetProperty("body").GetString() ?? "", url,
                 i.GetProperty("created_at").GetDateTime().ToLocalTime(), i.GetProperty("state").GetString() == "closed", i.GetProperty("comments").GetInt32()));
         }

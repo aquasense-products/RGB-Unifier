@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Werkzeug für Mick: Schlüssel anlegen und neue Versionen unterschreiben. Wird nicht mit der App ausgeliefert. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\UpdateSignature.cs" Link="UpdateSignature.cs" />
+  </ItemGroup>
+</Project>

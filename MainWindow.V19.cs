@@ -104,7 +104,7 @@ public partial class MainWindow
     {
         nameof(Settings.ActiveUsageProfile), nameof(Settings.Mode), nameof(Settings.Color1), nameof(Settings.Color2), nameof(Settings.Speed),
         nameof(Settings.Brightness), nameof(Settings.Reverse), nameof(Settings.ShortcutKeys),
-        nameof(Settings.KeyLayer), nameof(Settings.KeyColor),
+        nameof(Settings.KeyLayer), nameof(Settings.KeyColor), nameof(Settings.KeySpeed),
     };
 
     private static string Comparable(string json)

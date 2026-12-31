@@ -59,6 +59,7 @@ public sealed class EffectContext
     public double RingX = 0.5, RingY = 0.5;   // hier starten die Wellen (0…1 im ganzen Aufbau)
     public KeyLayer KeyLayer;        // Zusatz beim Tippen, liegt über dem Effekt (siehe KeyLayer.cs)
     public (byte R, byte G, byte B) KeyColor;
+    public double KeySpeed = 1;      // Tempo dieses Zusatzes
     public bool ShortcutKeys;        // 60%-Keyboard: Shortcut-Tasten über jedem Effekt hervorheben
 
     // Extras über jedem Effekt

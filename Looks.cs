@@ -21,6 +21,8 @@ public abstract class LightLook
     /// <summary>Zusatz beim Tippen über dem Effekt (seit 1.12).</summary>
     public KeyLayer KeyLayer { get; set; }
     public string KeyColor { get; set; } = "#FFFFFF";
+    /// <summary>Tempo dieses Zusatzes (seit 1.12.1).</summary>
+    public double KeySpeed { get; set; } = 1;
     /// <summary>Mittelpunkt je Effekt (Schlüssel: <see cref="Key"/>). Fehlt einer, ist es die Mitte aller Geräte.</summary>
     public Dictionary<string, EffectCenter> Centers { get; set; } = new();
 
@@ -33,7 +35,7 @@ public abstract class LightLook
     {
         Mode = o.Mode; CustomId = o.CustomId; Color1 = o.Color1; Color2 = o.Color2;
         Speed = o.Speed; Brightness = o.Brightness; Reverse = o.Reverse; ShortcutKeys = o.ShortcutKeys;
-        KeyLayer = o.KeyLayer; KeyColor = o.KeyColor;
+        KeyLayer = o.KeyLayer; KeyColor = o.KeyColor; KeySpeed = o.KeySpeed;
         Centers = new Dictionary<string, EffectCenter>(o.Centers);
     }
 }
@@ -118,7 +120,7 @@ public sealed record EffectOverride(
     string Name, LightMode Mode, BakedEffect? Custom, (byte R, byte G, byte B) C1, (byte R, byte G, byte B) C2,
     double Speed, double Brightness, bool Reverse, bool ShortcutKeys, EffectCenter Center,
     bool? MicIndicator = null, bool? ModifierHelp = null, bool? LoadBar = null, bool? LoadSplit = null, bool? NotifyFlash = null,
-    KeyLayer KeyLayer = KeyLayer.Off, (byte R, byte G, byte B) KeyColor = default)
+    KeyLayer KeyLayer = KeyLayer.Off, (byte R, byte G, byte B) KeyColor = default, double KeySpeed = 1)
 {
     public static EffectOverride From(string name, LightLook l, IEnumerable<CustomEffect> customs)
     {
@@ -130,6 +132,6 @@ public sealed record EffectOverride(
             Settings.FromHex(l.Color1, (0, 170, 255)), Settings.FromHex(l.Color2, (0, 0, 0)),
             Math.Clamp(l.Speed, 0.1, 3), Math.Clamp(l.Brightness, 0, 1), l.Reverse, l.ShortcutKeys, l.CenterOf(l.Mode, l.CustomId),
             a?.MicIndicator, a?.ModifierHelp, a?.LoadBar, a?.LoadSplit, a?.NotifyFlash,
-            Enum.IsDefined(l.KeyLayer) ? l.KeyLayer : KeyLayer.Off, Settings.FromHex(l.KeyColor, (255, 255, 255)));
+            Enum.IsDefined(l.KeyLayer) ? l.KeyLayer : KeyLayer.Off, Settings.FromHex(l.KeyColor, (255, 255, 255)), Effects.KeySpeed(l.KeySpeed));
     }
 }

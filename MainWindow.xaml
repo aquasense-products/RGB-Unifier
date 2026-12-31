@@ -29,15 +29,7 @@
             <local:GlassCard x:Name="TopBar" Grid.Row="0" CornerRadius="18" Padding="20,10,10,10" Margin="0,0,0,16">
                 <DockPanel LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="10" Height="10" VerticalAlignment="Center" Margin="0,2,10,0">
-                            <Ellipse.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#FF3D7A" Offset="0"/>
-                                    <GradientStop Color="#3DA9FC" Offset="0.5"/>
-                                    <GradientStop Color="#50FF8C" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                        <Viewbox x:Name="HeaderLogo" Width="28" Height="28" VerticalAlignment="Center" Margin="-5,1,6,0"/>
                         <TextBlock Text="RGB Unifier" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock x:Name="Tagline" Text="" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,3,0,0"/>
                     </StackPanel>
@@ -325,6 +317,8 @@
                                         <TextBlock Style="{StaticResource Hint}" Text="Startet unsichtbar im Infobereich unten rechts. Minimieren legt die App ebenfalls dort ab."/>
                                         <Button x:Name="InstallButton" Style="{StaticResource KnopfKlein}" HorizontalAlignment="Left" Margin="50,-6,0,14" Visibility="Collapsed"
                                                 Content="Als Programm installieren" Click="InstallButton_Click"/>
+                                        <CheckBox x:Name="StartLogoCheck" Content="Startanimation zeigen" Checked="Extras_Changed" Unchecked="Extras_Changed"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Beim Öffnen dreht sich kurz das Logo auf. Ein Klick überspringt es, beim Start mit Windows kommt es nicht."/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Group}">
