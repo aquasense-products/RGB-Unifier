@@ -133,7 +133,7 @@ public partial class MainWindow
                 Is($"Klick überspringt sofort ({took:0.00} s)", done == 1 && took < 0.2 && !Cover()!.IsHitTestVisible);
             }),
             ("s05-nach-klick", () => { Is("danach alles frei, nicht doppelt", done == 1 && Cover() == null); Play(); Shots(); }),
-            ("s06-bilder", () => { ShowSettings(true); TabGeneral.IsChecked = true; }),
+            ("s06-bilder", () => { ShowSettings(true); TabDisplay.IsChecked = true; }),
             ("s07-schalter", () =>
             {
                 StartLogoCheck.IsChecked = false;

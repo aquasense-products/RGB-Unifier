@@ -23,7 +23,7 @@ public static class News
         new("1.12.1", new NewsItem[]
         {
             new("Geräte bündeln", "Fasse Lüfter, RAM, Grafikkarte und Mainboard zusammen, dann leuchten sie wie ein Gerät. Die Vorschau zeigt sie als PC-Gehäuse oder im Rahmen."),
-            new("Neues Logo", "Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Allgemein“."),
+            new("Neues Logo", "Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Anzeigen“."),
             new("Tempo beim Tippen", "Aufleuchten, Wellen und Funken laufen jetzt so schnell oder langsam, wie du willst."),
             new("Sicherere Updates", "Jede neue Version ist unterschrieben. Passt die Unterschrift nicht, installiert die App sie nicht."),
             new("Weniger im Protokoll", "Für die Discord-Wellen merkt sich die App nur noch, dass eine Meldung kam, nie den Text. Alte Protokolle mit Text sind gelöscht."),
@@ -48,6 +48,10 @@ public static class News
 #else
     public static string Current => Installer.Version;
 #endif
+
+    /// <summary>Neues in dieser Version, zum Nachlesen in den Einstellungen. Eine reine Korrektur ohne Eintrag zeigt die Version davor.</summary>
+    public static List<NewsEntry> Latest(string current, IEnumerable<NewsEntry>? all = null) =>
+        (all ?? All).Where(n => !GitHubProject.IsNewer(n.Version, current)).Take(1).ToList();
 
     /// <summary>Neues seit der zuletzt gesehenen Version, das Neueste zuerst.</summary>
     public static List<NewsEntry> Since(string seen, string current, IEnumerable<NewsEntry>? all = null) =>
@@ -124,12 +128,20 @@ public partial class MainWindow
                 _settings.SeenVersion = News.Current;   // vor dem Zeigen merken: kommt wirklich nur einmal
                 _settings.Save();
             }
-            if (news.Count == 0) return;
-            var window = new NewsWindow(news) { Owner = this };
-#if UPDATETEST
-            window.ShowActivated = false;
-#endif
-            window.ShowDialog();
+            OpenNews(news);
         });
+    }
+
+    /// <summary>Einstellungen › Allgemein: dieselbe Nachricht noch einmal.</summary>
+    private void News_Click(object sender, RoutedEventArgs e) => OpenNews(News.Latest(News.Current));
+
+    private void OpenNews(List<NewsEntry> news)
+    {
+        if (news.Count == 0) return;
+        var window = new NewsWindow(news) { Owner = this };
+#if UPDATETEST
+        window.ShowActivated = false;
+#endif
+        window.ShowDialog();
     }
 }

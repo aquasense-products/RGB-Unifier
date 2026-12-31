@@ -71,7 +71,7 @@ public static partial class Loc
         ["Wo starten die Wellen?"] = "Where do the waves start?",
         ["Von hier aus breiten sie sich über alle Geräte aus. Der blaue Punkt in der Vorschau oben zeigt die Stelle."] = "From here they spread across all devices. The blue dot in the preview above shows the spot.",
         ["Punkt selbst wählen"] = "Pick a spot",
-        ["Leuchten über jedem Effekt und jedem Profil. Der Akkustand erscheint unten rechts neben der Uhr."] = "Light up over every effect and every profile. The battery level appears at the bottom right next to the clock.",
+        ["Leuchten über jedem Effekt und jedem Profil. Der Akkustand erscheint unten rechts neben der Uhr, die Startanimation beim Öffnen der App."] = "Light up over every effect and every profile. The battery level appears at the bottom right next to the clock, the start animation when you open the app.",
         ["Mikrofon stumm → rot"] = "Microphone muted → red",
         ["Esc und Headset leuchten rot, wenn du in Discord, Windows oder am Headset stummgeschaltet bist."] = "Esc and headset light up red when you are muted in Discord, in Windows or on the headset.",
         ["Shortcut-Helfer"] = "Shortcut helper",
@@ -696,7 +696,7 @@ public static partial class Loc
         ["Profile nach Uhrzeit"] = "Profiles by time of day",
         ["Wechselt zu festen Uhrzeiten das Profil, zum Beispiel tagsüber „Arbeit“ und abends „Zocken“."] = "Switches the profile at set times, for example “Work” during the day and “Gaming” in the evening.",
         ["+ Uhrzeit"] = "+ Time",
-        ["Sprache, Updates, Start mit Windows, Tastatur, Tastenkürzel und Sicherung."] = "Language, updates, start with Windows, keyboard, hotkeys and backup.",
+        ["Sprache, Updates, Neuigkeiten, Start mit Windows, Tastatur, Tastenkürzel und Sicherung."] = "Language, updates, what’s new, start with Windows, keyboard, hotkeys and backup.",
 
         // Seit 1.11
         ["Läuft nur auf diesem Gerät. Die anderen zeigen „{0}“ oder ihren eigenen Effekt."] = "Runs on this device only. The others show “{0}” or their own effect.",
@@ -807,13 +807,16 @@ public static partial class Loc
         ["Profil wechseln per Verknüpfung oder Stream Deck, siehe Hilfe."] = "Switch profiles by shortcut or Stream Deck, see the help.",
 
         // Seit 1.12.1
+        ["Neuigkeiten ansehen"] = "See what’s new",
+        ["Neu in dieser Version"] = "New in this version",
+        ["Zeigt noch einmal die Nachricht, die nach dem Update kam."] = "Shows the message from after the update again.",
         ["Startanimation zeigen"] = "Show start animation",
         ["Beim Öffnen dreht sich kurz das Logo auf. Ein Klick überspringt es, beim Start mit Windows kommt es nicht."] = "The logo spins up briefly when you open the app. A click skips it, and it does not appear when the app starts with Windows.",
         ["Diese Probierversion lädt keine Updates. Bitte die neue Version von der Projektseite laden."] = "This test version does not download updates. Please get the new version from the project page.",
         ["Bei dieser Version fehlt die Unterschrift. Sie wird deshalb nicht installiert."] = "This version is missing its signature, so it will not be installed.",
         ["Die Unterschrift dieser Version stimmt nicht. Sie wird deshalb nicht installiert."] = "The signature of this version is not valid, so it will not be installed.",
         ["Neues Logo"] = "New logo",
-        ["Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Allgemein“."] = "Red, green and blue interlock. It spins up briefly when you open the app; you can turn that off under “Settings” › “General”.",
+        ["Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Anzeigen“."] = "Red, green and blue interlock. It spins up briefly when you open the app; you can turn that off under “Settings” › “Indicators”.",
         ["Tempo beim Tippen"] = "Speed while typing",
         ["Aufleuchten, Wellen und Funken laufen jetzt so schnell oder langsam, wie du willst."] = "Glow, waves and sparks now run as fast or as slowly as you like.",
         ["Sicherere Updates"] = "Safer updates",

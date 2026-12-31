@@ -66,6 +66,27 @@ public partial class MainWindow
                 Is("Neuinstallation: kein Fenster", Settings.Load().SeenVersion == News.Current);
                 Environment.SetEnvironmentVariable("UPDATETEST_SETTINGS", file);
             }),
+            ("neu6-einstellungen", () =>
+            {
+                Is("Nachlesen: die Meldung dieser Version", string.Join(" ", News.Latest("1.12.1", three).Select(n => n.Version)) == "1.12.1");
+                Is("Nachlesen: Korrektur ohne Eintrag zeigt die davor", string.Join(" ", News.Latest("1.12.2", three).Select(n => n.Version)) == "1.12.1");
+                ShowSettings(true); TabGeneral.IsChecked = true;
+                Is("Knopf unter Allgemein", Find<Button>(PageGeneral).Contains(NewsButton) && PageGeneral.Visibility == Visibility.Visible);
+                Is("Startanimation unter Anzeigen", Find<CheckBox>(PageDisplay).Contains(StartLogoCheck) && !Find<CheckBox>(PageGeneral).Contains(StartLogoCheck));
+                Dispatcher.BeginInvoke(() => NewsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)));
+            }),
+            ("neu7-nochmal-offen", () =>
+            {
+                Is("Knopf öffnet die Meldung, obwohl schon gesehen", Open() != null && _settings.SeenVersion == News.Current);
+                if (Open() is not { } w) return;
+                w.UpdateLayout();
+                var content = (FrameworkElement)w.Content;
+                SavePng(content, (int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), Path.Combine(dir, "fenster-nochmal.png"));
+                Is("dieselbe Meldung wie nach dem Update", Find<TextBlock>(content).Any(t => t.Text == Loc.F($"Neu in Version {News.All[0].Version}")) && Find<TextBlock>(content).Any(t => t.Text == Loc.T(News.All[0].Items[0].Title)));
+                Find<Button>(content).Single().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }),
+            ("neu8-anzeigen", () => { Is("wieder zu", Open() == null); TabDisplay.IsChecked = true; }),
+            ("neu9-anzeigen-unten", () => SettingsScroll.ScrollToEnd()),
             ("neu5-lange-liste", () =>
             {
                 var many = Enumerable.Range(0, 9).Select(n => new NewsEntry($"1.{n}", News.All.Length > 0 ? News.All[0].Items : Array.Empty<NewsItem>())).ToList();
