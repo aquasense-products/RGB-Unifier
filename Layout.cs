@@ -44,7 +44,7 @@ public static class DeviceLayout
                 docked[kb] = pad;
 
         bool changed = false;
-        foreach (var id in layout.Keys.Where(id => Carries(layout[id]) && !docked.ContainsValue(id)).ToList())
+        foreach (var id in layout.Keys.Where(id => Carries(layout[id]) && !DeviceBundle.Is(id) && !docked.ContainsValue(id)).ToList())
         {
             changed = true;
             if (!IsPlainPad(id)) { Resize(layout, id, 2, 1); continue; }
@@ -76,7 +76,7 @@ public static class DeviceLayout
     }
 
     /// <summary>Größe ändern: Geräte rechts davon, darüber und darunter rücken mit, damit die Fäden halten.</summary>
-    private static void Resize(Dictionary<string, DevicePlace> layout, string id, double w, double h)
+    internal static void Resize(Dictionary<string, DevicePlace> layout, string id, double w, double h)
     {
         var old = layout[id];
         double dw = w - old.W, dh = h - old.H;
@@ -91,8 +91,8 @@ public static class DeviceLayout
         layout[id] = old with { W = w, H = h, Y = old.Y - dh / 2 };
     }
 
-    /// <summary>Lücke schließen, die eine aufs Pad gelegte Tastatur hinterlässt.</summary>
-    private static void CloseGaps(Dictionary<string, DevicePlace> layout, List<string> ids)
+    /// <summary>Lücke schließen, die eine aufs Pad gelegte Tastatur oder ein gebündeltes Gerät hinterlässt.</summary>
+    internal static void CloseGaps(Dictionary<string, DevicePlace> layout, List<string> ids)
     {
         void Close(Func<DevicePlace, double> from, Func<DevicePlace, double> to, Func<DevicePlace, double, DevicePlace> shift)
         {
@@ -110,11 +110,11 @@ public static class DeviceLayout
         Close(p => p.Y, p => p.Bottom, (p, d) => p with { Y = p.Y + d });
     }
 
-    /// <summary>So steht ein Platz in den Einstellungen: x, y – bei einem Pad mit Tastatur auch die Größe.</summary>
+    /// <summary>So steht ein Platz in den Einstellungen: x, y – bei einem Pad mit Tastatur und einem Bündel auch die Größe.</summary>
     public static double[] Save(DevicePlace p) => Carries(p) ? new[] { p.X, p.Y, p.W, p.H } : new[] { p.X, p.Y };
 
     /// <summary>Gespeicherte Plätze übernehmen, neue Geräte rechts anhängen.</summary>
-    public static Dictionary<string, DevicePlace> Build(IEnumerable<DeviceEntry> devices, IDictionary<string, double[]> saved)
+    public static Dictionary<string, DevicePlace> Build(IEnumerable<DeviceEntry> devices, IDictionary<string, double[]> saved, IEnumerable<string>? bundles = null)
     {
         var result = new Dictionary<string, DevicePlace>();
         var list = devices.ToList();
@@ -123,13 +123,15 @@ public static class DeviceLayout
                 result[d.Id] = Read(s, WidthOf(d));
         foreach (var d in list)   // Pads ohne Licht
             if (saved.TryGetValue(PlainPad(d.Id), out var s) && s is { Length: >= 4 } && s.All(double.IsFinite)) result[PlainPad(d.Id)] = Read(s, 3);
+        foreach (var id in bundles ?? Array.Empty<string>())
+            if (saved.TryGetValue(id, out var s) && s is { Length: >= 4 } && s.All(double.IsFinite)) result[id] = Read(s, 2);
         foreach (var d in list.Where(d => !result.ContainsKey(d.Id)))
             result[d.Id] = AppendRight(result.Values, WidthOf(d));
         return result;
     }
 
     private static DevicePlace Read(double[] s, double width) =>
-        s.Length >= 4 && s[2] is > 1 and < 9 && s[3] is > 1 and < 4 ? new DevicePlace(s[0], s[1], s[2], s[3]) : new DevicePlace(s[0], s[1], width, 1);
+        s.Length >= 4 && s[2] is > 1 and < 30 && s[3] is > 1 and < 30 ? new DevicePlace(s[0], s[1], s[2], s[3]) : new DevicePlace(s[0], s[1], width, 1);
 
     public static DevicePlace AppendRight(IEnumerable<DevicePlace> existing, double width)
     {

@@ -22,6 +22,7 @@ public static class News
     {
         new("1.12.1", new NewsItem[]
         {
+            new("Geräte bündeln", "Fasse Lüfter, RAM, Grafikkarte und Mainboard zusammen, dann leuchten sie wie ein Gerät. Die Vorschau zeigt sie als PC-Gehäuse oder im Rahmen."),
             new("Neues Logo", "Rot, Grün und Blau greifen ineinander. Beim Öffnen dreht es sich kurz auf, abschalten kannst du das unter „Einstellungen“ › „Allgemein“."),
             new("Tempo beim Tippen", "Aufleuchten, Wellen und Funken laufen jetzt so schnell oder langsam, wie du willst."),
             new("Sicherere Updates", "Jede neue Version ist unterschrieben. Passt die Unterschrift nicht, installiert die App sie nicht."),

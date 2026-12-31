@@ -111,7 +111,10 @@ public sealed partial class LightingEngine : IDisposable
     public EffectOverride? Active => Idle ?? Override;
     /// <summary>Geräte mit eigenem Effekt (Geräte-Id → Licht). Programm-Profil und Ruhemodus gelten weiter für alle.</summary>
     public volatile IReadOnlyDictionary<string, EffectOverride>? OwnLooks;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _ownPhase = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _ownPhase = new();   // Gerät oder Bündel → Zeit seines Effekts
+    /// <summary>Gebündelte Geräte (Geräte-Id → Id des Bündels): Sie liegen am selben Platz und zeigen im selben Moment dasselbe.</summary>
+    public volatile IReadOnlyDictionary<string, string> Groups = new Dictionary<string, string>();
+    private string UnitOf(string device) => Groups.TryGetValue(device, out var group) ? group : device;
     /// <summary>Zählt hoch, wenn auf einen Schlag ein anderes Licht gilt (Profilwechsel, Rückgängig) – dann wird übergeblendet.</summary>
     public volatile int LookStamp;
     private readonly Dictionary<string, Fader> _faders = new();
@@ -647,8 +650,8 @@ public sealed partial class LightingEngine : IDisposable
             phase += dt * (look?.Speed ?? Speed) * ((look?.Reverse ?? Reverse) ? -1 : 1);
             Phase = phase;
             if (OwnLooks is { } own)
-                foreach (var (id, o) in own)
-                    _ownPhase[id] = _ownPhase.GetValueOrDefault(id) + dt * o.Speed * (o.Reverse ? -1 : 1);
+                foreach (var (unit, o) in own.GroupBy(x => UnitOf(x.Key), x => x.Value).Select(g => (g.Key, g.First())))   // ein Bündel zählt einmal
+                    _ownPhase[unit] = _ownPhase.GetValueOrDefault(unit) + dt * o.Speed * (o.Reverse ? -1 : 1);
 
             if (_reconnectAt > 0 && now >= _reconnectAt)
             {
@@ -766,13 +769,14 @@ public sealed partial class LightingEngine : IDisposable
         foreach (var d in Devices)
         {
             if (!d.Enabled || !own.TryGetValue(d.Id, out var look)) continue;
-            bool atCenter = look.Center.Device != d.Id;
+            string unit = UnitOf(d.Id);
+            bool atCenter = look.Center.Device != unit;
             var (c1, c2) = MusicColors(look.Mode, look.C1, look.C2);
             result[d.Id] = new EffectContext
             {
                 ForLeds = forLeds, Mode = look.Mode, Custom = look.Custom, C1 = c1, C2 = c2,
                 CX = atCenter ? 0.5 : look.Center.X, CY = atCenter ? 0.5 : look.Center.Y,
-                T = _ownPhase.GetValueOrDefault(d.Id), RealTime = now, Screen = _screen, Audio = _audio, Cpu = _cpu,
+                T = _ownPhase.GetValueOrDefault(unit), RealTime = now, Screen = _screen, Audio = _audio, Cpu = _cpu,
                 Keys = Effects.NeedsKeys(look.Mode) ? OwnKeys(keys, d) : Array.Empty<KeyPress>(),
             };
         }
@@ -780,10 +784,16 @@ public sealed partial class LightingEngine : IDisposable
     }
 
     /// <summary>Tastendrücke auf ein Gerät umgerechnet: auf der Tastatur an ihrer Taste, auf anderen Geräten aus der Mitte.</summary>
-    private static KeyPress[] OwnKeys(KeyPress[] keys, DeviceEntry d) => keys
-        .Where(k => k.Device == null || !d.IsKeyboard || k.Device.Id == d.Id)   // jede Tastatur meldet dieselbe Taste einmal
-        .Select(k => k.Device?.Id == d.Id && k.Led >= 0 && k.Led < d.LedCount ? k with { GX = d.LedX[k.Led], GY = d.LedY[k.Led] } : k with { GX = 0.5, GY = 0.5 })
-        .ToArray();
+    private KeyPress[] OwnKeys(KeyPress[] keys, DeviceEntry d)
+    {
+        // im Bündel startet der Tastendruck überall an derselben Stelle, an der er auf dessen Tastatur ist
+        string unit = UnitOf(d.Id);
+        bool board = d.IsKeyboard || Devices.Any(x => x.Enabled && x.IsKeyboard && UnitOf(x.Id) == unit);
+        return keys
+            .Where(k => k.Device == null || !board || UnitOf(k.Device.Id) == unit)   // jede Tastatur meldet dieselbe Taste einmal
+            .Select(k => k.Device is { } on && UnitOf(on.Id) == unit && k.Led >= 0 && k.Led < on.LedCount ? k with { GX = on.LedX[k.Led], GY = on.LedY[k.Led] } : k with { GX = 0.5, GY = 0.5 })
+            .ToArray();
+    }
 
     /// <summary>Welches Licht ein Gerät gerade zeigt – ändert sich das, wird übergeblendet.</summary>
     public LookKey KeyOf(string device, EffectContext ctx)
@@ -797,7 +807,7 @@ public sealed partial class LightingEngine : IDisposable
     {
         var on = MusicOn;
         if (!Effects.NeedsAudio(EffectiveMode, EffectiveCustom)) return MusicTarget.All;
-        return on.Spread == MusicSpread.One && !Devices.Any(d => d.Enabled && d.Id == on.Device) ? MusicTarget.All : on;
+        return on.Spread == MusicSpread.One && !Devices.Any(d => d.Enabled && UnitOf(d.Id) == on.Device) ? MusicTarget.All : on;
     }
 
     /// <summary>Stelle auf einem Gerät → Stelle im ganzen Aufbau (0…1). Kein Gerät, Gerät aus oder weg: Mitte.</summary>
@@ -805,7 +815,7 @@ public sealed partial class LightingEngine : IDisposable
     {
         if (string.IsNullOrEmpty(id)) return (0.5, 0.5);
         var active = Devices.Where(d => d.Enabled).ToList();
-        var dev = active.FirstOrDefault(d => d.Id == id);
+        var dev = active.FirstOrDefault(d => d.Id == id || UnitOf(d.Id) == id);
         if (dev == null) return (0.5, 0.5);
         var (places, bounds) = ActivePlaces(active);
         return DeviceLayout.Global(places[dev], bounds, Math.Clamp(x, 0, 1), Math.Clamp(y, 0, 1));
@@ -840,6 +850,8 @@ public sealed partial class LightingEngine : IDisposable
         foreach (var entry in devices)
         {
             int index = active.IndexOf(entry);
+            string group = Groups.GetValueOrDefault(entry.Id, "");
+            int seed = 1000 * (group == "" ? index : active.FindIndex(d => Groups.GetValueOrDefault(d.Id, "") == group));   // im Bündel würfeln alle dasselbe
             bool flat = entry.IsFlat;
             double level = ctx.TestT >= 0 ? brightness : brightness * entry.Level;   // Testbild immer voll
             var tint = ctx.TestT >= 0 ? NoTint : entry.Tint;
@@ -851,9 +863,9 @@ public sealed partial class LightingEngine : IDisposable
 
                 var pos = DeviceLayout.Global(places[entry], bounds, entry.LedX[i], entry.LedY[i]);
                 var p = new LedPoint(pos.X, pos.Y, entry.LedX[i], entry.LedY[i],
-                                     index * 1000 + i, flat, n, entry.LedCount,
+                                     seed + i, flat, n, entry.LedCount,
                                      i < entry.LedIds.Length ? entry.LedIds[i] : LedId.Invalid, aspect, entry.IsHeadset,
-                                     entry.Id, places[entry].H / places[entry].W, entry.Heat);
+                                     entry.Id, places[entry].H / places[entry].W, entry.Heat, group);
                 var (r, g, b) = Effects.Final(p, ctx);
                 (r, g, b) = fader.Mix(i, r * level * tint[0], g * level * tint[1], b * level * tint[2]);
                 entry.SetColor(i, ToByte(r), ToByte(g), ToByte(b));

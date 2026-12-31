@@ -25,6 +25,7 @@ public sealed class HelpWindow : Window
                 Loc.T("RGB Unifier neu starten: Rechtsklick auf das Symbol unten rechts › „Beenden“, dann wieder öffnen."),
                 Loc.T("Links unter „Geräte“ siehst du, welche Marken verbunden sind. Fährst du über „Nicht gefunden“, steht dort der Grund."),
                 Loc.T("Geräte in der Vorschau oben so hinziehen, wie sie auf deinem Schreibtisch stehen – die Effekte laufen dann genauso darüber."),
+                Loc.T("Teile, die zusammengehören (zum Beispiel alles im PC), links unter „Geräte“ bündeln: Dann leuchten sie wie ein Gerät."),
             },
             new[] { (Loc.T("Neueste Version von RGB Unifier"), "https://github.com/aquasense-products/RGB-Unifier/releases/latest") },
             Loc.T("Marken ohne eigenes Programm (MSI, Gigabyte, HyperX, Wooting, Cooler Master …) laufen über OpenRGB – siehe „OpenRGB“.")),

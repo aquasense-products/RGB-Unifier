@@ -15,7 +15,7 @@ public partial class MainWindow
 {
     private string? _target;   // angeklicktes Gerät; null = Effekte und Farben gelten für alle
 
-    private DeviceEntry? TargetDevice => _target == null ? null : _engine.Devices.FirstOrDefault(d => d.Id == _target);
+    private DeviceUnit? TargetUnit => _target == null ? null : Units().FirstOrDefault(u => u.Id == _target);
     private DeviceLook? OwnLook(string? id) => id != null && ActiveProfile.DeviceLooks.TryGetValue(id, out var look) ? look : null;
     /// <summary>Kachel, die leuchten soll: beim angeklickten Gerät sein eigener Effekt (keiner = läuft wie alle).</summary>
     private string SelectedKey => _target == null ? CurrentKey : OwnLook(_target) is { } l ? LightLook.Key(l.Mode, l.CustomId) : "";
@@ -27,8 +27,10 @@ public partial class MainWindow
 
     private void SelectTarget(string? id)
     {
-        if (id != null && _engine.Devices.All(d => d.Id != id)) id = null;
-        if (id == _target) return;
+        if (id != null) id = UnitOf(id);   // ein gebündeltes Gerät steht für sein Bündel
+        if (id != null && Units().All(u => u.Id != id)) id = null;
+        if (id == _target && _draft == null) return;
+        _draft = null;
         CloseEditor();
         if (_picking) SetPicking(false);
         _target = id;
@@ -39,7 +41,7 @@ public partial class MainWindow
     /// <summary>Alles, was vom angeklickten Gerät abhängt: Kachel, rechte Karte, Rahmen in Liste und Vorschau.</summary>
     private void RefreshTarget()
     {
-        if (_target != null && TargetDevice == null) _target = null;
+        if (_target != null && Units().All(u => u.Id != _target)) _target = null;
         bool was = _loading;
         _loading = true;
         string key = SelectedKey;
@@ -51,7 +53,7 @@ public partial class MainWindow
     private void MarkTarget()
     {
         foreach (var (id, row) in _deviceRows) StyleRow(id, row, false);
-        foreach (var b in _bubbles) if (!b.Demo) b.Body.BorderBrush = BubbleEdge(b, false);
+        foreach (var b in _bubbles) if (!b.Demo && b.Shell == null) b.SetEdge(BubbleEdge(b, false));
     }
 
     private Brush BubbleEdge(Bubble b, bool hover) =>
@@ -63,7 +65,10 @@ public partial class MainWindow
     {
         if (_settings.UsageProfiles.Count == 0) return;
         var looks = ActiveProfile.DeviceLooks.Where(x => x.Value.Mode != LightMode.Custom || _settings.CustomEffects.Any(c => c.Id == x.Value.CustomId))
-            .ToDictionary(x => x.Key, x => EffectOverride.From(x.Key, x.Value, _settings.CustomEffects));
+            .Select(x => (x.Key, Look: EffectOverride.From(x.Key, x.Value, _settings.CustomEffects)))
+            // der Effekt eines Bündels gilt für jedes seiner Geräte; ein altes eigenes eines gebündelten Geräts zählt nicht
+            .SelectMany(x => BundleById(x.Key) is { } bundle ? bundle.Devices.Select(d => (Key: d, x.Look)) : BundleOf(x.Key) == null ? new[] { x } : Array.Empty<(string Key, EffectOverride Look)>())
+            .ToDictionary(x => x.Key, x => x.Look);
         _engine.OwnLooks = looks.Count == 0 ? null : looks;
         UpdateKeyHook();
         UpdateProfileHint();
@@ -99,7 +104,7 @@ public partial class MainWindow
 
     private string OwnLooksText()
     {
-        var names = _engine.Devices.Where(d => d.Enabled && OwnLook(d.Id) != null).Select(d => d.Name).ToList();
+        var names = Units(active: true).Where(u => OwnLook(u.Id) != null).Select(u => u.Name).ToList();
         return names.Count == 0 ? "" : Loc.F($"Eigener Effekt: {string.Join(", ", names)}");
     }
 
@@ -109,17 +114,22 @@ public partial class MainWindow
 
     private void UpdateTargetPanel()
     {
-        var device = TargetDevice;
-        GlobalPanel.Visibility = device == null ? Visibility.Visible : Visibility.Collapsed;
-        DevicePanel.Visibility = device == null ? Visibility.Collapsed : Visibility.Visible;
+        var unit = TargetUnit;
+        bool any = unit != null || _draft != null;
+        GlobalPanel.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        DevicePanel.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         DevicePanel.Children.Clear();
         MarkTarget();
-        if (_tintFor != null && _tintFor != device?.Id) CloseTint();
-        if (device == null) return;
+        if (_tintFor != null && (_draft != null || unit == null || unit.Devices.All(d => d.Id != _tintFor))) CloseTint();
+        if (_draft != null) { FillDraftPanel(_draft); return; }
+        if (unit == null) return;
 
-        var look = OwnLook(device.Id);
-        EffectTitle.Text = look != null ? $"{device.Name}: {InfoOf(look).Name}" : device.Name;
-        EffectDescription.Text = look != null ? Loc.F($"Läuft nur auf diesem Gerät. Die anderen zeigen „{CurrentInfo.Name}“ oder ihren eigenen Effekt.") : Loc.T("Klick einen Effekt an, dann läuft er nur auf diesem Gerät.");
+        var bundle = unit.Bundle;
+        var look = OwnLook(unit.Id);
+        EffectTitle.Text = look != null ? $"{unit.Name}: {InfoOf(look).Name}" : unit.Name;
+        EffectDescription.Text = look != null
+            ? bundle != null ? Loc.F($"Läuft auf allen Geräten in diesem Bündel. Die anderen zeigen „{CurrentInfo.Name}“ oder ihren eigenen Effekt.") : Loc.F($"Läuft nur auf diesem Gerät. Die anderen zeigen „{CurrentInfo.Name}“ oder ihren eigenen Effekt.")
+            : bundle != null ? Loc.T("Klick einen Effekt an, dann läuft er auf allen Geräten in diesem Bündel.") : Loc.T("Klick einen Effekt an, dann läuft er nur auf diesem Gerät.");
 
         var head = new DockPanel();
         var done = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Alle Geräte"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0), ToolTip = Tip(Loc.T("Auswahl aufheben (Esc)")) };
@@ -127,16 +137,16 @@ public partial class MainWindow
         DockPanel.SetDock(done, Dock.Right);
         head.Children.Add(done);
         var names = new StackPanel();
-        names.Children.Add(new TextBlock { Text = device.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        names.Children.Add(Note($"{device.Manufacturer} · {device.LedCount} LEDs"));
+        names.Children.Add(new TextBlock { Text = unit.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        names.Children.Add(Note(UnitInfo(unit)));
         head.Children.Add(names);
         DevicePanel.Children.Add(head);
 
-        var on = Check(Loc.T("Gerät an"), device.Enabled, v => { device.Enabled = v; DeviceToggled(); RefreshDevices(); });
+        var on = Check(Loc.T(bundle != null ? "Bündel an" : "Gerät an"), unit.Enabled, v => { SetUnitEnabled(unit, v); DeviceToggled(); RefreshDevices(); });
         on.Margin = new Thickness(0, 12, 0, 6);
         DevicePanel.Children.Add(on);
-        DevicePanel.Children.Add(FullWidth(SliderRow(Loc.T("Helligkeit"), 5, 100, device.Level * 100, v => $"{v:0} %", v => SetDeviceLevel(device, v))));
-        AddTintSection(device);
+        DevicePanel.Children.Add(FullWidth(SliderRow(Loc.T("Helligkeit"), 5, 100, unit.Devices[0].Level * 100, v => $"{v:0} %", v => SetUnitLevel(unit, v))));
+        if (bundle == null) AddTintSection(unit.Devices[0]);
 
         DevicePanel.Children.Add(Section(Loc.T("Effekt")));
         if (look == null)
@@ -147,7 +157,7 @@ public partial class MainWindow
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
             var back = new Button { Style = (Style)FindResource("KnopfKlein"), Content = Loc.T("Wie alle"), ToolTip = Tip(Loc.T("Eigenen Effekt entfernen")), Margin = new Thickness(8, 0, 0, 0) };
-            back.Click += (_, _) => { CloseEditor(); RemoveOwnLook(device.Id); };
+            back.Click += (_, _) => { CloseEditor(); RemoveOwnLook(unit.Id); };
             DockPanel.SetDock(back, Dock.Right);
             row.Children.Add(back);
             row.Children.Add(new TextBlock { Text = InfoOf(look).Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -159,12 +169,17 @@ public partial class MainWindow
                 DevicePanel.Children.Add(edit);
             }
             var details = new StackPanel();
-            FillLookDetails(details, look, () => { PushOwnLooks(); SaveSoon(); }, device.Id);
+            FillLookDetails(details, look, () => { PushOwnLooks(); SaveSoon(); }, unit.Id);
             DevicePanel.Children.Add(details);
         }
         if (_engine.Active != null) DevicePanel.Children.Add(Note(Loc.T("Gerade läuft ein Programm-Profil oder der Ruhemodus. Der gilt für alle Geräte.")));
 
-        AddPadSection(device);
+        if (bundle != null) AddBundleSection(unit, bundle);
+        else
+        {
+            AddPadSection(unit.Devices[0]);
+            AddJoinSection(unit.Devices[0]);
+        }
     }
 
     private TextBlock Note(string text) => new() { Text = text, FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 1, 0, 6) };
@@ -184,14 +199,19 @@ public partial class MainWindow
 
     private readonly Dictionary<string, Border> _deviceRows = new();
 
-    private Border DeviceRow(DeviceEntry entry)
+    private Border DeviceRow(DeviceEntry entry) => UnitRow(new(entry.Id, entry.Name, null, new() { entry }));
+
+    /// <summary>Eine Zeile für ein Gerät oder ein Bündel; right und below nur beim Bündel (Aufklappen und seine Geräte).</summary>
+    private Border UnitRow(DeviceUnit entry, FrameworkElement? right = null, FrameworkElement? below = null)
     {
         var row = new DockPanel();
-        var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tip(Loc.T("Gerät an/aus")) };
+        if (below != null) { DockPanel.SetDock(below, Dock.Bottom); row.Children.Add(below); }
+        if (right != null) { DockPanel.SetDock(right, Dock.Right); row.Children.Add(right); }
+        var toggle = new CheckBox { IsChecked = entry.Enabled, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tip(Loc.T(entry.Bundle != null ? "Bündel an/aus" : "Gerät an/aus")) };
         System.Windows.Automation.AutomationProperties.SetName(toggle, Loc.F($"{entry.Name} an/aus"));
         void Toggle(bool on)
         {
-            entry.Enabled = on;
+            SetUnitEnabled(entry, on);
             DeviceToggled();
             if (_target == entry.Id) UpdateTargetPanel();
         }
@@ -220,9 +240,9 @@ public partial class MainWindow
         bool selected = id == _target;
         row.Background = selected ? (Brush)FindResource("Accent1F") : new SolidColorBrush(WpfColor.FromArgb((byte)(hover ? 0x14 : 0x0A), 255, 255, 255));
         row.BorderBrush = selected ? (Brush)FindResource("Accent99") : new LinearGradientBrush(WpfColor.FromArgb(0x22, 255, 255, 255), WpfColor.FromArgb(0x08, 255, 255, 255), 90);
-        if (row.Tag is not TextBlock sub || _engine.Devices.FirstOrDefault(d => d.Id == id) is not { } device) return;
+        if (row.Tag is not TextBlock sub || Units().FirstOrDefault(u => u.Id == id) is not { } unit) return;
         var look = OwnLook(id);
-        sub.Text = look != null ? Loc.F($"Eigen: {InfoOf(look).Name}") : $"{device.Manufacturer} · {device.LedCount} LEDs";
+        sub.Text = look != null ? Loc.F($"Eigen: {InfoOf(look).Name}") : unit.Bundle == null ? UnitInfo(unit) : unit.Devices.Count == 1 ? Loc.T("1 Gerät") : Loc.F($"{unit.Devices.Count} Geräte");
         sub.Foreground = (Brush)FindResource(look != null ? "Accent" : "Muted");
     }
 
@@ -239,11 +259,12 @@ public partial class MainWindow
     /// <summary>Pads um ihre Tastaturen legen, Überdeckungen auflösen und die Anordnung ans Licht geben.</summary>
     private void ArrangeLayout()
     {
-        var active = _engine.Devices.Where(d => d.Enabled).Select(d => d.Id).ToList();
+        PlaceBundles();
+        var active = Units(active: true).Select(u => u.Id).ToList();
         _docked = DeviceLayout.ApplyPads(_layout, active, _settings.PadLinks);
         DeviceLayout.ResolveOverlaps(DeviceLayout.Roots(active, _docked), _layout);
         DeviceLayout.ApplyPads(_layout, active, _settings.PadLinks);   // ist ein Pad gewandert, kommt die Tastatur mit
-        _engine.SetLayout(_layout);
+        PushLayout();
     }
 
     private void PutOnPad(string keyboard, string pad)
@@ -260,7 +281,7 @@ public partial class MainWindow
     private void TakeOff(string keyboard, DevicePlace? wish)
     {
         if (!_settings.PadLinks.Remove(keyboard, out var pad)) return;
-        var active = _engine.Devices.Where(d => d.Enabled).Select(d => d.Id).ToList();
+        var active = Units(active: true).Select(u => u.Id).ToList();
         _docked = DeviceLayout.ApplyPads(_layout, active, _settings.PadLinks);
         if (_layout.TryGetValue(keyboard, out var now) && (wish != null || !DeviceLayout.IsPlainPad(pad)))
         {
@@ -273,7 +294,7 @@ public partial class MainWindow
     private void PadsChanged()
     {
         DeviceLayout.Normalize(_layout);
-        _engine.SetLayout(_layout);
+        PushLayout();
         RebuildPreview();
         if (_target != null) UpdateTargetPanel();
         SaveSoon();
@@ -294,7 +315,7 @@ public partial class MainWindow
             PadButton(Loc.T(keyboard ? "Vom Mauspad nehmen" : "Tastatur herunternehmen"), () => { TakeOff(linked, null); PadsChanged(); });
             return;
         }
-        var active = _engine.Devices.Where(d => d.Enabled).ToList();
+        var active = _engine.Devices.Where(d => d.Enabled && BundleOf(d.Id) == null).ToList();
         if (keyboard)
         {
             DevicePanel.Children.Add(Note(Loc.T("Liegt deine Tastatur auf einem großen Mauspad? Dann zeigt die Vorschau es auch so.")));
@@ -324,12 +345,12 @@ public partial class MainWindow
         {
             if (_docked.TryGetValue(b.Id, out var own) && Over(_layout[own])) return (b.Id, own);
             foreach (var p in _bubbles)
-                if (p.Device is { } d && IsPad(d) && !_docked.ContainsValue(p.Id) && Over(_layout[p.Id])) return (b.Id, p.Id);
+                if (p.Shell == null && p.Device is { } d && IsPad(d) && !_docked.ContainsValue(p.Id) && Over(_layout[p.Id])) return (b.Id, p.Id);
         }
         else if (IsPad(device) && !_docked.ContainsValue(b.Id))
         {
             foreach (var k in _bubbles)
-                if (k.Device is { } d && IsKeyboard(d) && !_docked.ContainsKey(k.Id) && Over(_layout[k.Id])) return (k.Id, b.Id);
+                if (k.Shell == null && k.Device is { } d && IsKeyboard(d) && !_docked.ContainsKey(k.Id) && Over(_layout[k.Id])) return (k.Id, b.Id);
         }
         return null;
     }

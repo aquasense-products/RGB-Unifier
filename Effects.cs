@@ -21,7 +21,11 @@ public sealed record EffectInfo(LightMode Mode, string Name, string Icon, Effect
 
 /// <summary>Eine LED zum Berechnen: GX/GY = Position im gesamten Aufbau, LX/LY = Position im eigenen Gerät.</summary>
 public readonly record struct LedPoint(double GX, double GY, double LX, double LY, int Seed, bool Flat, int DeviceCount, int LedsInDevice, RGB.NET.Core.LedId Key = RGB.NET.Core.LedId.Invalid, double Aspect = 0, bool Headset = false,
-                                       string Device = "", double OwnAspect = 0, HeatKind Heat = HeatKind.Keys);
+                                       string Device = "", double OwnAspect = 0, HeatKind Heat = HeatKind.Keys, string Group = "")
+{
+    /// <summary>Wofür der Punkt steht: das Bündel, in dem das Gerät steckt, sonst das Gerät selbst.</summary>
+    public string Unit => Group == "" ? Device : Group;
+}
 
 /// <summary>Wärmebild: Tastatur = jede Taste einzeln, Maus = ihre eigenen Tasten, alles andere = wie viel insgesamt gedrückt wird.</summary>
 public enum HeatKind { Keys, Clicks, Everything }
@@ -325,7 +329,7 @@ public static partial class Effects
         var on = c.MusicOn;
         // ohne Device: Zierlicht der App, kein echtes Gerät
         if (on.Spread == MusicSpread.Across || p.Device == "") return ColorAt(p, c);
-        if (on.Spread == MusicSpread.One && p.Device != on.Device) return (0, 0, 0);
+        if (on.Spread == MusicSpread.One && p.Unit != on.Device) return (0, 0, 0);
         return ColorAt(p with { GX = p.LX, GY = p.LY, Aspect = p.OwnAspect }, c);
     }
 

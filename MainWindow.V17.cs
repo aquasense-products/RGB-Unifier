@@ -301,6 +301,7 @@ public partial class MainWindow
     {
         if (_loading) return;
         _settings.DeviceIcons = PreviewIcons.IsChecked == true;
+        ArrangeLayout();   // ein Bündel ist in beiden Ansichten verschieden groß
         RebuildPreview();
         SaveSoon();
     }
@@ -313,7 +314,9 @@ public partial class MainWindow
         void Set(DeviceKind? kind)
         {
             if (kind is { } k) _settings.DeviceKinds[id] = k; else _settings.DeviceKinds.Remove(id);
+            ArrangeLayout();
             RebuildPreview();
+            if (_target != null) UpdateTargetPanel();
             SaveSoon();
         }
         var items = new List<(string, Action)>();

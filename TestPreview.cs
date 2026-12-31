@@ -375,6 +375,12 @@ public partial class MainWindow
             Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
             steps = w.IdeaSteps(dir);
         }
+        // UPDATETEST_NUR=buendel: gebündelte Geräte, Ergebnis in buendel.txt
+        if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "buendel")
+        {
+            Environment.SetEnvironmentVariable("UPDATETEST_NUR", "");
+            steps = w.BundleSteps(dir);
+        }
         // UPDATETEST_NUR=v111: eigener Effekt pro Gerät und Tastatur auf dem Mauspad, Ergebnis in v111.txt
         if (Environment.GetEnvironmentVariable("UPDATETEST_NUR") == "v111")
         {

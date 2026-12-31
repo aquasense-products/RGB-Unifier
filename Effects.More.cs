@@ -55,7 +55,7 @@ public static partial class Effects
     {
         double y = Y(p), cloud = Noise(p.GX * 3 + t * 0.12, y * 1.5, t * 0.15);
         (double R, double G, double B) color = MixRaw((2, 3, 14), (20, 22, 62), cloud * cloud);
-        int device = p.Device == "" ? 0 : p.Device.GetHashCode() & 0xFFFF;
+        int device = p.Device == "" ? 0 : p.Unit.GetHashCode() & 0xFFFF;
         // je weniger LEDs ein Gerät hat, desto breiter der Blitz – sonst schlüge er zwischen den LEDs ein
         double width = p.Flat ? Math.Max(0.05, 0.6 / Math.Max(1, p.LedsInDevice)) : Math.Max(0.030, 0.27 / Math.Sqrt(Math.Max(1, p.LedsInDevice)));
 

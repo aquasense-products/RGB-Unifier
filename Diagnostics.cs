@@ -145,7 +145,7 @@ public static class DiagnosticReport
         L("ZEICHNEN");
         L($"  {engine.Stats}");
         L($"  Effekt: {engine.EffectiveMode}{(engine.Idle != null ? " (Ruhemodus)" : engine.Override != null ? " (durch Programm-Profil)" : "")}   Helligkeit: {engine.Brightness:P0}   Licht aus: {engine.Off}   dunkel (Sperre/Bildschirm): {engine.Dark}   Nacht: {engine.IsNight}");
-        L($"  Eigener Effekt auf {engine.OwnLooks?.Count ?? 0} Gerät(en): {string.Join(", ", engine.OwnLooks?.Values.Select(o => o.Mode) ?? Array.Empty<LightMode>())}   Tastatur auf Mauspad: {settings.PadLinks.Count}");
+        L($"  Eigener Effekt auf {engine.OwnLooks?.Count ?? 0} Gerät(en): {string.Join(", ", engine.OwnLooks?.Values.Select(o => o.Mode) ?? Array.Empty<LightMode>())}   Tastatur auf Mauspad: {settings.PadLinks.Count}   Bündel: {(settings.Bundles.Count == 0 ? "keins" : string.Join(", ", settings.Bundles.Select(b => $"{b.Devices.Count} Geräte ({b.Look})")))}");
         L($"  Extras: Mikro {settings.MicIndicator}, Shortcut-Helfer {settings.ModifierHelp}, Auslastung {settings.LoadBar}, Blitz {settings.NotifyFlash}, Discord {settings.DiscordCalls}, 60% {settings.ShortcutKeys}, beim Tippen {settings.KeyLayer}, Feststelltaste {settings.CapsLight}, Akku-Warnung {settings.BatteryWarn}, Cover-Farben {settings.CoverColors}, Bildschirm „{settings.MirrorScreen}“, Farbabgleich bei {settings.DeviceTint.Count}");
         L();
 

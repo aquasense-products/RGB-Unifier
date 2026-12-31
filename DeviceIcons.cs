@@ -20,7 +20,7 @@ public enum DeviceKind { Keyboard, Mouse, Mousepad, Headset, HeadsetStand, Fan, 
 /// Gezeichnete Geräte für die Vorschau. Jedes Symbol besteht aus einem dunklen Gehäuse und Leuchtflächen;
 /// die Leuchtflächen bekommen ihre Farbe jedes Bild vom laufenden Effekt.
 /// </summary>
-public static class DeviceIcons
+public static partial class DeviceIcons
 {
     public static readonly (DeviceKind Kind, string Name)[] Names =
     {

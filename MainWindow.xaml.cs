@@ -85,6 +85,7 @@ public partial class MainWindow : Window
         InitV19();
         InitBattery();
         PreviewCanvas.SizeChanged += (_, _) => { if (_dragging == null) LayoutPreview(animate: false); };
+        SizeChanged += (_, e) => { if (e.HeightChanged && _dragging == null) LayoutPreview(animate: false); };   // ein Bündel richtet sich auch nach der Fensterhöhe
         _loading = false;
 
         Root.MouseMove += (_, e) => _mouse = e.GetPosition(Root);
@@ -316,7 +317,8 @@ public partial class MainWindow : Window
         _engine.SetOrder(ordered);
 
         // gespeicherte 2D-Anordnung, neue Geräte rechts dazu
-        _layout = DeviceLayout.Build(ordered, _settings.Layout);
+        DeviceBundle.Clean(_settings.Bundles);
+        _layout = DeviceLayout.Build(ordered.Where(d => BundleOf(d.Id) == null), _settings.Layout, _settings.Bundles.Where(b => ordered.Any(d => b.Devices.Contains(d.Id))).Select(b => b.Id));
         ArrangeLayout();
     }
 
@@ -353,7 +355,7 @@ public partial class MainWindow : Window
         }
         foreach (var (id, p) in _layout)
             _settings.Layout[id] = DeviceLayout.Save(p);
-        foreach (var id in _settings.Layout.Keys.Where(id => DeviceLayout.IsPlainPad(id) && !_settings.PadLinks.ContainsValue(id)).ToList())
+        foreach (var id in _settings.Layout.Keys.Where(id => DeviceLayout.IsPlainPad(id) && !_settings.PadLinks.ContainsValue(id) || BundleOf(id) != null || DeviceBundle.Is(id) && BundleById(id) == null).ToList())
             _settings.Layout.Remove(id);
         WriteExtrasToSettings();
         StoreActiveProfile();
@@ -603,9 +605,9 @@ public partial class MainWindow : Window
         }
 
         var rows = new List<FrameworkElement>();
-        foreach (var entry in devices)
+        foreach (var unit in Units())
         {
-            var tile = DeviceRow(entry);
+            var tile = unit.Bundle != null ? BundleRow(unit) : DeviceRow(unit.Devices[0]);
             DeviceList.Children.Add(tile);
             rows.Add(tile);
         }
@@ -618,6 +620,7 @@ public partial class MainWindow : Window
         }
         if (_engine.Gk61Oem != null) OwnLight("GK61", OpenGk61Light);
         if (_engine.IsyMouse != null) OwnLight("ISY IGM 5000", OpenIsyLight);
+        if (devices.Count(d => BundleOf(d.Id) == null) >= 2) DeviceList.Children.Add(BundleButton());
 
         if (!_devicesShownOnce) { Reveal(rows, 1); _devicesShownOnce = true; }
         RebuildPreview();
@@ -650,6 +653,11 @@ public partial class MainWindow : Window
         public Brush Edge = Brushes.Transparent;
         public readonly Fader Fade = new();
         public Border Body = null!;
+        public Action<Brush> SetEdge = null!;        // färbt den Rand (Auswahl, Maus darüber)
+        public Bubble? Shell;                        // Teil eines Bündels: dessen Hülle
+        public DevicePlace Slot;                     // … und der Platz darin
+        public readonly List<Bubble> Parts = new();  // Hülle eines Bündels: seine Teile
+        public bool NoLabel;
         public TextBlock Label = null!;
         public Rectangle Glow = null!;
         public LinearGradientBrush GlowBrush = null!;
@@ -682,8 +690,10 @@ public partial class MainWindow : Window
         }
         else
         {
-            foreach (var d in active)
+            foreach (var unit in Units(active: true))
             {
+                if (unit.Bundle != null) { AddBundleBubbles(unit); continue; }
+                var d = unit.Devices[0];
                 if (!_layout.ContainsKey(d.Id))
                     _layout[d.Id] = DeviceLayout.AppendRight(_layout.Values, DeviceLayout.WidthOf(d));
                 _bubbles.Add(CreateBubble(d.Id, d.Name, _layout[d.Id].W, demo: false, d));
@@ -693,15 +703,15 @@ public partial class MainWindow : Window
         LayoutPreview(animate: false);
     }
 
-    private Bubble CreateBubble(string id, string name, double width, bool demo, DeviceEntry? device = null)
+    private Bubble CreateBubble(string id, string name, double width, bool demo, DeviceEntry? device = null, BundlePart? part = null)
     {
         bool plain = !demo && device == null, pad = _docked.ContainsValue(id), onPad = _docked.ContainsKey(id);
         bool icons = _settings.DeviceIcons && !demo || plain;
-        var b = new Bubble { Id = id, Demo = demo, Device = device, Pad = pad, Rows = pad ? 5 : 3, Cols = (int)Math.Round(width * CellsPerUnit) };
+        var b = new Bubble { Id = id, Demo = demo, Device = device, Pad = pad, Rows = pad ? 5 : 3, Cols = (int)Math.Round(width * CellsPerUnit), Shell = part?.Shell, Slot = part?.Slot ?? default, NoLabel = part is { Art: not null } };
         FrameworkElement cells;
         if (icons)
         {
-            var icon = pad ? DeviceIcons.DeskMat(lit: !plain) : DeviceIcons.Create(KindOf(id, device), device);
+            var icon = part?.Art ?? (pad ? DeviceIcons.DeskMat(lit: !plain) : DeviceIcons.Create(KindOf(id, device), device));
             cells = icon.View;
             b.Cells.AddRange(icon.Lights);
             b.Spots = icon.Spots;
@@ -715,7 +725,7 @@ public partial class MainWindow : Window
         }
         var label = new TextBlock
         {
-            Text = name, FontSize = 10, Foreground = (Brush)FindResource("Text2"),
+            Text = part?.Label ?? name, FontSize = 10, Foreground = (Brush)FindResource("Text2"),
             HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0),
         };
         b.Label = label;
@@ -728,14 +738,22 @@ public partial class MainWindow : Window
         {
             Child = content,
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(7, 6, 7, 3),
+            Padding = b.NoLabel ? new Thickness(0) : part != null ? new Thickness(3, 3, 3, 1) : new Thickness(7, 6, 7, 3),
             Background = icons ? Brushes.Transparent : new SolidColorBrush(WpfColor.FromArgb((byte)(onPad ? 0xE8 : 0x66), 0x0E, 0x10, 0x14)),
             BorderBrush = icons ? Brushes.Transparent : new LinearGradientBrush(WpfColor.FromArgb(0x48, 255, 255, 255), WpfColor.FromArgb(0x12, 255, 255, 255), 90),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(b.NoLabel ? 0 : 1),
             Cursor = demo ? null : System.Windows.Input.Cursors.SizeAll,
             ToolTip = demo ? null : Tip(name),
         };
         b.Edge = b.Body.BorderBrush;
+        b.SetEdge = edge => b.Body.BorderBrush = edge;
+        FinishBubble(b, icons, icons && !plain ? () => ShowKindPicker(b.Body, id, device) : null);
+        return b;
+    }
+
+    /// <summary>Schein, Ebene und Maus – für Geräte und für die Hülle eines Bündels gleich. Teile eines Bündels bewegen und wählen das ganze Bündel.</summary>
+    private void FinishBubble(Bubble b, bool icons, Action? rightClick)
+    {
         b.GlowBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         for (int s = 0; s < GlowStops; s++) b.GlowBrush.GradientStops.Add(new GradientStop(Colors.Transparent, s / (GlowStops - 1.0)));
         b.Glow = new Rectangle
@@ -743,33 +761,34 @@ public partial class MainWindow : Window
             Fill = b.GlowBrush, RadiusX = 12, RadiusY = 12, Opacity = icons ? 0.3 : 0.55, IsHitTestVisible = false,
             Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 20, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance },
         };
-        Panel.SetZIndex(b.Glow, 0);
-        Panel.SetZIndex(b.Body, BodyZ(b));
+        SetZ(b);
         PreviewCanvas.Children.Add(b.Glow);
         PreviewCanvas.Children.Add(b.Body);
 
-        if (!demo)
-        {
-            b.Body.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(b, e); else BeginDrag(b, e); };
-            b.Body.MouseEnter += (_, _) => b.Body.BorderBrush = BubbleEdge(b, icons);
-            b.Body.MouseLeave += (_, _) => b.Body.BorderBrush = BubbleEdge(b, false);
-            if (icons && !plain)
-            {
-                b.Body.MouseRightButtonUp += (_, e) => { ShowKindPicker(b.Body, id, device); e.Handled = true; };
-            }
-            b.Body.MouseMove += (_, e) => Drag(e);
-            b.Body.MouseLeftButtonUp += (_, _) => EndDrag(apply: true);
-            b.Body.LostMouseCapture += (_, _) => EndDrag(apply: true);
-        }
-        return b;
+        if (b.Demo) return;
+        var whole = b.Shell ?? b;
+        b.Body.MouseLeftButtonDown += (_, e) => { if (_picking) PickRingPoint(b, e); else BeginDrag(whole, e); };
+        b.Body.MouseEnter += (_, _) => whole.SetEdge(BubbleEdge(whole, icons));
+        b.Body.MouseLeave += (_, _) => whole.SetEdge(BubbleEdge(whole, false));
+        if (rightClick != null) b.Body.MouseRightButtonUp += (_, e) => { rightClick(); e.Handled = true; };
+        b.Body.MouseMove += (_, e) => Drag(e);
+        b.Body.MouseLeftButtonUp += (_, _) => EndDrag(apply: true);
+        b.Body.LostMouseCapture += (_, _) => EndDrag(apply: true);
     }
 
-    private int BodyZ(Bubble b) => _docked.ContainsKey(b.Id) ? 3 : 2;   // Tastatur über ihrem Pad
+    /// <summary>Ebenen: Tastatur über ihrem Pad, Teile über der Hülle ihres Bündels; was gezogen wird, liegt über allem anderen.</summary>
+    private void SetZ(Bubble b, int lift = 0)
+    {
+        Panel.SetZIndex(b.Glow, lift + (b.Shell != null ? 4 : 0));
+        Panel.SetZIndex(b.Body, lift + (b.Shell != null ? 5 : _docked.ContainsKey(b.Id) ? 3 : 2));
+        foreach (var part in b.Parts) SetZ(part, lift);
+    }
 
     /// <summary>Plätze, die für sich allein liegen (Tastatur auf einem Pad: das Pad), ohne die gerade gezogenen.</summary>
-    private List<DevicePlace> RootPlaces(params string[] without) => _bubbles.Where(b => b.Demo || !_docked.ContainsKey(b.Id) && !without.Contains(b.Id)).Select(PlaceOf).ToList();
+    private List<DevicePlace> RootPlaces(params string[] without) => _bubbles.Where(b => b.Demo || b.Shell == null && !_docked.ContainsKey(b.Id) && !without.Contains(b.Id)).Select(PlaceOf).ToList();
 
-    private DevicePlace PlaceOf(Bubble b) => b.Demo ? new DevicePlace(0, 0, 6, 1) : _layout[b.Id];
+    private DevicePlace PlaceOf(Bubble b) => b.Demo ? new DevicePlace(0, 0, 6, 1) : b.Shell is { } shell ? Inside(_layout[shell.Id], b.Slot) : _layout[b.Id];
+    private static DevicePlace Inside(DevicePlace whole, DevicePlace slot) => slot with { X = whole.X + slot.X, Y = whole.Y + slot.Y };
 
     private Rect ToScreen(DevicePlace p) =>
         new(_origin.X + p.X * _scale, _origin.Y + p.Y * _scale, p.W * _scale, p.H * _scale);
@@ -786,13 +805,13 @@ public partial class MainWindow : Window
         // Vorschau wächst mit der Zahl der Reihen, damit die Blasen nicht winzig werden
         // Symbole dürfen größer sein als die Blasen – sonst erkennt man die Einzelheiten nicht
         double maxScale = _settings.DeviceIcons && !_bubbles[0].Demo ? 92 : MaxScale;
-        double ch = Math.Clamp(bounds.H * Math.Min(maxScale, cw / bounds.W), 132, _settings.DeviceIcons ? 216 : 250);
+        double ch = Math.Clamp(bounds.H * Math.Min(maxScale, cw / bounds.W), 132, bounds.H > 2.2 && _bubbles.Any(b => b.Parts.Count > 0) ? Math.Clamp(ActualHeight * 0.3, 205, 262) : _settings.DeviceIcons ? 216 : 250);
         PreviewArea.Height = ch + 36;   // 36 = Rand oben/unten für die Richtungs-Beschriftung
         _scale = Math.Min(maxScale, Math.Min(cw / bounds.W, ch / bounds.H));
         _origin = new Point((cw - bounds.W * _scale) / 2 - bounds.X * _scale, (ch - bounds.H * _scale) / 2 - bounds.Y * _scale);
 
         // Ein Pad ohne Licht zählt für die Effekte nicht mit – genau wie bei den echten Geräten
-        var lit = _bubbles.Any(b => b.Device != null) ? DeviceLayout.Bounds(_bubbles.Where(b => b.Device != null).Select(PlaceOf)) : bounds;
+        var lit = _bubbles.Any(b => b.Device != null) ? DeviceLayout.Bounds(_bubbles.Where(b => b.Device != null).Select(LitPlace)) : bounds;
         double aspect = DeviceLayout.Aspect(lit);
         int n = _bubbles.Count;
         var none = RGB.NET.Core.LedId.Invalid;
@@ -801,16 +820,18 @@ public partial class MainWindow : Window
             var b = _bubbles[i];
             var p = places[i];
             PlaceBubble(b, p, animate);
-            b.Label.Visibility = _scale < 44 || b.Device == null && !b.Demo ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
+            b.Label.Visibility = b.NoLabel || _scale < 44 || b.Device == null && !b.Demo ? Visibility.Collapsed : Visibility.Visible;   // zu klein: nur Pixel, Name als Info-Tafel
 
             var spots = b.Spots ?? Enumerable.Range(0, b.Rows * b.Cols)
                 .Select(k => ((k % b.Cols + 0.5) / b.Cols, (k / b.Cols + 0.5) / b.Rows)).ToList();
             b.Points = new LedPoint[spots.Count];
+            var at = b.Demo ? p : LitPlace(b);
+            int seed = 1000 * (b.Shell is { } shell ? _bubbles.IndexOf(shell) : i);   // im Bündel würfeln alle dasselbe
             for (int k = 0; k < spots.Count; k++)
             {
                 var (lx, ly) = spots[k];
-                var g = DeviceLayout.Global(p, lit, lx, ly);
-                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, i * 1000 + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, p.H / p.W, b.Device?.Heat ?? HeatKind.Keys);
+                var g = DeviceLayout.Global(at, lit, lx, ly);
+                b.Points[k] = new LedPoint(g.X, g.Y, lx, ly, seed + k, false, n, 99, none, aspect, false, b.Demo ? "" : b.Id, at.H / at.W, b.Device?.Heat ?? HeatKind.Keys, b.Shell?.Id ?? "");
             }
             b.GlowOf = spots.Select(s => (int)Math.Round(s.Item1 * (GlowStops - 1))).ToArray();
         }
@@ -888,9 +909,8 @@ public partial class MainWindow : Window
         _dragFrom = _dragSnap = _layout[b.Id];
         _dragDock = null;
         _dragRider = _docked.FirstOrDefault(x => x.Value == b.Id).Key is { } rider ? _bubbles.FirstOrDefault(x => x.Id == rider) : null;
-        Panel.SetZIndex(b.Glow, 4);
-        Panel.SetZIndex(b.Body, 5);
-        if (_dragRider != null) Panel.SetZIndex(_dragRider.Body, 6);
+        SetZ(b, 10);
+        if (_dragRider != null) SetZ(_dragRider, 10);
         b.Body.CaptureMouse();
         e.Handled = true;
     }
@@ -905,6 +925,7 @@ public partial class MainWindow : Window
         var moved = _dragFrom with { X = _dragFrom.X + delta.X / _scale, Y = _dragFrom.Y + delta.Y / _scale };
         _dragPlace = moved;
         PlaceBubble(b, moved, animate: false);
+        foreach (var part in b.Parts) PlaceBubble(part, Inside(moved, part.Slot), animate: false);
         if (_dragRider is { } on)   // Tastatur fährt auf ihrem Pad mit
         {
             var k = _layout[on.Id];
@@ -952,9 +973,8 @@ public partial class MainWindow : Window
         if (_dragging is not Bubble b) return;
         _dragging = null;   // vor dem Loslassen der Maus, sonst kommt LostMouseCapture hier nochmal an
         if (b.Body.IsMouseCaptured) b.Body.ReleaseMouseCapture();
-        Panel.SetZIndex(b.Glow, 0);
-        Panel.SetZIndex(b.Body, BodyZ(b));
-        if (_dragRider != null) Panel.SetZIndex(_dragRider.Body, BodyZ(_dragRider));
+        SetZ(b);
+        if (_dragRider != null) SetZ(_dragRider);
         _dragRider = null;
         if (_ghost != null) _ghost.Visibility = Visibility.Collapsed;
         if (!apply) return;
@@ -973,7 +993,7 @@ public partial class MainWindow : Window
             if (!stays) _layout[b.Id] = _dragSnap;
             ArrangeLayout();   // Tastatur auf dem gezogenen Pad kommt mit
             DeviceLayout.Normalize(_layout);
-            _engine.SetLayout(_layout);
+            PushLayout();
             SaveSettings();
         }
         LayoutPreview(animate: true);
@@ -1007,6 +1027,9 @@ public partial class MainWindow : Window
                 var (r, g, bl, n) = _glow[near];
                 b.GlowBrush.GradientStops[s].Color = WpfColor.FromRgb(B(r / n), B(g / n), B(bl / n));
             }
+            // hinter der Hülle eines Bündels derselbe Schein wie bei seinem ersten Teil
+            if (b.Shell is { } shell && shell.Parts[0] == b)
+                for (int s = 0; s < GlowStops; s++) shell.GlowBrush.GradientStops[s].Color = b.GlowBrush.GradientStops[s].Color;
         }
     }
 

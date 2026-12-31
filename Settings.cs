@@ -125,6 +125,8 @@ public sealed class Settings
     // Seit 1.12.1
     /// <summary>Beim Öffnen dreht sich kurz das Logo auf (StartLogo.cs).</summary>
     public bool StartAnimation { get; set; } = true;
+    /// <summary>Geräte, die sich zusammen wie eins verhalten (siehe Bundles.cs).</summary>
+    public List<DeviceBundle> Bundles { get; set; } = new();
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 #if UPDATETEST
@@ -197,6 +199,7 @@ public sealed class Settings
             }
             foreach (var look in s.UsageProfiles.Cast<LightLook>().Concat(s.Profiles).Append(s.Idle)) look.Centers ??= new();
             foreach (var c in s.CustomEffects) c.Colors ??= new();
+            DeviceBundle.Clean(s.Bundles);
             return s.UsageProfiles.Count == 0 ? null : s;
         }
         catch (JsonException) { return null; }

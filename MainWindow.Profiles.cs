@@ -325,7 +325,7 @@ public partial class MainWindow
             RingOriginPanel.Children.Add(rb);
         }
         Option(Loc.T("Mitte aller Geräte"), "");
-        foreach (var d in _engine.Devices.Where(d => d.Enabled))
+        foreach (var d in Units(active: true))
             Option(d.Name.Length > 28 ? d.Name[..28] + "…" : d.Name, d.Id);
         _buildingRing = false;
         UpdateRingStatus();
@@ -348,7 +348,7 @@ public partial class MainWindow
     private void UpdateRingStatus()
     {
         string id = _settings.RingDevice ?? "";
-        var dev = _engine.Devices.FirstOrDefault(d => d.Id == id && d.Enabled);
+        var dev = Units(active: true).FirstOrDefault(u => u.Id == id);
         RingOriginStatus.Text = id == "" ? Loc.T("Start: Mitte aller Geräte")
             : dev == null ? Loc.T("Gerät gerade nicht verbunden – bis dahin starten die Wellen in der Mitte.")
             : RingAtCenter ? Loc.F($"Start: Mitte von {dev.Name}")
@@ -395,7 +395,8 @@ public partial class MainWindow
     {
         e.Handled = true;
         var pos = e.GetPosition(PreviewCanvas);
-        var b = hit is { Device: null } ? _bubbles.FirstOrDefault(x => _docked.TryGetValue(x.Id, out var pad) && pad == hit.Id)   // Pad ohne Licht: seine Tastatur
+        var b = hit is { Parts.Count: > 0 } ? hit.Parts.MinBy(x => DistanceTo(ToScreen(PlaceOf(x)), pos))   // zwischen die Teile eines Bündels geklickt
+            : hit is { Device: null } ? _bubbles.FirstOrDefault(x => _docked.TryGetValue(x.Id, out var pad) && pad == hit.Id)   // Pad ohne Licht: seine Tastatur
             : hit ?? _bubbles.Where(x => x.Device != null)
             .OrderBy(x => DistanceTo(ToScreen(PlaceOf(x)), pos)).FirstOrDefault();
         if (b == null || b.Demo) return;
@@ -403,7 +404,8 @@ public partial class MainWindow
         double lx = Math.Clamp((pos.X - r.X) / Math.Max(1, r.Width), 0, 1);
         double ly = Math.Clamp((pos.Y - r.Y) / Math.Max(1, r.Height), 0, 1);
         SetPicking(false);
-        _pickTarget?.Invoke(b.Id, lx, ly);
+        _pickedPart = b.Id;
+        _pickTarget?.Invoke(b.Shell?.Id ?? b.Id, lx, ly);   // jedes Teil zeigt das ganze Bild, also ist es überall dieselbe Stelle
     }
 
     private static double DistanceTo(Rect r, Point p)
@@ -425,12 +427,13 @@ public partial class MainWindow
                 Stroke = new SolidColorBrush(WpfColor.FromRgb(0xA8, 0xB0, 0xFF)),
                 Fill = new SolidColorBrush(WpfColor.FromArgb(0x90, 0x58, 0x65, 0xF2)),
             };
-            Panel.SetZIndex(_ringMarker, 6);
+            Panel.SetZIndex(_ringMarker, 30);
             PreviewCanvas.Children.Add(_ringMarker);
         }
         Point pt;
         var (device, mx, my) = MarkerSpot();
         var target = _bubbles.FirstOrDefault(b => !b.Demo && b.Id == device);
+        if (target is { Parts.Count: > 0 }) target = target.Parts.FirstOrDefault(p => p.Id == _pickedPart) ?? target.Parts[0];
         if (target != null)
         {
             var r = ToScreen(PlaceOf(target));

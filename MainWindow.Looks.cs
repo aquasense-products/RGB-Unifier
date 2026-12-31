@@ -183,7 +183,7 @@ public partial class MainWindow
     private string CenterText(EffectCenter c)
     {
         if (c.Device == "") return _engine.MusicOn.Spread != MusicSpread.Across && Effects.NeedsAudio(_engine.Mode, _engine.Custom) ? Loc.T("Jetzt: Mitte des Geräts") : Loc.T("Jetzt: Mitte aller Geräte");
-        var dev = _engine.Devices.FirstOrDefault(d => d.Id == c.Device && d.Enabled);
+        var dev = Units(active: true).FirstOrDefault(u => u.Id == c.Device);
         return dev == null ? Loc.T("Gerät gerade nicht verbunden, bis dahin gilt die Mitte.") : Loc.F($"Jetzt: eigener Punkt auf {dev.Name}");
     }
 
@@ -242,7 +242,7 @@ public partial class MainWindow
         {
             // noch nie gewählt: am besten sieht man den Effekt auf einer Tastatur
             var active = _engine.Devices.Where(d => d.Enabled).ToList();
-            id = (active.FirstOrDefault(d => d.IsKeyboard) ?? active.FirstOrDefault())?.Id ?? "";
+            id = UnitOf((active.FirstOrDefault(d => d.IsKeyboard) ?? active.FirstOrDefault())?.Id ?? "");
         }
         SetMusicTarget(spread, id);
     }
@@ -266,7 +266,7 @@ public partial class MainWindow
         string id = _settings.MusicDevice ?? "";
         (spread switch { MusicSpread.Each => MusicEach, MusicSpread.One => MusicOne, _ => MusicAcross }).IsChecked = true;
 
-        var active = _engine.Devices.Where(d => d.Enabled).ToList();
+        var active = Units(active: true);
         MusicDevices.Children.Clear();
         MusicDevices.Visibility = spread == MusicSpread.One ? Visibility.Visible : Visibility.Collapsed;
         foreach (var d in active)
@@ -672,7 +672,7 @@ public partial class MainWindow
             var row = SliderRow(label, min, max, value, format, changed);
             return device == null ? row : FullWidth(row);
         }
-        string Where(EffectCenter c) => device == null ? CenterText(c) : c.Device == device ? Loc.T("Jetzt: eigener Punkt") : Loc.T("Jetzt: Mitte des Geräts");
+        string Where(EffectCenter c) => device == null ? CenterText(c) : c.Device == device ? Loc.T("Jetzt: eigener Punkt") : Loc.T(DeviceBundle.Is(device) ? "Jetzt: Mitte des Bündels" : "Jetzt: Mitte des Geräts");
         var custom = _settings.CustomEffects.FirstOrDefault(c => c.Id == look.CustomId);
         var info = Effects.Info(look.Mode, custom);
 
@@ -729,7 +729,7 @@ public partial class MainWindow
                 _markerCenter = look.CenterOf(look.Mode, look.CustomId);
                 StartPicking(Loc.T("die der Mittelpunkt sein soll"), (id, x, y) =>
                 {
-                    if (device != null && id != device) status.Text = Loc.T("Bitte auf das Gerät selbst klicken.");
+                    if (device != null && id != device) status.Text = Loc.T(DeviceBundle.Is(device) ? "Bitte auf das Bündel selbst klicken." : "Bitte auf das Gerät selbst klicken.");
                     else Set(new EffectCenter(id, x, y));
                 });
                 if (!_picking) status.Text = CenterStatus.Text;   // keine Geräte da
