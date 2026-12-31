@@ -27,6 +27,7 @@ My PC devices all ran on different drivers and programs, and I was tired of cont
 
 - **43 effects**, from northern lights to fireworks, plus a builder for your own
 - **Own effect per device:** click a device and give it its own effect, the others keep running
+- **Bundled devices:** fans, RAM, graphics card and mainboard light up together like one device
 - **Light while typing:** keys light up, send out waves or throw sparks on top of any effect
 - **Music and screen:** the lights follow your sound or show the colors of the monitor you choose
 - **Discord calls and microphone:** waves when someone calls, red Esc key while you are muted

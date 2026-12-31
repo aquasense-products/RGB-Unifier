@@ -27,6 +27,7 @@ Meine PC-Geräte liefen alle über unterschiedliche Treiber und Programme, und i
 
 - **43 Effekte**, von Polarlicht bis Feuerwerk, dazu ein Baukasten für eigene
 - **Eigener Effekt pro Gerät:** Gerät anklicken und ihm einen eigenen Effekt geben, die anderen laufen weiter
+- **Geräte bündeln:** Lüfter, RAM, Grafikkarte und Mainboard leuchten zusammen wie ein Gerät
 - **Licht beim Tippen:** Tasten leuchten auf, schlagen Wellen oder sprühen Funken, über jedem Effekt
 - **Musik und Bildschirm:** Das Licht folgt dem Ton oder zeigt die Farben des Monitors, den du auswählst
 - **Discord-Anrufe und Mikrofon:** Wellen bei einem Anruf, rote Esc-Taste, solange du stumm bist
