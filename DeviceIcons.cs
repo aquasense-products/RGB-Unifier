@@ -45,6 +45,7 @@ public static partial class DeviceIcons
         if (t.Contains("keypad")) return DeviceKind.Keyboard60;
         if (t.Contains("dram") || Has("dimm", "vengeance", "trident", "dominator", " ram ")) return DeviceKind.Ram;
         if (t.Contains("graphics") || Has("geforce", "radeon", "rtx", "gtx ")) return DeviceKind.Gpu;
+        if (t.StartsWith("fan (")) return DeviceKind.Fan;   // Lüfter an einer Kraken heißen auch nach ihr
         if (Has("aio", "kraken", "capellix", "ryujin", "ryuo", "pump", "liquid") || t.Contains("cooler")) return DeviceKind.Cooler;
         if (t.Contains("fan") || Has(" fan", "lüfter")) return DeviceKind.Fan;
         if (t.Contains("mainboard")) return DeviceKind.Mainboard;

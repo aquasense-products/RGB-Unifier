@@ -42,6 +42,8 @@ public sealed class BakedEffect
     private readonly (double R, double G, double B)[] _colors;
     private readonly double _freq, _soft, _cos, _sin, _sparkle;
 
+    public IReadOnlyList<(double R, double G, double B)> Colors => _colors;
+
     public BakedEffect(CustomEffect e)
     {
         Id = e.Id;

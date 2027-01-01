@@ -159,13 +159,16 @@ public partial class MainWindow : Window
         if (_engine.LogitechNeedsRuntime) BrandList.Children.Add(ActionLine(Loc.T("Logitech: Windows-Baustein fehlt – hier klicken"),
             Loc.T("Für Logitech-Geräte braucht Windows „Microsoft Visual C++ 2013“.\nDie Anleitung führt dich zum Download bei Microsoft."), () => OpenHelp("Logitech")));
 
+        if (_engine.NzxtBlocked) BrandList.Children.Add(ActionLine(Loc.T("NZXT CAM sperrt die Lüfter – hier klicken"),
+            string.Join("\n", _engine.Statuses.Where(s => s.Brand == "NZXT").Select(s => s.Text)), () => OpenHelp("NZXT")));
+
         var waiting = _engine.Waiting.Where(w => !(_engine.LogitechNeedsRuntime && w.Brand == VendorLink.Logitech)).ToList();
         foreach (var (brand, app) in waiting)
             BrandList.Children.Add(ActionLine(Loc.F($"{brand}: {app} starten – hier klicken"),
                 string.Join("\n", _engine.Statuses.Where(s => s.Brand == brand).Select(s => s.Text)), () => OpenHelp(brand)));
 
         var missing = _engine.Statuses.Where(s => !s.Connected && !waiting.Any(w => w.Brand == s.Brand) && !(gk61Waiting && s.Brand == "Skyloong")
-            && !(_engine.AsusDirectOffered && s.Brand == "ASUS") && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
+            && !(_engine.AsusDirectOffered && s.Brand == "ASUS") && !(_engine.NzxtBlocked && s.Brand == "NZXT") && !(_engine.CorsairNeedsDriver && s.Brand == "Corsair") && !(_engine.LogitechNeedsRuntime && s.Brand == "Logitech")).ToList();
         if (missing.Count > 0)
         {
             string tip = string.Join("\n", missing.Select(s => $"{s.Brand}: {s.Text}")) + Loc.T("\n\nKlicken: Anleitungen öffnen");

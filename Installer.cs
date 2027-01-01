@@ -142,12 +142,14 @@ public static class Installer
             catch (UnauthorizedAccessException) when (attempt < 10) { Thread.Sleep(500); }
         }
         NativeFiles.ExtractTo(Path.Combine(InstallDir, "x64"));
+        string logo = WriteLogo(InstallDir);
 #if UPDATETEST
         return;   // Testversion: keine Verknüpfungen, kein Eintrag unter "Apps"
 #endif
 
-        CreateShortcut(StartMenuLink);
-        if (desktopShortcut) CreateShortcut(DesktopLink);
+        CreateShortcut(StartMenuLink, logo);
+        if (desktopShortcut || File.Exists(DesktopLink)) CreateShortcut(DesktopLink, logo);   // vorhandene auffrischen
+        SHChangeNotify(0x08000000, 0, 0, 0);   // Symbole neu einlesen
 
         using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(UninstallKey);
         key.SetValue("DisplayName", "RGB Unifier");
@@ -159,6 +161,34 @@ public static class Installer
         key.SetValue("NoModify", 1, Microsoft.Win32.RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, Microsoft.Win32.RegistryValueKind.DWord);
         try { key.SetValue("EstimatedSize", (int)(new FileInfo(InstalledExe).Length / 1024), Microsoft.Win32.RegistryValueKind.DWord); } catch { }
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")] private static extern void SHChangeNotify(int what, uint flags, nint item1, nint item2);
+
+    /// <summary>
+    /// Legt das Logo als eigene Datei ab und gibt den Ort für Verknüpfungen zurück. Windows merkt sich Symbole nach ihrem Ort:
+    /// Nach dem Update auf 1.12.1 zeigte die Taskleiste weiter das alte Logo, obwohl in der exe das neue steckte.
+    /// Der Name hängt am Inhalt, ein neues Logo hat also immer einen neuen Ort.
+    /// </summary>
+    public static string WriteLogo(string folder)
+    {
+        try
+        {
+            using var source = typeof(Installer).Assembly.GetManifestResourceStream("icon.ico")!;
+            using var copy = new MemoryStream();
+            source.CopyTo(copy);
+            byte[] bytes = copy.ToArray();
+            string path = Path.Combine(folder, $"Logo {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..8]}.ico");
+            File.WriteAllBytes(path, bytes);
+            foreach (string old in Directory.GetFiles(folder, "Logo ????????.ico"))
+                if (!string.Equals(old, path, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch { }
+            return path;
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Add("Logo", ex);
+            return InstalledExe + ",0";
+        }
     }
 
     private static string? _pendingDelete;
@@ -205,7 +235,7 @@ public static class Installer
         return string.Equals(Path.GetFullPath(target), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void CreateShortcut(string path)
+    private static void CreateShortcut(string path, string logo)
     {
         // eine Desktop-Verknüpfung, die auf eine andere Kopie zeigt (z. B. eine selbst gebaute), nicht überschreiben
         if (File.Exists(path) && !PointsToInstalled(path)) return;
@@ -215,7 +245,7 @@ public static class Installer
         dynamic link = shell.CreateShortcut(path);
         link.TargetPath = InstalledExe;
         link.WorkingDirectory = InstallDir;
-        link.IconLocation = InstalledExe + ",0";
+        link.IconLocation = logo.EndsWith(",0") ? logo : logo + ",0";
         link.Description = Loc.T("RGB-Beleuchtung aller Marken in einer App");
         link.Save();
     }

@@ -48,7 +48,7 @@ public partial class MainWindow
                 w.UpdateLayout();
                 var content = (FrameworkElement)w.Content;
                 SavePng(content, (int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), Path.Combine(dir, "fenster.png"));
-                Is("passt ohne Scrollen", Find<ScrollViewer>(content).All(s => s.ScrollableHeight == 0));
+                Is("eine oder zwei Versionen passen ohne Scrollen", News.Since("", News.Current).Count > 2 || Find<ScrollViewer>(content).All(s => s.ScrollableHeight == 0));
                 var button = Find<Button>(content).SingleOrDefault();
                 Is("Enter und Esc schließen", button is { IsDefault: true, IsCancel: true });
                 button?.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

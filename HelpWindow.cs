@@ -28,7 +28,7 @@ public sealed class HelpWindow : Window
                 Loc.T("Teile, die zusammengehören (zum Beispiel alles im PC), links unter „Geräte“ bündeln: Dann leuchten sie wie ein Gerät."),
             },
             new[] { (Loc.T("Neueste Version von RGB Unifier"), "https://github.com/aquasense-products/RGB-Unifier/releases/latest") },
-            Loc.T("Marken ohne eigenes Programm (MSI, Gigabyte, HyperX, Wooting, Cooler Master …) laufen über OpenRGB – siehe „OpenRGB“.")),
+            Loc.T("Marken ohne eigenes Programm (Gigabyte, HyperX, Wooting, Cooler Master …) laufen über OpenRGB – siehe „OpenRGB“.")),
 
         new("corsair", "Corsair", new[] { "Corsair" },
             Loc.T("Corsair-Geräte (Tastaturen, Mäuse, Headsets, Lüfter) laufen über iCUE."),
@@ -92,7 +92,30 @@ public sealed class HelpWindow : Window
             new[] { (Loc.T("Armoury Crate herunterladen"), "https://rog.asus.com/armoury-crate/"), (Loc.T("OpenRGB herunterladen"), "https://openrgb.org/releases.html") },
             Loc.T("ASUS-Lüfter an einem Mainboard einer anderen Marke (z. B. MSI oder Gigabyte) erkennt Armoury Crate nicht – dann über OpenRGB. Solange RGB Unifier läuft, zeigt Armoury Crate seine eigenen Effekte nicht.")),
 
-        new("openrgb", "OpenRGB (MSI, Gigabyte …)", new[] { "OpenRGB" },
+        new("msi", "MSI", new[] { "MSI" },
+            Loc.T("MSI-Grafikkarten mit eigenem Licht (GAMING X, GAMING TRIO und SUPRIM ab RTX 40) steuert RGB Unifier direkt, ohne MSI Center."),
+            new[]
+            {
+                Loc.T("Den aktuellen NVIDIA-Treiber installieren."),
+                Loc.T("RGB Unifier beenden und neu starten, die Karte erscheint dann von selbst."),
+                Loc.T("Springt das Licht ständig um: in MSI Center die Funktion „Mystic Light“ ausschalten."),
+            },
+            Array.Empty<(string, string)>(),
+            Loc.T("Bei bewegten Effekten nimmt die Karte ihren eigenen, passenden Effekt in deinen Farben. Ganz im Gleichtakt mit den anderen Geräten läuft er nicht. Andere MSI-Geräte laufen über OpenRGB.")),
+
+        new("nzxt", "NZXT", new[] { "NZXT" },
+            Loc.T("NZXT-Lüfter und LED-Leisten steuert RGB Unifier direkt per USB. NZXT CAM darf weiterlaufen und kümmert sich um Pumpe, Drehzahl und Display."),
+            new[]
+            {
+                Loc.T("Steht links „NZXT CAM sperrt die Lüfter“: unten rechts neben der Uhr das CAM-Symbol mit der rechten Maustaste anklicken und CAM beenden."),
+                Loc.T("Warten, bis links „NZXT: verbunden“ steht. Das dauert nur ein paar Sekunden."),
+                Loc.T("NZXT CAM wieder starten. Beide Programme teilen sich die Geräte jetzt."),
+                Loc.T("Damit das nach jedem Start klappt: RGB Unifier mit Windows starten lassen (Einstellungen › „Allgemein“)."),
+            },
+            Array.Empty<(string, string)>(),
+            Loc.T("Flackern die Lüfter, schickt CAM eigene Farben dazwischen: dann in CAM unter „Beleuchtung“ alles ausschalten.")),
+
+        new("openrgb", "OpenRGB (Gigabyte, HyperX …)", new[] { "OpenRGB" },
             Loc.T("OpenRGB ist ein kostenloses Programm, das sehr viele Marken direkt ansteuert: MSI, Gigabyte/AORUS, HyperX, Turtle Beach, NZXT, Wooting, Cooler Master, ASRock, viele RAM-Riegel und Grafikkarten. RGB Unifier verbindet sich mit OpenRGB und steuert so auch diese Geräte."),
             new[]
             {

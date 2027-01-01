@@ -20,6 +20,11 @@ public static class News
 
     public static readonly NewsEntry[] All =
     {
+        new("1.12.2", new NewsItem[]
+        {
+            new("MSI-Grafikkarten", "Karten ab RTX 40 mit eigenem Licht (GAMING X, GAMING TRIO, SUPRIM) leuchten jetzt mit, ohne MSI Center."),
+            new("NZXT-Lüfter", "Lüfter und Leisten von NZXT laufen direkt mit, auch neben NZXT CAM. Pumpe, Drehzahl und Display bleiben bei CAM."),
+        }),
         new("1.12.1", new NewsItem[]
         {
             new("Geräte bündeln", "Fasse Lüfter, RAM, Grafikkarte und Mainboard zusammen, dann leuchten sie wie ein Gerät. Die Vorschau zeigt sie als PC-Gehäuse oder im Rahmen."),

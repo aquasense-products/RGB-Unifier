@@ -7,12 +7,13 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>RGB Unifier</AssemblyName>
     <RootNamespace>RgbZentrale</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.12.1</Version>
+    <Version>1.12.2</Version>
     <Product>RGB Unifier</Product>
     <Description>RGB-Beleuchtung aller Marken in einer App</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;docs/**</DefaultItemExcludes>
@@ -42,7 +43,6 @@
     <PackageReference Include="RGB.NET.Devices.Logitech" Version="3.2.0" />
     <PackageReference Include="RGB.NET.Devices.Razer" Version="3.2.0" />
     <PackageReference Include="RGB.NET.Devices.SteelSeries" Version="3.2.0" />
-    <PackageReference Include="RGB.NET.Devices.Msi" Version="3.2.0" />
     <PackageReference Include="RGB.NET.Devices.Wooting" Version="3.2.0" />
     <PackageReference Include="RGB.NET.Devices.CoolerMaster" Version="3.2.0" />
     <PackageReference Include="RGB.NET.Devices.Novation" Version="3.2.0" />
@@ -72,6 +72,7 @@
   </Target>
   <ItemGroup>
     <EmbeddedResource Include="$(LogitechDll)" Condition="Exists('$(LogitechDll)')" LogicalName="native/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="icon.ico" LogicalName="icon.ico" />
     <EmbeddedResource Include="Lizenzen.txt" LogicalName="Lizenzen.txt" />
   </ItemGroup>
 

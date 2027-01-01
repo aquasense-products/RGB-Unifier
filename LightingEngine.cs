@@ -4,7 +4,6 @@ using RGB.NET.Core;
 using RGB.NET.Devices.CoolerMaster;
 using RGB.NET.Devices.Corsair;
 using RGB.NET.Devices.Logitech;
-using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Novation;
 using RGB.NET.Devices.OpenRGB;
 using RGB.NET.Devices.Razer;
@@ -232,7 +231,6 @@ public sealed partial class LightingEngine : IDisposable
         string? corsairDll = CorsairDriver.Find();
         if (corsairDll != null) CorsairDeviceProvider.PossibleX64NativePaths.Insert(0, corsairDll);
         LogitechDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "LogitechLedEnginesWrapper.dll"));
-        MsiDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "MysticLight_SDK.dll"));
         WootingDeviceProvider.PossibleX64NativePathsWindows.Insert(0, Path.Combine(x64, "wooting-rgb-sdk64.dll"));
         CoolerMasterDeviceProvider.PossibleX64NativePaths.Insert(0, Path.Combine(x64, "CMSDK.dll"));
 
@@ -265,7 +263,6 @@ public sealed partial class LightingEngine : IDisposable
         }
         Load("Razer", "Razer Synapse", () => RazerDeviceProvider.Instance);
         LoadSteelSeries();
-        Load("MSI", "MSI Center", () => MsiDeviceProvider.Instance, File.Exists(Path.Combine(x64, "MysticLight_SDK.dll")));
         Load("Wooting", "Wootility", () => WootingDeviceProvider.Instance, File.Exists(Path.Combine(x64, "wooting-rgb-sdk64.dll")));
         Load("Cooler Master", "MasterPlus", () => CoolerMasterDeviceProvider.Instance, File.Exists(Path.Combine(x64, "CMSDK.dll")));
         Load("Novation", "Launchpad", () => NovationDeviceProvider.Instance);
@@ -303,6 +300,7 @@ public sealed partial class LightingEngine : IDisposable
 
         // OpenRGB: alles, was die Hersteller-Programme nicht abdecken (HyperX, Turtle Beach, NZXT, Gigabyte …)
         LoadOpenRgb(list, AddRgbNet);
+        LoadMsi(list);   // nur, was OpenRGB nicht schon steuert
 
         lock (_orderLock) _devices = list;
 
@@ -313,6 +311,7 @@ public sealed partial class LightingEngine : IDisposable
         // Läuft im Hintergrund weiter; die Geräte kommen dazu, sobald Armoury Crate geantwortet hat.
         LoadAsus();
         LoadG502(_cts.Token);
+        LoadNzxt(list, _cts.Token);
         WatchWaiting(_cts.Token);
     }
 
@@ -870,6 +869,7 @@ public sealed partial class LightingEngine : IDisposable
                 (r, g, b) = fader.Mix(i, r * level * tint[0], g * level * tint[1], b * level * tint[2]);
                 entry.SetColor(i, ToByte(r), ToByte(g), ToByte(b));
             }
+            if (entry is MsiGpu card) card.SetLook(index < 0 ? null : CardLookFor(card, ctx, level, tint));
         }
 
         long sent = Stopwatch.GetTimestamp();
@@ -909,6 +909,7 @@ public sealed partial class LightingEngine : IDisposable
         }
         try { _roccat?.Dispose(); } catch { }
         try { _gk61?.Dispose(); } catch { }   // zurück in den normalen Modus
+        CloseDirect();
         StopAsusDirect(null);
         AsusAuraDevice.Release(_asusSdk);   // Licht an Armoury Crate zurückgeben
     }

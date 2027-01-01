@@ -133,6 +133,23 @@ public static class DiagnosticReport
             L();
         }
 
+        var nvidia = MsiGpu.Describe().ToList();
+        if (nvidia.Count > 0)
+        {
+            L("NVIDIA-GRAFIKKARTEN");
+            foreach (var line in nvidia) L("  " + line);
+            L();
+        }
+
+        var nzxt = NzxtUsb.Plugged();
+        if (nzxt.Count > 0)
+        {
+            L("NZXT AM USB");
+            foreach (var (_, key, _) in nzxt) L("  1E71:" + key);
+            L($"  NZXT CAM läuft: {(NzxtUsb.CamRuns() ? "ja" : "nein")}   gesperrt: {(engine.NzxtBlocked ? "ja" : "nein")}");
+            L();
+        }
+
         var asusUsb = AsusUsb.DescribeUsb().Concat(engine.AsusDirectInfo()).ToList();
         if (asusUsb.Count > 0)
         {
