@@ -3,7 +3,8 @@
 (English: see "Read me.txt")
 
 Eine App für die RGB-Beleuchtung aller Marken: Corsair, Logitech, Razer, SteelSeries,
-ASUS, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 und über OpenRGB noch viele mehr (HyperX, Turtle Beach, NZXT …).
+ASUS, MSI-Grafikkarten, NZXT-Lüfter, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000
+und über OpenRGB noch viele mehr (HyperX, Turtle Beach, Gigabyte …).
 43 Effekte und ein Baukasten für eigene, Bildschirm-Spiegelung, Musik, Tastenbeleuchtung,
 Wellen bei Discord-Anrufen und viele Extras.
 
@@ -47,8 +48,13 @@ Die Software deiner Marke muss installiert sein und laufen:
   ohne Live-Effekte) oder "GK61 gefunden" (anklicken, kurz tippen, mit der Maus bestätigen).
 - ISY IGM 5000 (neu): geht direkt, das ISY-Programm muss geschlossen sein. Links "ISY IGM 5000 -
   Eigenes Licht" anklicken, Effekt wählen, "Übernehmen" (ohne Live-Effekte).
-- MSI, Wooting, Cooler Master: die Treiber dieser Hersteller sind nicht in der App –
-  diese Geräte über OpenRGB steuern.
+- MSI-Grafikkarten (neu): GAMING X, GAMING TRIO und SUPRIM ab RTX 40 gehen direkt, ohne MSI Center.
+  Springt das Licht ständig um: in MSI Center "Mystic Light" ausschalten. Bei bewegten Effekten nimmt die
+  Karte ihren eigenen, passenden Effekt und läuft nicht ganz im Gleichtakt mit den anderen Geräten.
+- NZXT-Lüfter und LED-Leisten (neu): gehen direkt, auch neben NZXT CAM. RGB Unifier muss aber vor CAM
+  starten, am besten mit Windows. Pumpe, Drehzahl und Display stellst du weiter in CAM ein.
+- Wooting, Cooler Master und andere MSI-Geräte (z. B. Mainboards): die Treiber dieser Hersteller sind
+  nicht in der App – diese Geräte über OpenRGB steuern.
 
 Links in der App steht, welche Marken verbunden sind. Fährst du mit der Maus über
 "Nicht gefunden", steht dort der Grund.

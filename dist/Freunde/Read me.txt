@@ -2,8 +2,8 @@
 ====================
 
 One app for the RGB lighting of all brands: Corsair, Logitech, Razer, SteelSeries, ASUS,
-Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 and many more through OpenRGB
-(HyperX, Turtle Beach, NZXT ...). 43 effects and a builder for your own, screen mirroring,
+MSI graphics cards, NZXT fans, Roccat (Kone Aimo 16K), Skyloong GK61, ISY IGM 5000 and many more
+through OpenRGB (HyperX, Turtle Beach, Gigabyte ...). 43 effects and a builder for your own, screen mirroring,
 music, key lighting, waves on Discord calls and many extras.
 
 
@@ -34,7 +34,12 @@ Your brand's software must be installed and running:
 - Razer:        Razer Synapse
 - SteelSeries:  SteelSeries GG
 - ASUS:         Armoury Crate (often slow at startup, the devices then appear a little later)
-- Other brands (MSI, Wooting, Cooler Master ...): install and start OpenRGB and turn on its "SDK Server"
+- MSI graphics cards (new): GAMING X, GAMING TRIO and SUPRIM from RTX 40 on work directly, without MSI Center.
+  If the light keeps jumping, turn off "Mystic Light" in MSI Center. With moving effects the card uses its
+  own matching effect, so it does not run exactly in step with the other devices.
+- NZXT fans and LED strips (new): work directly, even alongside NZXT CAM. RGB Unifier has to start before
+  CAM, so let it start with Windows. Pump, fan speed and display are still set in CAM.
+- Other brands (Wooting, Cooler Master, other MSI devices ...): install and start OpenRGB and turn on its "SDK Server"
 - Roccat Kone Aimo 16K: works directly, but Roccat Swarm must not be running
 - Skyloong GK61 / SK61 with cable (new) and ISY IGM 5000 (new): work directly, the
   manufacturer's program must be closed. Click the entry on the left to set them up.

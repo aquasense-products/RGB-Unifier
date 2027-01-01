@@ -59,6 +59,8 @@ Die meisten Marken lassen sich nur über ihre eigene Software steuern, sie muss 
 | 🟢 | **Corsair** | iCUE mit „SDK aktivieren“ | Meine K65 RGB Mini, Virtuoso MAX, Virtuoso SE, ST100 RGB |
 | 🟢 | **Logitech** | G Hub | Meine PRO X2 RAPID und G502 X PLUS, beide direkt gesteuert |
 | 🟢 | **Roccat Kone Aimo 16K** | Nichts, Swarm muss geschlossen sein | Meine eigene Maus |
+| 🟢 | **MSI-Grafikkarten** mit eigenem Licht (GAMING X, GAMING TRIO und SUPRIM ab RTX 40) | Nichts. Springt das Licht ständig um, in MSI Center „Mystic Light“ ausschalten | Meine RTX 4080 SUPRIM X. Andere Modelle sind nicht getestet |
+| 🟢 | **NZXT-Lüfter und LED-Leisten** | Nichts. NZXT CAM darf laufen, wenn RGB Unifier zuerst startet | Meine Kraken Z und mein RGB & Fan Controller. Andere Modelle sind nicht getestet |
 | 🔵 | **Razer** | Synapse mit „Chroma Connect“ | Basilisk v3, von einem Nutzer gemeldet |
 | 🔵 | **SteelSeries** | SteelSeries GG | Apex Pro, von einem Nutzer gemeldet |
 | 🟠 | **ASUS** | Armoury Crate | Noch nicht bestätigt |
@@ -66,9 +68,11 @@ Die meisten Marken lassen sich nur über ihre eigene Software steuern, sie muss 
 | 🟠 | **Skyloong GK61 / SK61** mit Kabel | Nichts | Kaum getestet |
 | 🟠 | **ISY IGM 5000** | Nichts | Noch an keiner echten Maus getestet |
 | 🟠 | **Novation Launchpad** | Bisher nicht geprüft | Nicht getestet |
-| 🟠 | **HyperX, Turtle Beach, NZXT, MSI, Gigabyte, Wooting, Cooler Master …** | [OpenRGB](https://openrgb.org) mit gestartetem SDK-Server | Hängt davon ab, ob OpenRGB dein Modell kennt |
+| 🟠 | **HyperX, Turtle Beach, Gigabyte, Wooting, Cooler Master, andere MSI-Geräte …** | [OpenRGB](https://openrgb.org) mit gestartetem SDK-Server | Hängt davon ab, ob OpenRGB dein Modell kennt |
 
 🟢 läuft an meinen eigenen Geräten · 🔵 bei einem Nutzer im Einsatz · 🟠 neu oder nicht bestätigt
+
+Bei bewegten Effekten nimmt eine MSI-Karte ihren eigenen, passenden Effekt in deinen Farben und läuft deshalb nicht ganz im Gleichtakt mit den anderen Geräten. Bei NZXT steuert RGB Unifier nur das Licht; Pumpe, Drehzahl und Display bleiben bei CAM.
 
 ## Installation
 

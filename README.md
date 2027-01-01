@@ -59,6 +59,8 @@ Most brands can only be controlled through their own software, so it has to be r
 | 🟢 | **Corsair** | iCUE with “Enable SDK” on | My own K65 RGB Mini, Virtuoso MAX, Virtuoso SE, ST100 RGB |
 | 🟢 | **Logitech** | G Hub | My own PRO X2 RAPID and G502 X PLUS, both controlled directly |
 | 🟢 | **Roccat Kone Aimo 16K** | Nothing, Swarm must be closed | My own mouse |
+| 🟢 | **MSI graphics cards** with their own lighting (GAMING X, GAMING TRIO and SUPRIM, RTX 40 and newer) | Nothing. If the light keeps jumping, turn off “Mystic Light” in MSI Center | My own RTX 4080 SUPRIM X. Other models are untested |
+| 🟢 | **NZXT fans and LED strips** | Nothing. NZXT CAM can keep running if RGB Unifier starts first | My own Kraken Z and RGB & Fan Controller. Other models are untested |
 | 🔵 | **Razer** | Synapse with “Chroma Connect” | Basilisk v3, reported by a user |
 | 🔵 | **SteelSeries** | SteelSeries GG | Apex Pro, reported by a user |
 | 🟠 | **ASUS** | Armoury Crate | Not confirmed yet |
@@ -66,9 +68,11 @@ Most brands can only be controlled through their own software, so it has to be r
 | 🟠 | **Skyloong GK61 / SK61**, wired | Nothing | Barely tested |
 | 🟠 | **ISY IGM 5000** | Nothing | Not tested on a real mouse yet |
 | 🟠 | **Novation Launchpad** | Not checked yet | Not tested |
-| 🟠 | **HyperX, Turtle Beach, NZXT, MSI, Gigabyte, Wooting, Cooler Master …** | [OpenRGB](https://openrgb.org) with its SDK server started | Depends on whether OpenRGB supports your model |
+| 🟠 | **HyperX, Turtle Beach, Gigabyte, Wooting, Cooler Master, other MSI devices …** | [OpenRGB](https://openrgb.org) with its SDK server started | Depends on whether OpenRGB supports your model |
 
 🟢 works on my own devices · 🔵 in use by one user · 🟠 new or not confirmed
+
+With moving effects, an MSI card uses its own matching effect in your colors, so it does not run exactly in step with the other devices. For NZXT, RGB Unifier only controls the lights; pump, fan speed and display stay with CAM.
 
 ## Installation
 
